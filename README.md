@@ -8,7 +8,11 @@ Characters without a sprite yet (Officer Reggie, the chess hustlers, the tourist
 Fan-made and unofficial. Not affiliated with New York University. All characters are fictional.
 Map data © OpenStreetMap contributors (ODbL).
 
-## Run
+## Play
+
+**https://cathvibez.github.io/nyusim/** (auto-deploys from `main` via GitHub Actions)
+
+## Run locally
 
 ```bash
 npm install
