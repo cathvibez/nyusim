@@ -1,0 +1,94 @@
+// Persistent game state (localStorage) + a tiny event bus shared by Phaser and the DOM UI.
+
+export interface SaveData {
+  money: number;
+  friendship: Record<string, number>;
+  halalOrders: number;
+  usualOrder?: string;
+  chess: { wins: number; losses: number; draws: number; beaten: string[] };
+  race: { best: Record<string, number>; runs: number; onTime: number };
+  albert: { bestScore: number; runs: number; bestSchedule: string[] };
+  seenIntro: boolean;
+  flags: Record<string, boolean>;
+}
+
+const KEY = 'nyusim.save.v1';
+
+const fresh = (): SaveData => ({
+  money: 40,
+  friendship: {},
+  halalOrders: 0,
+  chess: { wins: 0, losses: 0, draws: 0, beaten: [] },
+  race: { best: {}, runs: 0, onTime: 0 },
+  albert: { bestScore: 0, runs: 0, bestSchedule: [] },
+  seenIntro: false,
+  flags: {},
+});
+
+function load(): SaveData {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return { ...fresh(), ...JSON.parse(raw) };
+  } catch {
+    /* ignore corrupted saves */
+  }
+  return fresh();
+}
+
+export const save: SaveData = load();
+
+export function persist() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(save));
+  } catch {
+    /* storage may be unavailable (private mode) */
+  }
+  emit('state');
+}
+
+export function resetSave() {
+  localStorage.removeItem(KEY);
+  location.reload();
+}
+
+export function addMoney(n: number) {
+  save.money = Math.max(0, Math.round((save.money + n) * 100) / 100);
+  persist();
+}
+
+export function bumpFriend(id: string, n = 1): number {
+  save.friendship[id] = (save.friendship[id] ?? 0) + n;
+  persist();
+  return save.friendship[id];
+}
+
+// ---------------------------------------------------------------- session (not saved)
+export const session = {
+  /** Minutes since midnight on the in-game clock. */
+  clock: 10 * 60 + 41,
+  /** Real ms timestamp until which the halal energy buff lasts. */
+  halalBuffUntil: 0,
+  /** True while a modal (dialogue/minigame) owns input. */
+  busy: false,
+  stamina: 1,
+};
+
+// ---------------------------------------------------------------- events
+type Handler = (payload?: unknown) => void;
+const handlers = new Map<string, Set<Handler>>();
+export function on(evt: string, fn: Handler) {
+  if (!handlers.has(evt)) handlers.set(evt, new Set());
+  handlers.get(evt)!.add(fn);
+  return () => handlers.get(evt)!.delete(fn);
+}
+export function emit(evt: string, payload?: unknown) {
+  handlers.get(evt)?.forEach((fn) => fn(payload));
+}
+
+export function fmtClock(mins: number): string {
+  const m = Math.floor(mins) % (24 * 60);
+  const h = Math.floor(m / 60);
+  const mm = m % 60;
+  const h12 = ((h + 11) % 12) + 1;
+  return `${h12}:${mm.toString().padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}

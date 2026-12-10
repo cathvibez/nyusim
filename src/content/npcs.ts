@@ -1,0 +1,435 @@
+// Content: who lives in the Square, where they stand, and what they say.
+// Dialogue scripts are async functions so branching reads top-to-bottom.
+import type { Look, Art } from '../world/character';
+import type { Pt } from '../world/geometry';
+import { say, endTalk, Speaker } from '../ui/dialogue';
+import { save, session, addMoney, bumpFriend, persist } from '../game/state';
+import { toast } from '../ui/dom';
+
+/** Hooks the scripts can call back into the game. */
+export interface GameHooks {
+  openChess(hustlerId: string): void;
+  openAlbert(): void;
+  startRace(): void;
+  flashScreen(color: number): void;
+  playerHasHalalBuff(): boolean;
+  raceActive(): boolean;
+  /** Cost of in-race interactions, in game seconds. */
+  spendRaceTime(sec: number): void;
+}
+
+export type Behavior = 'static' | 'wander' | 'chaser' | 'tourist';
+
+export interface NpcDef {
+  id: string;
+  name: string;
+  look: Look;
+  behavior: Behavior;
+  /** Resolved at spawn time once map data is available. */
+  at: () => Pt;
+  speaker: Speaker;
+  talk?: (h: GameHooks) => Promise<void>;
+  /** Ambient lines said when the player walks by. */
+  barks?: string[];
+  wanderRadius?: number;
+  speed?: number;
+  /** Draw as an object instead of a person. */
+  prop?: 'kiosk';
+  /** Pixel-art sprite; falls back to the procedural look. */
+  art?: Art;
+}
+
+const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+
+// ---------------------------------------------------------------- speakers
+export const SPEAKERS = {
+  guard: { name: 'Officer Reggie', color: '#1e2a44', emoji: '🛡️' },
+  halal: { name: 'Sami (halal cart)', color: '#c0392b', emoji: '🥙', portrait: 'sprites/portrait_sami.png' },
+  teddy: { name: 'Teddy "Two Clocks"', color: '#2d6a4f', emoji: '♞' },
+  vee: { name: 'Miss Vee', color: '#7b2cbf', emoji: '♛' },
+  prof: { name: 'The Professor', color: '#3d405b', emoji: '♚' },
+  piano: { name: 'The Piano Guy', color: '#d4a373', emoji: '🎹', portrait: 'sprites/portrait_piano_guy.png' },
+  tiktok: { name: 'Brayden (iced coffee, phone out)', color: '#ff006e', emoji: '📱' },
+  tourist: { name: 'Tourist Dad', color: '#e76f51', emoji: '📸' },
+  frosh: { name: 'Maya, first-year', color: '#8900e1', emoji: '🎒', portrait: 'sprites/portrait_maya.png' },
+  you: { name: 'You', color: '#57068c', emoji: '🙂', portrait: 'sprites/portrait_student.png' },
+  bobst: { name: 'Bobst public computer', color: '#a9533e', emoji: '🖥️' },
+} satisfies Record<string, Speaker>;
+
+// ---------------------------------------------------------------- scripts
+async function guardTalk(h: GameHooks) {
+  const s = SPEAKERS.guard;
+  const f = save.friendship.guard ?? 0;
+  const greet =
+    f === 0 ? 'Silver Center. ID, please. Tap it on the reader.' :
+    f < 3 ? 'You again. Tap it, let\'s see if it works today.' :
+    f < 6 ? 'My favorite student. Go on, tap.' :
+    'Don\'t even tap. I know your face. ...Okay, tap anyway, rules are rules.';
+  const c = await say(s, greet, ['Tap NYU ID', 'Ask about the elevators', 'Just saying hi', 'Leave']);
+  if (c === 0) {
+    const fails = Math.random() < Math.max(0.12, 0.45 - f * 0.06);
+    if (fails) {
+      await say(SPEAKERS.you, '*tap* ...  *red light*  ...*tap tap*');
+      await say(s, pick([
+        'Red light. Did you put it in the same pocket as your phone again? Magnets, my friend.',
+        'Card Center\'s at 7 Washington Place if it keeps doing that. Tell them Reggie sent you. They won\'t care, but tell them.',
+        'Wipe it on your shirt. ...No, really, sometimes that works.',
+      ]));
+      const c2 = await say(SPEAKERS.you, '', ['Try again (wipe on shirt)', 'Give up and use the NYU Mobile ID']);
+      await say(s, c2 === 0 ? '*green light* There you go. Shirt technology.' : 'Phone works. Welcome to the future. Go on up.');
+      if (h.raceActive()) h.spendRaceTime(20);
+    } else {
+      await say(SPEAKERS.you, '*tap*  ...*beep* ✅');
+      await say(s, pick(['Have a good class.', 'Go learn something.', 'Elevators are to the left. Good luck with those.']));
+    }
+    bumpFriend('guard');
+  } else if (c === 1) {
+    if (f >= 3) {
+      await say(s, 'Between you and me? Between :50 and :00 the elevators are a lost cause. Take the stairs. Every floor is like eight seconds if you hustle.');
+      save.flags.stairsTip = true;
+      persist();
+      toast('Tip unlocked: stairs beat Silver elevators at class change', 'good');
+    } else {
+      await say(s, 'The elevators? Ha. Talk to me after I\'ve seen you a few more times.');
+    }
+    bumpFriend('guard');
+  } else if (c === 2) {
+    await say(s, pick([
+      'Hi yourself. You know how many people say hi to me? Like four. You\'re number five.',
+      'I\'ve been at this desk eleven years. I\'ve seen three deans, two renovations, and one guy try to ride a scooter through the lobby.',
+      'Rain or shine, I\'m here. Like the pigeons, but with a pension.',
+    ]));
+    bumpFriend('guard');
+  }
+  endTalk();
+}
+
+const MENU: { id: string; label: string; price: number }[] = [
+  { id: 'chicken', label: 'Chicken over rice', price: 9 },
+  { id: 'lamb', label: 'Lamb over rice', price: 10 },
+  { id: 'combo', label: 'Combo over rice', price: 11 },
+  { id: 'falafel', label: 'Falafel wrap', price: 7 },
+];
+
+async function halalTalk(h: GameHooks) {
+  const s = SPEAKERS.halal;
+  if (h.raceActive()) {
+    const c = await say(s, 'You look late, my friend! Quick one? Line is short today... ish.', ['Grab a combo to go ($11, costs ~45 sec)', 'No time!']);
+    if (c === 0) {
+      if (save.money < 11) await say(s, 'Eleven dollars, my friend. Venmo is broken today. Next time!');
+      else { buy('combo', 11); h.spendRaceTime(45); await say(s, 'Go go go! White sauce is inside. Run!'); }
+    }
+    endTalk();
+    return;
+  }
+  let opening = 'Salaam, my friend! What can I get you?';
+  if (save.halalOrders >= 3 && save.usualOrder) {
+    const item = MENU.find((m) => m.id === save.usualOrder)!;
+    opening = `My friend! The usual? ${item.label}, extra white sauce?`;
+  }
+  const opts = MENU.map((m) => `${m.label} ($${m.price})`);
+  opts.push('Just looking', 'Ask Sami about the park');
+  const c = await say(s, opening, opts);
+  if (c < MENU.length) {
+    const item = MENU[c];
+    if (save.money < item.price) {
+      await say(s, `That's $${item.price}, and you have $${save.money.toFixed(0)}. Go win some chess money, then come back!`);
+      endTalk();
+      return;
+    }
+    const sauce = await say(s, 'White sauce, hot sauce?', ['White sauce only', 'White AND hot sauce', 'Extra hot sauce. I can handle it.']);
+    buy(item.id, item.price);
+    if (sauce === 2) {
+      await say(s, 'My friend... the red one is very, very spicy. You sure? ...Okay. I warned you.');
+      h.flashScreen(0xff2200);
+      await say(SPEAKERS.you, '*sweating* ...I can see through time.');
+      toast('🔥 Spicy rush: sprint lasts way longer', 'good');
+    } else {
+      await say(s, pick([
+        'Here you go. Extra napkins, you will need them.',
+        'Enjoy! Don\'t feed the squirrels, they are already too confident.',
+        'For you, little extra rice. Don\'t tell anybody.',
+      ]));
+      toast('🥙 Fueled up: sprint stamina boosted', 'good');
+    }
+  } else if (c === MENU.length + 1) {
+    await say(s, pick([
+      'Fifteen years on this corner. Students come, students go, white sauce is forever.',
+      'The chess guys in the corner? They eat here every day. The Professor never tips. Don\'t tell him I said.',
+      'Finals week I sell out by 2. Midterms, 3. Albert registration day? People forget to eat. Bad for business.',
+    ]));
+  }
+  endTalk();
+}
+
+function buy(id: string, price: number) {
+  addMoney(-price);
+  save.halalOrders += 1;
+  save.usualOrder = id;
+  session.halalBuffUntil = performance.now() + 90_000;
+  session.stamina = 1;
+  bumpFriend('halal');
+}
+
+export const HUSTLERS = {
+  teddy: {
+    id: 'teddy', speaker: SPEAKERS.teddy, stake: 5, depth: 1, blunder: 0.3, myClock: 5 * 60, theirClock: 5 * 60,
+    pitch: 'Five bucks, five minutes, no takebacks. I\'m the friendly one. Allegedly.',
+    talk: {
+      start: ['Clock\'s running, college.', 'Touch it, move it.', 'Let\'s go, let\'s go.'],
+      check: ['Check! Don\'t cry.', 'Check. You see it now?'],
+      capture: ['Mine now.', 'Thank you very much.', 'That\'s a donation.'],
+      lost_piece: ['Okay okay, I saw that.', 'Lucky.', 'I let you have that one.'],
+      win: ['Good game! Five dollars, please. Venmo, Zelle, cash, smiles—no, not smiles.'],
+      lose: ['Whoa. Okay. Okay! You got it. Rematch?'],
+      draw: ['Draw. Nobody pays. Nobody\'s happy.'],
+    },
+  },
+  vee: {
+    id: 'vee', speaker: SPEAKERS.vee, stake: 10, depth: 2, blunder: 0.08, myClock: 5 * 60, theirClock: 3 * 60,
+    pitch: 'Ten dollars. You get five minutes, I take three. Time odds, baby. You\'re still not winning.',
+    talk: {
+      start: ['Go ahead, NYU. Show me what tuition buys.', 'Don\'t take all day.'],
+      check: ['Check, sweetheart.', 'Check. Tick tock.'],
+      capture: ['Delicious.', 'Gone.', 'You didn\'t need that.'],
+      lost_piece: ['Mm. Cute.', 'Somebody\'s been watching YouTube.'],
+      win: ['Ten dollars, and a lesson. The lesson is free.'],
+      lose: ['...Huh. You can sit at my table anytime.'],
+      draw: ['A draw? Fine. I\'ll allow it.'],
+    },
+  },
+  prof: {
+    id: 'prof', speaker: SPEAKERS.prof, stake: 20, depth: 3, blunder: 0.0, myClock: 5 * 60, theirClock: 90,
+    pitch: 'Twenty. You get five minutes. I need ninety seconds. I\'ve been at this table since before your parents met.',
+    talk: {
+      start: ['Begin.', 'Your move. Think carefully. Or don\'t, it won\'t matter.'],
+      check: ['Check.', 'Check. As expected.'],
+      capture: ['Hmm.', 'Predictable.', 'That piece was doing nothing anyway.'],
+      lost_piece: ['Interesting.', '...A sacrifice. You\'ll see.'],
+      win: ['Twenty dollars. Come back after you\'ve read a book. A chess book.'],
+      lose: ['...I haven\'t lost here since 2009. Sit down. Tell me your name.'],
+      draw: ['A draw. You should be very proud.'],
+    },
+  },
+} as const;
+export type HustlerId = keyof typeof HUSTLERS;
+
+function hustlerTalk(id: HustlerId) {
+  return async (h: GameHooks) => {
+    const H = HUSTLERS[id];
+    if (h.raceActive()) {
+      await say(H.speaker, 'You\'re late for something. I can smell it. Come back after class.');
+      endTalk();
+      return;
+    }
+    const beat = save.chess.beaten.includes(id);
+    const c = await say(H.speaker, (beat ? 'Back for more? ' : '') + H.pitch, [`Play for $${H.stake}`, 'Who\'s the best here?', 'Not today']);
+    if (c === 0) {
+      if (save.money < H.stake) {
+        await say(H.speaker, `You got $${save.money.toFixed(0)}? Come back with $${H.stake}. I don\'t play for IOUs.`);
+        endTalk();
+        return;
+      }
+      endTalk();
+      h.openChess(id);
+      return;
+    }
+    if (c === 1) {
+      await say(H.speaker, pick([
+        'Bobby Fischer played at these tables. He was alright.',
+        'The Professor\'s the best. Don\'t tell him I said that, his head\'s big enough.',
+        'Best? Whoever\'s got your money at the end of the day.',
+      ]));
+    }
+    endTalk();
+  };
+}
+
+async function pianoTalk() {
+  await say(SPEAKERS.piano, pick([
+    '♪ ...Take requests? Sure. As long as it\'s Clair de Lune or the Interstellar theme. That\'s what everyone asks for anyway.',
+    '♪ I rolled this piano here myself. Every day. Uphill both ways. There are no hills in Manhattan, but still.',
+    '♪ Tips go in the jar. Feelings go in the music.',
+  ]));
+  const c = await say(SPEAKERS.piano, 'Leave a dollar in the jar?', ['Tip $1', 'Just listening']);
+  if (c === 0 && save.money >= 1) {
+    addMoney(-1);
+    bumpFriend('piano');
+    await say(SPEAKERS.piano, '♪ For you, a little extra rubato.');
+  }
+  endTalk();
+}
+
+async function tiktokTalk(h: GameHooks) {
+  const s = SPEAKERS.tiktok;
+  const q = pick([
+    'Hiii, quick question for my series! How much do you pay for tuition and what do you do?',
+    'Okay what\'s the most delulu thing you\'ve done at NYU? Go!',
+    'Rate your major from one to ten, but you can\'t say nine!',
+    'Quick! Name three buildings at NYU that are NOT Bobst!',
+  ]);
+  const c = await say(s, q, ['Answer it (go viral?)', '"Sorry, I\'m late for class"', 'Pretend you\'re a tourist']);
+  if (c === 0) {
+    if (h.raceActive()) h.spendRaceTime(40);
+    const viral = Math.random() < 0.25;
+    await say(s, viral ? 'OMG that\'s SO good. This is going to do numbers. Follow me!' : 'Haha, okay... we might cut that one.');
+    if (viral) { toast('📈 You went mildly viral. Someone tipped you $5.', 'good'); addMoney(5); }
+  } else if (c === 1) {
+    await say(s, 'Valid. Valid. Next time!');
+  } else {
+    await say(s, 'Oh! Uh... welcome to New York! ...Wait, you\'re wearing an NYU hoodie.');
+    if (h.raceActive()) h.spendRaceTime(10);
+  }
+  endTalk();
+}
+
+async function touristTalk(h: GameHooks) {
+  const s = SPEAKERS.tourist;
+  const c = await say(s, 'Excuse me! Is this the park from "Friends"? We\'re looking for their apartment!', [
+    '"That\'s in the West Village, Bedford and Grove."',
+    '"Yep, they lived right in the arch."',
+    '"Sorry, late for class!"',
+  ]);
+  if (c === 0) {
+    await say(s, 'Wow, a real local! Kids, say thank you to the New Yorker!');
+    bumpFriend('tourist');
+    if (h.raceActive()) h.spendRaceTime(15);
+    if (Math.random() < 0.4) { addMoney(2); toast('The tourist dad pressed $2 into your hand.', 'good'); }
+  } else if (c === 1) {
+    await say(s, 'In the ARCH? Honey, get the camera!');
+    if (h.raceActive()) h.spendRaceTime(10);
+  } else {
+    await say(s, 'Oh! Go, go! Education!');
+  }
+  endTalk();
+}
+
+async function froshTalk(h: GameHooks) {
+  const s = SPEAKERS.frosh;
+  if (save.flags.froshHelped) {
+    await say(s, pick([
+      'Thanks again for the help! I found Silver. I also found out there\'s a Silver and a "Silver School." Different things. Why.',
+      'I\'ve walked past the Kimmel escalators like nine times. I\'m basically a senior now.',
+    ]));
+    endTalk();
+    return;
+  }
+  const c = await say(s, 'Hi, sorry—um, is "Silver" a building? My schedule says "SILV 207" and I\'ve been walking in circles for ten minutes.', [
+    '"East side of the park, big limestone one with the violet flags. Tap in with Officer Reggie."',
+    '"It\'s inside Bobst. Top floor."',
+    '"Follow me!"',
+  ]);
+  if (c === 1) {
+    await say(s, 'Bobst? Oh okay, thank you!! ...wait, why are you laughing?');
+    endTalk();
+    return;
+  }
+  await say(s, c === 0 ? 'East side, limestone, violet flags, Reggie. Got it! You\'re a lifesaver.' : 'Oh my gosh, thank you!');
+  save.flags.froshHelped = true;
+  addMoney(3);
+  persist();
+  toast('Helped a lost first-year. Karma +1, and she Venmo\'d you $3.', 'good');
+  if (h.raceActive()) h.spendRaceTime(10);
+  endTalk();
+}
+
+async function bobstTalk(h: GameHooks) {
+  if (h.raceActive()) {
+    await say(SPEAKERS.bobst, 'This computer is reserved for students who are not currently late to class.');
+    endTalk();
+    return;
+  }
+  const c = await say(SPEAKERS.bobst, 'Welcome to Bobst. A public computer is open. It has a sticky keyboard and 9% of a semester\'s worth of crumbs.', [
+    'Log into Albert (course registration)',
+    'Never mind',
+  ]);
+  endTalk();
+  if (c === 0) h.openAlbert();
+}
+
+// ---------------------------------------------------------------- ambient students
+export const STUDENT_BARKS = [
+  'Albert crashed again.',
+  'Is Lipton open or is it a Weinstein day?',
+  'I have a 9:30 in Silver and I live in Brooklyn. Pray for me.',
+  'The Bobst stacks are a social experiment.',
+  'My shopping cart has 11 classes. I can take 4.',
+  'Did you see the guy with the cat on his head?',
+  'Who keeps scheduling 8ams?',
+  'Kimmel escalators are my cardio.',
+  'Wait, where\'s Gould Plaza again?',
+  'I\'m not lost, I\'m exploring.',
+  'Someone just asked me how much tuition is. On camera.',
+];
+
+export const STUDENT_LOOKS: Look[] = [
+  { skin: 0xf1c27d, hair: 0x2b1a10, top: 0x57068c, bottom: 0x2c3e50, extra: 'backpack' },
+  { skin: 0xe0ac69, hair: 0x111111, top: 0xffffff, bottom: 0x34495e, extra: 'backpack', hairStyle: 'long' },
+  { skin: 0x8d5524, hair: 0x111111, top: 0x2a9d8f, bottom: 0x222222, extra: 'bag', hairStyle: 'bun' },
+  { skin: 0xc68642, hair: 0x3b2314, top: 0xe9c46a, bottom: 0x264653, extra: 'glasses' },
+  { skin: 0xffdbac, hair: 0xd4a017, top: 0x8900e1, bottom: 0x1d3557, extra: 'beanie', hairStyle: 'long' },
+  { skin: 0x5c3a21, hair: 0x0b0b0b, top: 0x1d1d1d, bottom: 0x6c757d, extra: 'backpack' },
+  { skin: 0xf5d0b0, hair: 0x7b3f00, top: 0xb98ee0, bottom: 0x3a3a3a, extra: 'bag', hairStyle: 'long' },
+  { skin: 0xd8a47f, hair: 0x222222, top: 0xd62828, bottom: 0x003049, extra: 'glasses', hairStyle: 'short' },
+];
+
+// ---------------------------------------------------------------- definitions
+export function npcDefs(anchors: {
+  silverGuard: Pt; halalCart: Pt; chess: Pt[]; piano: Pt; arch: Pt; kimmel: Pt; bobst: Pt; fountain: Pt;
+}): NpcDef[] {
+  return [
+    {
+      id: 'guard', name: 'Officer Reggie', behavior: 'static', at: () => anchors.silverGuard, speaker: SPEAKERS.guard, talk: guardTalk,
+      look: { skin: 0x8d5524, hair: 0x111111, top: 0x1e2a44, bottom: 0x1e2a44, extra: 'cap' },
+      barks: ['ID out, please.', 'Morning.', 'No scooters in the lobby.'],
+    },
+    {
+      id: 'halal', name: 'Sami', behavior: 'static', at: () => anchors.halalCart, speaker: SPEAKERS.halal, talk: halalTalk,
+      art: { kind: 'image', key: 'npc_sami' },
+      look: { skin: 0xc68642, hair: 0x222222, top: 0x444444, bottom: 0x333333, extra: 'apron' },
+      barks: ['Chicken, lamb, combo!', 'White sauce, hot sauce!', 'My friend! Hungry?'],
+    },
+    {
+      id: 'teddy', name: 'Teddy', behavior: 'static', at: () => anchors.chess[0], speaker: SPEAKERS.teddy, talk: hustlerTalk('teddy'),
+      look: { skin: 0x8d5524, hair: 0x111111, top: 0x2d6a4f, bottom: 0x333333, extra: 'beanie' },
+      barks: ['Chess? Five bucks.', 'Sit down, I won\'t bite.'],
+    },
+    {
+      id: 'vee', name: 'Miss Vee', behavior: 'static', at: () => anchors.chess[1], speaker: SPEAKERS.vee, talk: hustlerTalk('vee'),
+      look: { skin: 0xe0ac69, hair: 0x5a2d0c, top: 0x7b2cbf, bottom: 0x222222, hairStyle: 'bun', extra: 'glasses' },
+      barks: ['Ten dollars, time odds.', 'Don\'t be shy, NYU.'],
+    },
+    {
+      id: 'prof', name: 'The Professor', behavior: 'static', at: () => anchors.chess[2], speaker: SPEAKERS.prof, talk: hustlerTalk('prof'),
+      look: { skin: 0x5c3a21, hair: 0xdddddd, top: 0x3d405b, bottom: 0x2b2d42, extra: 'glasses', hairStyle: 'short' },
+      barks: ['...', 'Hm.'],
+    },
+    {
+      id: 'piano', name: 'Piano Guy', behavior: 'static', at: () => anchors.piano, speaker: SPEAKERS.piano, talk: pianoTalk,
+      art: { kind: 'image', key: 'npc_piano_guy', scale: 1.3 },
+      look: { skin: 0xffdbac, hair: 0x6b4423, top: 0x222222, bottom: 0x444444, hairStyle: 'long' },
+      barks: ['♪ ♫ ♪', '♫ Clair de Lune again ♫', '♪ ♪'],
+    },
+    {
+      id: 'tiktok', name: 'Brayden', behavior: 'chaser', at: () => [anchors.fountain[0] + 18, anchors.fountain[1] - 6], speaker: SPEAKERS.tiktok, talk: tiktokTalk,
+      art: { kind: 'image', key: 'npc_brayden' },
+      look: { skin: 0xf1c27d, hair: 0xf5d06f, top: 0xff006e, bottom: 0x2b2d42, extra: 'ringlight' },
+      barks: ['Hiii! Quick question!', 'Can I ask you something for my series?'], speed: 3.0, wanderRadius: 20,
+    },
+    {
+      id: 'tourist', name: 'Tourist Dad', behavior: 'tourist', at: () => [anchors.arch[0] + 4, anchors.arch[1] + 10], speaker: SPEAKERS.tourist, talk: touristTalk,
+      look: { skin: 0xffcc99, hair: 0x8b5a2b, top: 0xe76f51, bottom: 0xd4b483, extra: 'camera' },
+      barks: ['Get the arch in!', 'Everybody say "New York"!'], speed: 1.0, wanderRadius: 10,
+    },
+    {
+      id: 'frosh', name: 'Maya', behavior: 'static', at: () => anchors.kimmel, speaker: SPEAKERS.frosh, talk: froshTalk,
+      art: { kind: 'image', key: 'npc_maya' },
+      look: { skin: 0xe0ac69, hair: 0x111111, top: 0x8900e1, bottom: 0x2c3e50, extra: 'backpack', hairStyle: 'long' },
+      barks: ['Where is Silver...', 'Is this Kimmel or Bobst?'],
+    },
+    {
+      id: 'bobst', name: 'Bobst computer', behavior: 'static', at: () => anchors.bobst, speaker: SPEAKERS.bobst, talk: bobstTalk,
+      look: { skin: 0, hair: 0, top: 0, bottom: 0 }, prop: 'kiosk',
+    },
+  ];
+}

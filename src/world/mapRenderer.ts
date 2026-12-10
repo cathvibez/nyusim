@@ -1,0 +1,510 @@
+// Renders the baked OSM map in a flat 2.5D "illustrated map" style.
+// Static ground art is baked into chunked RenderTextures; buildings and trees are
+// depth-sorted objects so characters can walk behind them.
+import Phaser from 'phaser';
+import { S, HEIGHT_K, COLORS } from '../config';
+import { Pt, Poly, centroid } from './geometry';
+import {
+  collision, MAP_W, MAP_H, areas, roads, paths, buildings, trees, benches, lamps, tables, Building, fountain,
+} from './mapData';
+
+const CHUNK = 1024;
+
+export interface BuildingSprite {
+  b: Building;
+  g: Phaser.GameObjects.Graphics;
+  label?: Phaser.GameObjects.Text;
+  /** Screen-space bounds (px) of the whole extruded building. */
+  rect: Phaser.Geom.Rectangle;
+  depth: number;
+}
+
+export interface TreeSprite {
+  canopy: Phaser.GameObjects.Image;
+  /** Stays see-through because it stands in front of an NPC people need to find. */
+  coversNpc?: boolean;
+  x: number;
+  y: number;
+  r: number;
+}
+
+const px = (p: Pt): Pt => [p[0] * S, p[1] * S];
+const lift = (h: number) => h * S * HEIGHT_K;
+/** Compress tall buildings so they don't swallow the street in front of them (map-game style). */
+export const visualHeight = (h: number) => (h <= 12 ? h : 12 + (h - 12) * 0.4);
+
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (h >>> 0) / 4294967295;
+}
+
+function shade(color: number, f: number): number {
+  const c = Phaser.Display.Color.IntegerToColor(color);
+  const k = (v: number) => Math.max(0, Math.min(255, Math.round(v * f)));
+  return Phaser.Display.Color.GetColor(k(c.red), k(c.green), k(c.blue));
+}
+
+function fillPoly(g: Phaser.GameObjects.Graphics, poly: Poly, color: number, alpha = 1) {
+  g.fillStyle(color, alpha);
+  g.fillPoints(poly.map(([x, y]) => new Phaser.Math.Vector2(x * S, y * S)), true);
+}
+
+/** Thick polyline built from quads + round joints (meters in, px out). */
+function thickLine(g: Phaser.GameObjects.Graphics, line: Poly, w: number, color: number, alpha = 1) {
+  g.fillStyle(color, alpha);
+  const hw = (w * S) / 2;
+  for (let i = 0; i < line.length - 1; i++) {
+    const [ax, ay] = px(line[i]);
+    const [bx, by] = px(line[i + 1]);
+    const dx = bx - ax, dy = by - ay;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = (-dy / len) * hw, ny = (dx / len) * hw;
+    g.fillTriangle(ax + nx, ay + ny, bx + nx, by + ny, bx - nx, by - ny);
+    g.fillTriangle(ax + nx, ay + ny, bx - nx, by - ny, ax - nx, ay - ny);
+  }
+  for (const p of line) {
+    const [x, y] = px(p);
+    g.fillCircle(x, y, hw);
+  }
+}
+
+const BUILDING_PALETTE: Record<string, number[]> = {
+  university: [0xc98d6d, 0xd8c3a0, 0xcfc4b2, 0xb7765e, 0xe0d2b8, 0xa86b58],
+  dormitory: [0xb9745c, 0xc48868, 0xa9654f],
+  church: [0xcdb894, 0xbfa883, 0xd6c6a6],
+  apartments: [0xb7705a, 0xc78a68, 0xa45f4c, 0xd2a07d, 0x9c6a5a],
+  default: [0xc9a688, 0xb88a72, 0xd4bea0, 0xa77b66, 0xbfb3a3],
+};
+const SPECIAL_COLOR: Record<string, number> = {
+  'Elmer Holmes Bobst Library': 0xa9533e,
+  'Silver Center for Arts and Science': 0xe0d4ba,
+  'Helen and Martin Kimmel Center for University Life': 0xb5614a,
+  'Washington Square Arch': 0xf4f1ea,
+  'Judson Memorial Church': 0xd9b98a,
+  'Washington Square Park House': 0xd8cdb8,
+};
+
+function buildingColor(b: Building): number {
+  if (SPECIAL_COLOR[b.name]) return SPECIAL_COLOR[b.name];
+  const pal = BUILDING_PALETTE[b.kind] ?? BUILDING_PALETTE.default;
+  return pal[Math.floor(hash(b.id) * pal.length) % pal.length];
+}
+
+export class MapRenderer {
+  buildingSprites: BuildingSprite[] = [];
+  treeSprites: TreeSprite[] = [];
+  readonly widthPx = MAP_W * S;
+  readonly heightPx = MAP_H * S;
+
+  constructor(private scene: Phaser.Scene) {}
+
+  build() {
+    this.makePropTextures();
+    this.bakeGround();
+    this.drawBuildings();
+    this.placeTrees();
+    this.placeProps();
+    this.placeFountain();
+  }
+
+  // ---------------------------------------------------------------- textures
+  private makePropTextures() {
+    const g = this.scene.make.graphics({ x: 0, y: 0 }, false);
+    // fountain spray droplet
+    g.clear();
+    g.fillStyle(0xffffff, 0.85);
+    g.fillCircle(6, 6, 6);
+    g.generateTexture('drop', 12, 12);
+    // generic pin marker
+    g.clear();
+    g.fillStyle(COLORS.violet, 1);
+    g.fillCircle(20, 20, 18);
+    g.fillTriangle(6, 28, 34, 28, 20, 52);
+    g.fillStyle(0xffffff, 1);
+    g.fillCircle(20, 20, 8);
+    g.generateTexture('pin', 40, 54);
+    g.destroy();
+  }
+
+  // ---------------------------------------------------------------- ground
+  private bakeGround() {
+    const g = this.scene.make.graphics({ x: 0, y: 0 }, false);
+    const shadowG = this.scene.make.graphics({ x: 0, y: 0 }, false);
+
+    // base sidewalk
+    g.fillStyle(COLORS.ground, 1);
+    g.fillRect(0, 0, this.widthPx, this.heightPx);
+
+    // roads: curb, asphalt, lane paint
+    for (const r of roads) thickLine(g, r.line, r.w + 0.8, 0xc9c2b4);
+    for (const r of roads) thickLine(g, r.line, r.w, r.kind === 'pedestrian' ? 0xd9d0c0 : COLORS.asphalt);
+    for (const r of roads) {
+      if (r.kind === 'pedestrian' || r.kind === 'service' || r.w < 10) continue;
+      this.dashedLine(g, r.line, 0.18, 3, 3, COLORS.laneLine, 0.75);
+    }
+
+    // areas (park paving first, then lawns etc.)
+    const fills: Record<string, number> = {
+      park: COLORS.plaza, grass: COLORS.grass, flowerbed: COLORS.flowerbed, shrub: COLORS.shrub,
+      water: COLORS.water, sand: COLORS.sand, playground: COLORS.playground, dogrun: COLORS.dogrun, pitch: COLORS.pitch,
+    };
+    for (const a of areas) {
+      if (a.kind === 'water') continue; // drawn as a sprite (placeFountain)
+      if (a.kind === 'grass' || a.kind === 'flowerbed' || a.kind === 'shrub') {
+        fillPoly(g, this.inflate(a.poly, 0.35), COLORS.grassDark);
+      }
+      fillPoly(g, a.poly, fills[a.kind] ?? COLORS.grass);
+      if (a.kind === 'playground') this.speckle(g, a.poly, 0xf2cfa9, 0.4, 0.5);
+      if (a.kind === 'grass') this.speckle(g, a.poly, 0xb4dc93, 0.25, 0.012);
+    }
+
+    // crosswalks & steps
+    for (const p of paths) {
+      if (p.kind === 'crossing') this.crosswalk(g, p.line);
+      else if (p.kind === 'steps') thickLine(g, p.line, p.w, 0xd4c9b6);
+    }
+
+    // benches, lamps, chess tables (flat props)
+    for (const [x, y] of benches) {
+      g.fillStyle(0x000000, 0.12);
+      g.fillRoundedRect(x * S - 9, y * S - 2, 20, 8, 2);
+      g.fillStyle(0x7a5a3c, 1);
+      g.fillRoundedRect(x * S - 10, y * S - 4, 20, 7, 2);
+      g.fillStyle(0x9b7650, 1);
+      g.fillRect(x * S - 9, y * S - 3, 18, 2);
+    }
+    for (const [x, y] of tables) g.fillStyle(0x000000, 0.12).fillEllipse(x * S, y * S + 2, 40, 12);
+    for (const [x, y] of lamps) g.fillStyle(0x000000, 0.15).fillEllipse(x * S + 2, y * S + 1, 12, 5);
+
+    // building + tree shadows (cast toward the north-east)
+    shadowG.fillStyle(0x000000, 1);
+    for (const b of buildings) if (b.kind !== 'arch') this.castShadow(shadowG, b.poly, visualHeight(b.h) * 0.3);
+    for (const [x, y] of trees) shadowG.fillEllipse(x * S + 18, y * S - 4, 70, 44);
+
+    // street name labels
+    const labels = this.streetLabels();
+
+    // bake into chunks; shadows go through a scratch texture first so overlaps don't double-darken
+    const shadowRT = this.scene.make.renderTexture({ x: 0, y: 0, width: CHUNK + 2, height: CHUNK + 2 }, false).setOrigin(0, 0).setAlpha(0.17);
+    for (let cx = 0; cx < this.widthPx; cx += CHUNK) {
+      for (let cy = 0; cy < this.heightPx; cy += CHUNK) {
+        // 2px overlap hides seams from texture filtering at chunk edges
+        const w = Math.min(CHUNK + 2, Math.ceil(this.widthPx - cx));
+        const h = Math.min(CHUNK + 2, Math.ceil(this.heightPx - cy));
+        const rt = this.scene.add.renderTexture(cx, cy, w, h).setOrigin(0, 0).setDepth(-100000);
+        rt.draw(g, -cx, -cy);
+        shadowRT.clear();
+        shadowRT.draw(shadowG, -cx, -cy);
+        rt.draw(shadowRT, 0, 0);
+        for (const t of labels) rt.draw(t, t.x - cx, t.y - cy);
+      }
+    }
+    g.destroy();
+    shadowG.destroy();
+    shadowRT.destroy();
+    labels.forEach((t) => t.destroy());
+  }
+
+  private dashedLine(g: Phaser.GameObjects.Graphics, line: Poly, w: number, dash: number, gap: number, color: number, alpha: number) {
+    let carry = 0;
+    for (let i = 0; i < line.length - 1; i++) {
+      const [ax, ay] = line[i];
+      const [bx, by] = line[i + 1];
+      const len = Math.hypot(bx - ax, by - ay);
+      let t = carry;
+      while (t < len) {
+        const t2 = Math.min(len, t + dash);
+        const p0: Pt = [ax + ((bx - ax) * t) / len, ay + ((by - ay) * t) / len];
+        const p1: Pt = [ax + ((bx - ax) * t2) / len, ay + ((by - ay) * t2) / len];
+        thickLine(g, [p0, p1], w, color, alpha);
+        t += dash + gap;
+      }
+      carry = t - len;
+    }
+  }
+
+  private crosswalk(g: Phaser.GameObjects.Graphics, line: Poly) {
+    g.fillStyle(0xf7f5ef, 0.92);
+    for (let i = 0; i < line.length - 1; i++) {
+      const [ax, ay] = line[i];
+      const [bx, by] = line[i + 1];
+      const len = Math.hypot(bx - ax, by - ay);
+      const ux = (bx - ax) / len, uy = (by - ay) / len;
+      const nx = -uy, ny = ux;
+      for (let t = 0.3; t < len - 0.3; t += 1.2) {
+        const cx = ax + ux * t, cy = ay + uy * t;
+        const hw = 1.6, hl = 0.3;
+        const pts = [
+          [cx + nx * hw - ux * hl, cy + ny * hw - uy * hl],
+          [cx + nx * hw + ux * hl, cy + ny * hw + uy * hl],
+          [cx - nx * hw + ux * hl, cy - ny * hw + uy * hl],
+          [cx - nx * hw - ux * hl, cy - ny * hw - uy * hl],
+        ].map(([x, y]) => [x * S, y * S]);
+        g.fillTriangle(pts[0][0], pts[0][1], pts[1][0], pts[1][1], pts[2][0], pts[2][1]);
+        g.fillTriangle(pts[0][0], pts[0][1], pts[2][0], pts[2][1], pts[3][0], pts[3][1]);
+      }
+    }
+  }
+
+  private speckle(g: Phaser.GameObjects.Graphics, poly: Poly, color: number, r: number, density: number) {
+    const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+    const n = Math.min(400, Math.floor((maxX - minX) * (maxY - minY) * density));
+    g.fillStyle(color, 1);
+    let seed = hash(poly.length + ':' + minX);
+    const rnd = () => (seed = (seed * 9301 + 0.49297) % 1);
+    for (let i = 0; i < n; i++) {
+      const x = minX + rnd() * (maxX - minX), y = minY + rnd() * (maxY - minY);
+      if (Phaser.Geom.Polygon.Contains(new Phaser.Geom.Polygon(poly.flat()), x, y)) g.fillCircle(x * S, y * S, r * S);
+    }
+  }
+
+  /** Approximate polygon offset (positive = grow) by pushing vertices from the centroid. */
+  private inflate(poly: Poly, d: number): Poly {
+    const c = centroid(poly);
+    return poly.map(([x, y]) => {
+      const dx = x - c[0], dy = y - c[1];
+      const l = Math.hypot(dx, dy) || 1;
+      return [x + (dx / l) * d, y + (dy / l) * d];
+    });
+  }
+
+  private castShadow(g: Phaser.GameObjects.Graphics, poly: Poly, len: number) {
+    const ox = len * S * 0.8, oy = -len * S * 0.55;
+    const pts = poly.map(px);
+    g.fillPoints(pts.map(([x, y]) => new Phaser.Math.Vector2(x + ox, y + oy)), true);
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      g.fillTriangle(a[0], a[1], b[0], b[1], b[0] + ox, b[1] + oy);
+      g.fillTriangle(a[0], a[1], b[0] + ox, b[1] + oy, a[0] + ox, a[1] + oy);
+    }
+  }
+
+  private streetLabels(): Phaser.GameObjects.Text[] {
+    const byName = new Map<string, { len: number; a: Pt; b: Pt }>();
+    for (const r of roads) {
+      if (!r.name || r.kind === 'service') continue;
+      for (let i = 0; i < r.line.length - 1; i++) {
+        const a = r.line[i], b = r.line[i + 1];
+        const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        if (mid[0] < 5 || mid[1] < 5 || mid[0] > MAP_W - 5 || mid[1] > MAP_H - 5) continue;
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const cur = byName.get(r.name);
+        if (!cur || len > cur.len) byName.set(r.name, { len, a, b });
+      }
+    }
+    const out: Phaser.GameObjects.Text[] = [];
+    for (const [name, { len, a, b }] of byName) {
+      if (len < 18) continue;
+      let ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      if (ang > Math.PI / 2) ang -= Math.PI;
+      if (ang < -Math.PI / 2) ang += Math.PI;
+      const t = this.scene.make.text({
+        x: ((a[0] + b[0]) / 2) * S,
+        y: ((a[1] + b[1]) / 2) * S,
+        text: name.replace('Washington Square', 'Washington Sq').replace('Street', 'St').replace('Place', 'Pl').replace('Avenue', 'Ave').toUpperCase(),
+        style: { fontFamily: 'Fredoka Variable, system-ui, sans-serif', fontSize: '22px', color: '#ffffff', fontStyle: '600' },
+      }, false);
+      t.setOrigin(0.5).setRotation(ang).setAlpha(0.55).setLetterSpacing(3);
+      out.push(t);
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- buildings
+  private drawBuildings() {
+    for (const b of buildings) {
+      if (b.kind === 'arch') { this.placeArch(b); continue; }
+      const g = this.scene.add.graphics();
+      const base = buildingColor(b);
+      const vh = visualHeight(b.h);
+      const H = lift(vh);
+      const pts = b.poly.map(px);
+      {
+        // walls: sort edges back-to-front so near walls paint last
+        const edges = pts.map((a, i) => ({ a, b: pts[(i + 1) % pts.length] }));
+        edges.sort((e1, e2) => Math.max(e1.a[1], e1.b[1]) - Math.max(e2.a[1], e2.b[1]));
+        for (const { a, b: c } of edges) {
+          const dx = c[0] - a[0], dy = c[1] - a[1];
+          const len = Math.hypot(dx, dy);
+          if (len < 0.5) continue;
+          // outward normal for a clockwise (screen) ring: (dy, -dx) rotated; pick the one facing +y
+          const ny = -dx / len; // +1 = faces the viewer (south)
+          const nx = dy / len;
+          if (ny < -0.05) continue; // back-facing, hidden under roof
+          const f = 0.62 + 0.22 * ny + 0.08 * nx;
+          const col = shade(base, f);
+          g.fillStyle(col, 1);
+          g.fillTriangle(a[0], a[1], c[0], c[1], c[0], c[1] - H);
+          g.fillTriangle(a[0], a[1], c[0], c[1] - H, a[0], a[1] - H);
+          this.drawWindows(g, a, c, b.h, vh, shade(base, f * 0.62), b.kind);
+          g.lineStyle(1.5, shade(base, 0.45), 0.6);
+          g.lineBetween(a[0], a[1], c[0], c[1]);
+        }
+        // roof
+        const roof = pts.map(([x, y]) => new Phaser.Math.Vector2(x, y - H));
+        g.fillStyle(shade(base, 1.06), 1);
+        g.fillPoints(roof, true);
+        g.lineStyle(2, shade(base, 0.62), 1);
+        g.strokePoints(roof, true);
+        // parapet inset
+        const c = centroid(pts);
+        g.lineStyle(1.5, shade(base, 1.18), 0.9);
+        g.strokePoints(roof.map((v) => new Phaser.Math.Vector2(c[0] + (v.x - c[0]) * 0.94, c[1] - H + (v.y - c[1] + H) * 0.94)), true);
+        this.roofDetails(g, b, roof, base);
+      }
+
+      const minX = Math.min(...pts.map((p) => p[0]));
+      const maxX = Math.max(...pts.map((p) => p[0]));
+      const minY = Math.min(...pts.map((p) => p[1])) - H;
+      const maxY = Math.max(...pts.map((p) => p[1]));
+      const depth = maxY;
+      g.setDepth(depth);
+      const sprite: BuildingSprite = { b, g, rect: new Phaser.Geom.Rectangle(minX, minY, maxX - minX, maxY - minY), depth };
+
+      if (b.name && b.isNYU && b.h > 6) {
+        const c = centroid(pts);
+        const label = this.scene.add
+          .text(c[0], c[1] - H, shortName(b.name), {
+            fontFamily: 'Fredoka Variable, system-ui, sans-serif', fontSize: '20px', color: '#ffffff', fontStyle: '600',
+            backgroundColor: '#57068ccc', padding: { x: 8, y: 3 },
+          })
+          .setOrigin(0.5)
+          .setDepth(depth + 0.5);
+        sprite.label = label;
+      }
+      this.buildingSprites.push(sprite);
+    }
+  }
+
+  private drawWindows(g: Phaser.GameObjects.Graphics, a: Pt, c: Pt, h: number, vh: number, color: number, kind: string) {
+    if (h < 5) return;
+    const len = Math.hypot(c[0] - a[0], c[1] - a[1]) / S;
+    const k = vh / h; // vertical compression
+    const floorH = 3.5;
+    const bay = kind === 'church' ? 5 : 3.2;
+    const bays = Math.floor(len / bay);
+    if (bays < 1) return;
+    const floors = Math.max(1, Math.floor((h - 2) / floorH));
+    const ux = (c[0] - a[0]) / len, uy = (c[1] - a[1]) / len; // px per meter along wall
+    const off = (len - bays * bay) / 2;
+    g.fillStyle(color, 0.85);
+    for (let f = 0; f < floors; f++) {
+      const z0 = lift((1.4 + f * floorH) * k), z1 = z0 + lift((kind === 'church' ? 2.6 : 1.7) * k);
+      for (let i = 0; i < bays; i++) {
+        const t0 = off + i * bay + bay * 0.25, t1 = off + i * bay + bay * 0.75;
+        const x0 = a[0] + ux * t0, y0 = a[1] + uy * t0;
+        const x1 = a[0] + ux * t1, y1 = a[1] + uy * t1;
+        g.fillTriangle(x0, y0 - z0, x1, y1 - z0, x1, y1 - z1);
+        g.fillTriangle(x0, y0 - z0, x1, y1 - z1, x0, y0 - z1);
+      }
+    }
+  }
+
+  private roofDetails(g: Phaser.GameObjects.Graphics, b: Building, roof: Phaser.Math.Vector2[], base: number) {
+    const r = hash(b.id + 'roof');
+    const xs = roof.map((v) => v.x), ys = roof.map((v) => v.y);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const area = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
+    if (area < 4000) return;
+    // HVAC box
+    g.fillStyle(shade(base, 0.85), 1);
+    g.fillRect(cx - 14 + r * 20, cy - 10, 26, 16);
+    g.fillStyle(shade(base, 1.2), 1);
+    g.fillRect(cx - 14 + r * 20, cy - 14, 26, 6);
+    // NYC water tower on non-NYU residential roofs
+    if (!b.isNYU && b.kind !== 'church' && r > 0.45) {
+      const wx = cx + (r - 0.5) * 40, wy = cy + 8;
+      g.fillStyle(0x6b4a33, 1);
+      g.fillRect(wx - 7, wy - 4, 2, 8);
+      g.fillRect(wx + 5, wy - 4, 2, 8);
+      g.fillStyle(0x8b6142, 1);
+      g.fillRect(wx - 9, wy - 20, 18, 17);
+      g.fillStyle(0x5a3d2a, 1);
+      g.fillTriangle(wx - 10, wy - 20, wx + 10, wy - 20, wx, wy - 29);
+    }
+    // NYU violet flag
+    if (b.isNYU && b.h > 10) {
+      const fx = cx + 30 * (r - 0.5), fy = cy;
+      g.fillStyle(0x444444, 1);
+      g.fillRect(fx, fy - 30, 2, 30);
+      g.fillStyle(COLORS.violet, 1);
+      g.fillRect(fx + 2, fy - 30, 18, 12);
+      g.fillStyle(0xffffff, 1);
+      g.fillRect(fx + 9, fy - 27, 3, 6);
+    }
+  }
+
+  // ---------------------------------------------------------------- pixel-art props
+  /** The arch sprite comes in two layers: piers (depth-sorted) and the canopy (always over walkers). */
+  private placeArch(b: Building) {
+    const { minX, maxX, maxY } = b.b;
+    const w = (maxX - minX) * S;
+    const cx = ((minX + maxX) / 2) * S, front = maxY * S;
+    const k = w / this.scene.textures.get('landmark_arch_lower_piers').getSourceImage().width;
+    const piers = this.scene.add.image(cx, front, 'landmark_arch_lower_piers').setOrigin(0.5, 1).setScale(k).setDepth(front);
+    this.scene.add.image(cx, piers.y - piers.displayHeight + 1, 'landmark_arch_upper_canopy').setOrigin(0.5, 1).setScale(k).setDepth(1e6);
+    this.scene.add.ellipse(cx + 20, front - 4, w * 1.05, 26, 0x000000, 0.12).setDepth(-50000);
+  }
+
+  private placeTrees() {
+    for (const [mx, my] of trees) {
+      const r = hash(`${mx},${my}`);
+      // WSP is mostly London planes and elms; a few maples for color
+      const k = hash(`kind:${my}:${mx}`);
+      const key = k < 0.58 ? 'tree_london_plane' : k < 0.88 ? 'tree_oak' : 'tree_autumn_maple';
+      const x = mx * S, y = my * S;
+      const img = this.scene.add.image(x, y + 4, key).setOrigin(0.5, 1).setScale(1.35 + ((r * 7) % 1) * 0.5).setDepth(y + 2);
+      img.setFlipX(r > 0.5);
+      this.treeSprites.push({ canopy: img, x, y, r: img.displayWidth / 2 });
+    }
+  }
+
+  private placeProps() {
+    for (const [x, y] of lamps) this.scene.add.image(x * S, y * S + 2, 'prop_nyu_lamppost').setOrigin(0.5, 1).setScale(0.95).setDepth(y * S);
+    for (const [x, y] of tables) this.scene.add.image(x * S, y * S + 6, 'prop_chess_table_set').setOrigin(0.5, 1).setScale(0.62).setDepth(y * S);
+  }
+
+  private placeFountain() {
+    const w = areas.find((a) => a.kind === 'water');
+    if (!w) return;
+    const xs = w.poly.map((p) => p[0]), ys = w.poly.map((p) => p[1]);
+    const width = (Math.max(...xs) - Math.min(...xs) + 3) * S;
+    const bottom = (Math.max(...ys) + 1.5) * S;
+    const img = this.scene.add.image(fountain[0] * S, bottom, 'landmark_fountain').setOrigin(0.5, 1).setDepth(bottom);
+    img.setScale(width / img.width);
+    // collide with the basin as drawn: an ellipse over the lower ~80% of the sprite
+    const rx = (img.displayWidth / 2 / S) * 0.94, ry = (img.displayHeight / 2 / S) * 0.78;
+    const cy = bottom / S - ry - 0.3;
+    const ring: Pt[] = [];
+    for (let i = 0; i < 20; i++) ring.push([fountain[0] + Math.cos((i / 20) * Math.PI * 2) * rx, cy + Math.sin((i / 20) * Math.PI * 2) * ry]);
+    collision.add(ring);
+    const jet = this.scene.add.particles(fountain[0] * S, bottom - img.displayHeight * 0.55, 'drop', {
+      speedY: { min: -170, max: -110 }, speedX: { min: -40, max: 40 }, gravityY: 380, lifespan: 700,
+      scale: { start: 0.7, end: 0.2 }, alpha: { start: 0.8, end: 0 }, frequency: 40, tint: [0xffffff, 0xd9f1fb],
+    });
+    jet.setDepth(bottom + 1);
+  }
+}
+
+export function shortName(name: string): string {
+  const map: Record<string, string> = {
+    'Helen and Martin Kimmel Center for University Life': 'Kimmel',
+    'Elmer Holmes Bobst Library': 'Bobst',
+    'Silver Center for Arts and Science': 'Silver',
+    'Henry Kaufman Management Center': 'Stern (KMC)',
+    'Global Center for Academic and Spiritual Life': 'GCASL',
+    'Hagop Kevorkian Center for Near Eastern Studies': 'Kevorkian',
+    'Weinstein Dining facilities and Sidestein Market': 'Weinstein Dining',
+    'Frederick Loewe Theatre': 'Loewe Theatre',
+    'Academic Resource Center': 'ARC',
+    'King Juan Carlos I of Spain Center': 'KJCC',
+    'NYU Law Jean Monnet Center': 'Jean Monnet Ctr',
+    'Joseph and Violet Pless Building': 'Pless',
+    'Jane Eisner and William B. Bram House': 'Bram House',
+    'NYU - La Maison Française': 'Maison Française',
+    'Washington Square Park House': 'Park House',
+  };
+  return map[name] ?? name;
+}

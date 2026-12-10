@@ -1,0 +1,190 @@
+// Mini-game 3: blitz chess against a Washington Square Park hustler, for money, with time odds.
+import { Chess, Square } from 'chess.js';
+import { HUSTLERS, HustlerId } from '../../content/npcs';
+import { save, addMoney, persist } from '../../game/state';
+import { el, modal } from '../../ui/dom';
+import type { EngineReply, EngineRequest } from './engine.worker';
+
+const GLYPH: Record<string, string> = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
+const FILES = 'abcdefgh';
+
+export function openChess(id: HustlerId | string, onDone: () => void) {
+  const H = HUSTLERS[id as HustlerId];
+  const short = H.speaker.name.replace(/\s*".*"/, '');
+  const game = new Chess();
+  const worker = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' });
+  let selected: Square | null = null;
+  let lastMove: { from: string; to: string } | null = null;
+  let over = false;
+  let thinking = false;
+  let myTime = H.myClock * 1000;
+  let theirTime = H.theirClock * 1000;
+  let lastTick = performance.now();
+  let rematching = false;
+
+  const { card, close } = modal('chess', () => {
+    worker.terminate();
+    clearInterval(clockIv);
+    if (rematching) setTimeout(() => openChess(id, onDone), 220);
+    else onDone();
+  });
+
+  // ------------------------------------------------ layout
+  const bubble = el('div', { className: 'chess-bubble', text: pick(H.talk.start) });
+  const head = el('div', { className: 'chess-head' }, [
+    (() => { const p = el('div', { className: 'portrait', text: H.speaker.emoji }); p.style.background = H.speaker.color; return p; })(),
+    el('div', {}, [el('div', { className: 'dlg-name', text: H.speaker.name }), el('div', { className: 'fine', text: `$${H.stake} on the line · you have white` })]),
+  ]);
+  const theirClock = el('div', { className: 'clock' });
+  const myClock = el('div', { className: 'clock mine' });
+  const boardEl = el('div', { className: 'board' });
+  const status = el('div', { className: 'chess-status' });
+  const resignBtn = el('button', { text: 'Resign', onClick: () => finish('resign') });
+  const leaveBtn = el('button', { className: 'hidden', text: 'Leave table', onClick: close });
+  const rematchBtn = el('button', { className: 'primary hidden', text: `Rematch ($${H.stake})`, onClick: () => { rematching = true; close(); } });
+  card.append(head, bubble, el('div', { className: 'clock-row' }, [el('span', { text: short }), theirClock]), boardEl,
+    el('div', { className: 'clock-row' }, [el('span', { text: 'You' }), myClock]), status, el('div', { className: 'btn-row' }, [resignBtn, rematchBtn, leaveBtn]));
+
+  const squares: Record<string, HTMLButtonElement> = {};
+  for (let r = 8; r >= 1; r--)
+    for (let f = 0; f < 8; f++) {
+      const sq = `${FILES[f]}${r}`;
+      const b = el('button', { className: `sq ${(f + r) % 2 ? 'light' : 'dark'}`, attrs: { 'aria-label': sq } });
+      b.addEventListener('click', () => clickSquare(sq as Square));
+      squares[sq] = b;
+      boardEl.append(b);
+    }
+
+  function render() {
+    const legal = selected ? game.moves({ square: selected, verbose: true }).map((m) => m.to) : [];
+    const kingInCheck = game.inCheck() ? findKing(game.turn()) : null;
+    for (const [sq, b] of Object.entries(squares)) {
+      const piece = game.get(sq as Square);
+      b.textContent = piece ? GLYPH[piece.type] + '︎' : '';
+      b.classList.toggle('w', piece?.color === 'w');
+      b.classList.toggle('b', piece?.color === 'b');
+      b.classList.toggle('sel', sq === selected);
+      b.classList.toggle('dot', legal.includes(sq as Square) && !piece);
+      b.classList.toggle('cap', legal.includes(sq as Square) && !!piece);
+      b.classList.toggle('last', !!lastMove && (lastMove.from === sq || lastMove.to === sq));
+      b.classList.toggle('check', sq === kingInCheck);
+    }
+    status.textContent = over ? '' : thinking ? `${short} is thinking…` : game.inCheck() ? 'You\'re in check!' : 'Your move';
+  }
+
+  function findKing(color: 'w' | 'b') {
+    for (const sq of Object.keys(squares)) {
+      const p = game.get(sq as Square);
+      if (p?.type === 'k' && p.color === color) return sq;
+    }
+    return null;
+  }
+
+  function clickSquare(sq: Square) {
+    if (over || thinking || game.turn() !== 'w') return;
+    const piece = game.get(sq);
+    if (selected) {
+      const mv = game.moves({ square: selected, verbose: true }).find((m) => m.to === sq);
+      if (mv) {
+        const res = game.move({ from: selected, to: sq, promotion: 'q' });
+        lastMove = { from: res.from, to: res.to };
+        selected = null;
+        if (res.captured) talk(H.talk.lost_piece, 0.6);
+        render();
+        if (!checkEnd()) engineMove();
+        return;
+      }
+    }
+    selected = piece?.color === 'w' ? sq : null;
+    render();
+  }
+
+  function engineMove() {
+    thinking = true;
+    render();
+    const started = performance.now();
+    const req: EngineRequest = { fen: game.fen(), depth: H.depth, blunder: H.blunder, timeMs: Math.min(2500, theirTime / 12) };
+    worker.onmessage = (e: MessageEvent<EngineReply>) => {
+      const minDelay = 350 + Math.random() * 700;
+      const elapsed = performance.now() - started;
+      setTimeout(() => {
+        if (over) return;
+        const res = game.move({ from: e.data.from, to: e.data.to, promotion: e.data.promotion ?? 'q' });
+        lastMove = { from: res.from, to: res.to };
+        thinking = false;
+        if (game.inCheck()) talk(H.talk.check, 0.8);
+        else if (res.captured) talk(H.talk.capture, 0.6);
+        render();
+        checkEnd();
+      }, Math.max(0, minDelay - elapsed));
+    };
+    worker.postMessage(req);
+  }
+
+  function talk(lines: readonly string[], chance: number) {
+    if (Math.random() < chance) bubble.textContent = pick(lines);
+  }
+
+  function checkEnd(): boolean {
+    if (game.isCheckmate()) { finish(game.turn() === 'w' ? 'lose' : 'win'); return true; }
+    if (game.isDraw() || game.isStalemate() || game.isThreefoldRepetition() || game.isInsufficientMaterial()) { finish('draw'); return true; }
+    return false;
+  }
+
+  function finish(kind: 'win' | 'lose' | 'draw' | 'resign' | 'flag-me' | 'flag-them') {
+    if (over) return;
+    over = true;
+    thinking = false;
+    const won = kind === 'win' || kind === 'flag-them';
+    const lost = kind === 'lose' || kind === 'resign' || kind === 'flag-me';
+    if (won) {
+      addMoney(H.stake);
+      save.chess.wins++;
+      if (!save.chess.beaten.includes(H.id)) save.chess.beaten.push(H.id);
+      bubble.textContent = pick(H.talk.lose);
+    } else if (lost) {
+      addMoney(-H.stake);
+      save.chess.losses++;
+      bubble.textContent = pick(H.talk.win);
+    } else {
+      save.chess.draws++;
+      bubble.textContent = pick(H.talk.draw);
+    }
+    persist();
+    const reason = {
+      win: 'Checkmate! You won', lose: 'Checkmated. You lost', draw: 'Draw', resign: 'You resigned',
+      'flag-me': 'Your flag fell. Lost on time', 'flag-them': 'Their flag fell! Won on time',
+    }[kind];
+    status.innerHTML = `<b>${reason}${won ? ` +$${H.stake}` : lost ? ` −$${H.stake}` : ''}</b>`;
+    resignBtn.classList.add('hidden');
+    leaveBtn.classList.remove('hidden');
+    if (save.money >= H.stake) rematchBtn.classList.remove('hidden');
+    render();
+  }
+
+  const fmt = (ms: number) => {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
+  };
+  const clockIv = setInterval(() => {
+    const now = performance.now();
+    const d = now - lastTick;
+    lastTick = now;
+    if (over) return;
+    if (game.turn() === 'w') myTime -= d;
+    else theirTime -= d;
+    myClock.textContent = fmt(myTime);
+    theirClock.textContent = fmt(theirTime);
+    myClock.classList.toggle('active', game.turn() === 'w');
+    theirClock.classList.toggle('active', game.turn() === 'b');
+    myClock.classList.toggle('low', myTime < 20000);
+    if (myTime <= 0) finish('flag-me');
+    if (theirTime <= 0) finish('flag-them');
+  }, 100);
+
+  render();
+}
+
+function pick<T>(a: readonly T[]): T {
+  return a[Math.floor(Math.random() * a.length)];
+}

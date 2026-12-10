@@ -1,0 +1,41 @@
+// Global tuning constants. The world is modeled in real meters; S converts to pixels.
+
+/** Pixels per real-world meter. */
+export const S = 12;
+/** How far a building's roof is shifted up on screen per meter of height (oblique 2.5D). */
+export const HEIGHT_K = 0.36;
+/** Characters are drawn ~2x real size so they read clearly at street scale. */
+export const CHAR_SCALE = 2.0;
+
+export const WALK_SPEED = 4.2; // m/s: brisk New York pace, sped up for fun
+export const SPRINT_SPEED = 6.8; // m/s
+export const PLAYER_RADIUS = 0.38; // m
+
+/** Game seconds per real second. Walking 4.2 m/s on screen ~= a real 1.4 m/s walk. */
+export const TIME_SCALE = 3;
+
+export const INTERACT_RANGE = 2.2; // m
+
+export const COLORS = {
+  violet: 0x57068c,
+  violetLight: 0x8900e1,
+  violetSoft: 0xb98ee0,
+  ground: 0xe6e0d4, // sidewalks / concrete
+  plaza: 0xeee3cc, // park paving
+  path: 0xf3e9d2,
+  asphalt: 0x5d6270,
+  asphaltEdge: 0x4b4f5b,
+  laneLine: 0xf2d16b,
+  grass: 0x9ccc7a,
+  grassDark: 0x86b964,
+  flowerbed: 0xb7d68f,
+  shrub: 0x6fa657,
+  water: 0x7fc8e8,
+  waterRim: 0xd8d2c4,
+  sand: 0xead7a4,
+  playground: 0xe8b98f,
+  dogrun: 0xcdbf9f,
+  pitch: 0x8fbf7a,
+  shadow: 0x000000,
+  outline: 0x2e2a3a,
+};
