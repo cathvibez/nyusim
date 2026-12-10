@@ -10,7 +10,21 @@ export interface SaveData {
   albert: { bestScore: number; runs: number; bestSchedule: string[] };
   seenIntro: boolean;
   flags: Record<string, boolean>;
+  settings: Settings;
+  /** Where the player was standing and what time it was, so a reload resumes in place. */
+  spot?: { x: number; y: number; clock: number };
 }
+
+export interface Settings {
+  textSpeed: 'slow' | 'normal' | 'instant';
+  nameTags: boolean;
+  hints: boolean;
+  reduceFlashing: boolean;
+  /** Camera zoom multiplier relative to the screen-size default. */
+  zoom: number;
+}
+
+export const DEFAULT_SETTINGS: Settings = { textSpeed: 'normal', nameTags: true, hints: true, reduceFlashing: false, zoom: 1 };
 
 const KEY = 'nyusim.save.v1';
 
@@ -23,12 +37,16 @@ const fresh = (): SaveData => ({
   albert: { bestScore: 0, runs: 0, bestSchedule: [] },
   seenIntro: false,
   flags: {},
+  settings: { ...DEFAULT_SETTINGS },
 });
 
 function load(): SaveData {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...fresh(), ...JSON.parse(raw) };
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return { ...fresh(), ...parsed, settings: { ...DEFAULT_SETTINGS, ...parsed.settings } };
+    }
   } catch {
     /* ignore corrupted saves */
   }
@@ -70,6 +88,7 @@ export const session = {
   halalBuffUntil: 0,
   /** True while a modal (dialogue/minigame) owns input. */
   busy: false,
+  paused: false,
   stamina: 1,
 };
 

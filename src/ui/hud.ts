@@ -6,6 +6,7 @@ export interface HudCallbacks {
   onAction(): void;
   onPhone(): void;
   onZoom(dir: 1 | -1): void;
+  onPause(): void;
 }
 
 export class Hud {
@@ -29,9 +30,10 @@ export class Hud {
       el('button', { className: 'hud-btn small', text: '−', attrs: { 'aria-label': 'Zoom out' }, onClick: () => cb.onZoom(-1) }),
     ]);
     this.actionBtn = el('button', { className: 'action-btn hidden', text: 'E', onClick: cb.onAction });
-    uiRoot.append(top, el('div', { className: 'hud-right' }, [phoneBtn, zoom]), this.objective, this.prompt, this.actionBtn);
+    const pauseBtn = el('button', { className: 'hud-btn small pause-btn', html: '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><rect x="4" y="3" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="12" y="3" width="4" height="14" rx="1.2" fill="currentColor"/></svg>', attrs: { 'aria-label': 'Pause (Esc)', title: 'Pause (Esc)' }, onClick: cb.onPause });
+    uiRoot.append(top, el('div', { className: 'hud-right' }, [el('div', { className: 'hud-row' }, [pauseBtn, phoneBtn]), zoom]), this.objective, this.prompt, this.actionBtn);
     if (isTouch()) this.buildJoystick();
-    else uiRoot.append(el('div', { className: 'hud-keys', html: '<b>WASD</b> move · <b>Shift</b> sprint · <b>E</b> talk · <b>P</b> phone' }));
+    else uiRoot.append(el('div', { className: 'hud-keys', html: '<b>WASD</b> move · <b>Shift</b> sprint · <b>E</b> talk · <b>P</b> phone · <b>Esc</b> pause' }));
     on('state', () => this.refresh());
     this.refresh();
   }

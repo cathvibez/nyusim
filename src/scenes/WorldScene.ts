@@ -4,15 +4,16 @@ import { MapRenderer } from '../world/mapRenderer';
 import { Character, Look } from '../world/character';
 import { preloadSprites, postprocessSprites, STUDENT_SHEETS } from '../world/sprites';
 import { Ambient } from '../world/ambient';
+import { openPause } from '../ui/pause';
 import {
   MAP_W, MAP_H, collision, findBuilding, chessTables, fountain, arch, parkBounds, parkCenter, Building,
 } from '../world/mapData';
 import { Pt, centroid } from '../world/geometry';
 import { npcDefs, NpcDef, GameHooks, STUDENT_LOOKS, STUDENT_BARKS } from '../content/npcs';
-import { session, save, persist, emit } from '../game/state';
+import { session, save, persist, emit, Settings } from '../game/state';
 import { Hud } from '../ui/hud';
 import { openPhone } from '../ui/phone';
-import { toast } from '../ui/dom';
+import { toast, uiRoot } from '../ui/dom';
 import { RaceController } from '../game/race';
 import { openChess } from '../minigames/chess/chessGame';
 import { openAlbert } from '../minigames/albert/albert';
@@ -75,7 +76,13 @@ export class WorldScene extends Phaser.Scene {
     this.markTreesCoveringNpcs();
     this.spawnStudents(16);
 
-    const start: Pt = [fountain[0] - 2, fountain[1] + 17];
+    let start: Pt = [fountain[0] - 2, fountain[1] + 17];
+    const spot = save.spot;
+    if (spot && Number.isFinite(spot.x) && Number.isFinite(spot.y) && spot.x > 0 && spot.x < MAP_W && spot.y > 0 && spot.y < MAP_H
+      && !collision.hitsCircle(spot.x, spot.y, PLAYER_RADIUS)) {
+      start = [spot.x, spot.y];
+      if (Number.isFinite(spot.clock)) session.clock = spot.clock;
+    }
     this.player = new Character(this, 'player', PLAYER_LOOK, start[0], start[1], undefined, { kind: 'sheet', key: 'student' });
     this.ambient = new Ambient(this);
 
@@ -83,7 +90,7 @@ export class WorldScene extends Phaser.Scene {
     cam.setBounds(0, 0, MAP_W * S, MAP_H * S);
     cam.setBackgroundColor('#d9d2c3');
     cam.startFollow(this.player.sprite, true, 0.12, 0.12, 0, 20);
-    this.zoomLevel = this.defaultZoom();
+    this.zoomLevel = this.defaultZoom() * save.settings.zoom;
     cam.setZoom(this.zoomLevel);
     this.scale.on('resize', () => !this.overview && cam.setZoom(this.zoomLevel));
 
@@ -94,7 +101,9 @@ export class WorldScene extends Phaser.Scene {
       onAction: () => this.interact(),
       onPhone: () => this.phone(),
       onZoom: (d) => this.zoom(d),
+      onPause: () => this.pause(),
     });
+    this.applySettings(save.settings);
     this.race = new RaceController(this);
 
     const kb = this.input.keyboard!;
@@ -103,12 +112,18 @@ export class WorldScene extends Phaser.Scene {
     kb.on('keydown-SPACE', () => this.interact());
     kb.on('keydown-P', () => this.phone());
     kb.on('keydown-M', () => this.toggleOverview());
-    kb.on('keydown-ESC', () => this.overview && this.toggleOverview());
+    kb.on('keydown-ESC', () => (this.overview ? this.toggleOverview() : this.pause()));
     kb.on('keydown-PLUS', () => this.zoom(1));
     kb.on('keydown-MINUS', () => this.zoom(-1));
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => this.zoom(dy < 0 ? 1 : -1, 0.08));
     // don't let Phaser swallow keys while typing in DOM inputs
     kb.disableGlobalCapture();
+
+    // remember where we are so a refresh / tab discard / dev reload doesn't reset to the fountain
+    this.time.addEvent({ delay: 4000, loop: true, callback: () => this.rememberSpot() });
+    const onHide = () => { this.rememberSpot(); persist(); };
+    window.addEventListener('pagehide', onHide);
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && onHide());
 
     emit('world-ready');
   }
@@ -416,6 +431,7 @@ export class WorldScene extends Phaser.Scene {
   zoom(dir: 1 | -1, step = 0.15) {
     if (this.overview) return;
     this.zoomLevel = Phaser.Math.Clamp(this.zoomLevel * (1 + dir * step), 0.4, 2.2);
+    save.settings.zoom = Phaser.Math.Clamp(this.zoomLevel / this.defaultZoom(), 0.6, 1.6);
     this.cameras.main.zoomTo(this.zoomLevel, 120);
   }
 
@@ -438,6 +454,51 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** Records the player's spot (skipped mid-race: the race start point is temporary). */
+  private rememberSpot() {
+    if (this.race.active) return;
+    save.spot = { x: Math.round(this.player.x * 10) / 10, y: Math.round(this.player.y * 10) / 10, clock: session.clock };
+    try { localStorage.setItem('nyusim.save.v1', JSON.stringify(save)); } catch { /* ignore */ }
+  }
+
+  // ---------------------------------------------------------------- pause
+  private pausedAt = 0;
+
+  pause() {
+    if (session.busy || session.paused || this.overview) return;
+    session.paused = true;
+    session.busy = true;
+    this.pausedAt = performance.now();
+    this.player.moving = false;
+    this.hud.setVisible(false);
+    this.scene.pause(); // stops update, tweens, timers and particles
+    openPause({
+      onResume: () => {
+        // don't let the halal buff tick down while paused
+        if (session.halalBuffUntil > this.pausedAt) session.halalBuffUntil += performance.now() - this.pausedAt;
+        this.input.keyboard?.resetKeys(); // keys released during the pause would otherwise stay "down"
+        this.hud.stick.x = this.hud.stick.y = 0;
+        this.scene.resume();
+        this.hud.setVisible(true);
+        session.paused = false;
+        session.busy = false;
+      },
+      onSettings: (s) => this.applySettings(s),
+    });
+  }
+
+  applySettings(s: Settings) {
+    Character.showTags = s.nameTags;
+    uiRoot.classList.toggle('no-hints', !s.hints);
+    const z = Phaser.Math.Clamp(this.defaultZoom() * s.zoom, 0.4, 2.2);
+    if (Math.abs(z - this.zoomLevel) > 0.001) {
+      this.zoomLevel = z;
+      if (!this.overview) this.cameras.main.setZoom(z);
+    }
+    // refresh tag visibility right away (the scene may be paused)
+    for (const n of this.npcs) n.ch.sync();
+  }
+
   private phone() {
     if (session.busy || this.overview) return;
     openPhone({
@@ -458,8 +519,9 @@ export class WorldScene extends Phaser.Scene {
   }
 
   flashScreen(color: number) {
-    this.flash.setSize(this.scale.width, this.scale.height).setFillStyle(color, 0.45);
-    this.tweens.add({ targets: this.flash, alpha: { from: 1, to: 0 }, duration: 1200 });
+    const soft = save.settings.reduceFlashing;
+    this.flash.setSize(this.scale.width, this.scale.height).setFillStyle(color, soft ? 0.16 : 0.45);
+    this.tweens.add({ targets: this.flash, alpha: { from: 1, to: 0 }, duration: soft ? 1800 : 1200 });
   }
 
   teleportPlayer(p: Pt) {

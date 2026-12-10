@@ -1,6 +1,6 @@
 // Promise-based dialogue box: `await say(...)` resolves with the chosen option index.
 import { el, uiRoot } from './dom';
-import { session } from '../game/state';
+import { session, save } from '../game/state';
 
 export interface Speaker {
   name: string;
@@ -66,11 +66,13 @@ export function say(speaker: Speaker, text: string, choices: string[] = []): Pro
       renderChoices();
     };
 
+    const speed = save.settings.textSpeed;
     const tick = setInterval(() => {
-      i += 2;
+      i += speed === 'slow' ? 1 : 2;
       textEl.textContent = text.slice(0, i);
       if (i >= text.length) finishTyping();
-    }, 16);
+    }, speed === 'slow' ? 28 : 16);
+    if (speed === 'instant') finishTyping();
 
     b.onclick = () => {
       if (typing) finishTyping();

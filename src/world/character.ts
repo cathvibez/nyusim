@@ -191,13 +191,16 @@ export class Character {
     this.sync();
   }
 
+  /** Global toggle from Settings → Name tags. */
+  static showTags = true;
+
   sync() {
     const px = this.x * S, py = this.y * S;
     const bob = this.moving && this.art?.kind !== 'sheet' ? Math.abs(Math.sin(this.animT * 22)) * 1.5 : 0;
     this.sprite.setPosition(px, py - bob).setDepth(py);
     this.shadow.setPosition(px, py).setDepth(py - 0.5);
-    this.tag?.setPosition(px, py - this.height - 4).setDepth(py + 1000);
-    this.bubble?.setPosition(px, py - this.height - (this.tag ? 24 : 6)).setDepth(py + 2000);
+    this.tag?.setPosition(px, py - this.height - 4).setDepth(py + 1000).setVisible(Character.showTags && this.sprite.visible);
+    this.bubble?.setPosition(px, py - this.height - (this.tag && Character.showTags ? 24 : 6)).setDepth(py + 2000);
   }
 
   say(text: string, ms = 2600) {
