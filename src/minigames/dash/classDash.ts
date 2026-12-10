@@ -1,0 +1,557 @@
+// Mini-game: Next Class, the arcade dash.
+// A 30–40 second lane runner up a Washington Square path to your building, then the
+// door gauntlet: ID tap (Reggie at Silver / Bobst turnstile) and elevator vs. stairs.
+import { save, session, addMoney, persist, fmtClock, bumpFriend } from '../../game/state';
+import { el, modal, isTouch } from '../../ui/dom';
+
+interface Route { to: string; short: string; course: string; room: string; floor: number; gate: 'reggie' | 'turnstile' | 'none' }
+
+const ROUTES: Route[] = [
+  { to: 'Silver Center', short: 'Silver', course: 'EXPOS-UA 1 · Writing as Exploration', room: 'Silver 405', floor: 4, gate: 'reggie' },
+  { to: 'Silver Center', short: 'Silver', course: 'MATH-UA 121 · Calculus I', room: 'Silver 207', floor: 2, gate: 'reggie' },
+  { to: 'Silver Center', short: 'Silver', course: 'CORE-UA 400 · Texts & Ideas', room: 'Silver 703', floor: 7, gate: 'reggie' },
+  { to: 'Bobst Library', short: 'Bobst', course: 'Group project (the one guy never shows)', room: 'Bobst 5th floor', floor: 5, gate: 'turnstile' },
+  { to: 'Kaufman Management Center', short: 'KMC', course: 'ECON-UA 1 · Intro to Macro', room: 'KMC 2-60', floor: 2, gate: 'none' },
+  { to: 'Waverly Building', short: 'Waverly', course: 'PSYCH-UA 1 · Intro to Psych', room: 'Waverly 435', floor: 4, gate: 'none' },
+  { to: 'Brown Building', short: 'Brown', course: 'CHEM-UA 125 · General Chem Lab', room: 'Brown 6th floor', floor: 6, gate: 'none' },
+  { to: 'Tisch Hall', short: 'Tisch', course: 'MKTG-UB 1 · Intro to Marketing', room: 'Tisch Hall LC-19', floor: 0, gate: 'none' },
+  { to: 'GCASL', short: 'GCASL', course: 'CSCI-UA 101 · Intro to CS', room: 'GCASL 275', floor: 2, gate: 'none' },
+];
+
+// ---------------------------------------------------------------- tuning
+const TRACK = 1050; // units to the door
+const BASE_SPEED = 30; // units per real second
+const SPRINT_SPEED = 60;
+const BOOST_SPEED = 68;
+const GAME_PER_REAL = 3; // game seconds per real second (same as the world clock)
+const PX = 6; // pixels per unit on screen
+
+type ObKind = 'tourist' | 'tiktok' | 'pigeons' | 'bike' | 'steam' | 'coffee' | 'halal';
+interface Ob { kind: ObKind; d: number; lane: number; x?: number; vx?: number; hit?: boolean; t?: number }
+
+const SPRITES = {
+  player: 'sprites/student_walk.png',
+  brayden: 'sprites/npc_brayden.png',
+  pigeon: 'sprites/critter_pigeon.png',
+  coffee: 'sprites/item_iced_coffee.png',
+  halal: 'sprites/item_halal_platter.png',
+  plane: 'sprites/tree_london_plane.png',
+  oak: 'sprites/tree_oak.png',
+  maple: 'sprites/tree_autumn_maple.png',
+  student: 'sprites/student_walk.png',
+};
+type SpriteKey = keyof typeof SPRITES;
+let cache: Record<SpriteKey, HTMLImageElement> | null = null;
+function loadSprites(): Promise<Record<SpriteKey, HTMLImageElement>> {
+  if (cache) return Promise.resolve(cache);
+  const entries = Object.entries(SPRITES) as [SpriteKey, string][];
+  return Promise.all(entries.map(([k, src]) => new Promise<[SpriteKey, HTMLImageElement]>((res) => {
+    const img = new Image();
+    img.onload = () => res([k, img]);
+    img.onerror = () => res([k, img]);
+    img.src = src;
+  }))).then((pairs) => (cache = Object.fromEntries(pairs) as Record<SpriteKey, HTMLImageElement>));
+}
+
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
+
+/** Obstacle course with at least one open lane per row. */
+function buildCourse(): Ob[] {
+  const obs: Ob[] = [];
+  let d = 70;
+  while (d < TRACK - 50) {
+    const progress = d / TRACK;
+    const kind = pick<ObKind>(progress < 0.25 ? ['tourist', 'pigeons', 'steam', 'tourist'] : ['tourist', 'tiktok', 'pigeons', 'bike', 'steam', 'tourist', 'tiktok', 'bike']);
+    const free = Math.floor(Math.random() * 3);
+    const blocked = [0, 1, 2].filter((l) => l !== free);
+    if (kind === 'tourist') {
+      // a tour group fills two lanes
+      for (const l of blocked) obs.push({ kind, d: d + rand(-1, 1), lane: l });
+    } else if (kind === 'bike') {
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      obs.push({ kind, d, lane: 1, x: dir > 0 ? -0.8 : 2.8, vx: dir * rand(1.1, 1.6) });
+    } else {
+      obs.push({ kind, d, lane: pick(blocked) });
+      if (progress > 0.5 && Math.random() < 0.45) obs.push({ kind: pick<ObKind>(['steam', 'pigeons']), d: d + 1, lane: blocked.find((l) => l !== obs[obs.length - 1].lane)! });
+    }
+    // pickups sit in the open lane sometimes
+    if (Math.random() < 0.2) obs.push({ kind: Math.random() < 0.6 ? 'coffee' : 'halal', d: d + rand(-2, 2), lane: free });
+    d += rand(26, 38) - progress * 8;
+  }
+  return obs;
+}
+
+export function openClassDash(onDone: () => void) {
+  const route = pick(ROUTES);
+  // allotted game seconds: the run itself plus an allowance for the door gauntlet
+  const runAllot = (TRACK / BASE_SPEED) * GAME_PER_REAL; // beatable without sprinting if you dodge well
+  const gateAllot = (route.gate !== 'none' ? 12 : 0) + route.floor * 7;
+  const allotted = Math.round(runAllot + gateAllot + 12);
+  const classStart = Math.ceil((session.clock + 1) / 60) * 60; // next :00
+  const startClock = classStart - allotted / 60;
+  let gameSec = 0; // game seconds elapsed
+
+  let raf = 0;
+  let running = false;
+  const keys = { left: false, right: false, sprint: false };
+  const { card, close } = modal('dash', () => {
+    running = false;
+    cancelAnimationFrame(raf);
+    document.removeEventListener('keydown', onKeyDown);
+    document.removeEventListener('keyup', onKeyUp);
+    onDone();
+  });
+  card.classList.add('dash-card');
+
+  const timeLeft = () => allotted - gameSec;
+  const fmtLeft = (s: number) => s >= 0 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : `-${Math.floor(-s / 60)}:${String(Math.floor(-s % 60)).padStart(2, '0')}`;
+  const clockNow = () => fmtClock(startClock + gameSec / 60);
+  const leftLabel = (): string => (timeLeft() >= 0 ? `${fmtLeft(timeLeft())} left` : `${fmtLeft(-timeLeft())} LATE`);
+
+  // ---------------------------------------------------------------- intro
+  const intro = () => {
+    card.replaceChildren(
+      el('div', { className: 'dash-alert' }, [
+        el('div', { className: 'dash-notif' }, [
+          el('b', { text: '📅 Calendar · now' }),
+          el('div', { text: `${route.course}` }),
+          el('div', { className: 'fine', text: `${route.room} · starts ${fmtClock(classStart)}` }),
+        ]),
+        el('h2', { text: `It's ${fmtClock(startClock)}. RUN.` }),
+        el('p', { html: `You have <b>${fmtLeft(allotted)}</b> to get to <b>${route.to}</b>${route.floor ? `, floor ${route.floor}` : ''}.` }),
+      ]),
+      el('ul', { className: 'lr-rules' }, [
+        el('li', { html: isTouch() ? '<b>Tap left / right</b> to switch lanes. <b>Hold the middle</b> to sprint.' : '<kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> switch lanes · hold <kbd>↑</kbd> / <kbd>W</kbd> / <kbd>Shift</kbd> to sprint.' }),
+        el('li', { html: 'Dodge tour groups, TikTokers (they <i>will</i> drift into your lane), pigeons, Citi Bikes and steam stacks.' }),
+        el('li', { html: '☕ Iced coffee = speed boost. 🥙 Sami\'s halal = full stamina.' }),
+        el('li', { html: route.gate === 'reggie' ? 'At Silver, tap your ID for Reggie. Then: elevator or stairs?' : route.gate === 'turnstile' ? 'At Bobst: turnstile tap, then elevator or stairs.' : route.floor ? 'Then climb to your floor.' : 'Lecture hall is on the ground floor. Just get there.' },),
+      ]),
+      el('div', { className: 'btn-row' }, [
+        el('button', { className: 'primary', text: 'GO 🏃', onClick: () => void run() }),
+        el('button', { text: 'Skip class (it\'s fine)', onClick: close }),
+      ]),
+    );
+  };
+
+  // ---------------------------------------------------------------- run
+  const canvas = el('canvas', { className: 'dash-canvas' });
+  const hudTime = el('div', { className: 'dash-time' });
+  const hudDist = el('div', { className: 'dash-dist' });
+  const stamFill = el('div', { className: 'dash-stam-fill' });
+  const toastEl = el('div', { className: 'dash-toast' });
+
+  const run = async () => {
+    const img = await loadSprites();
+    const tourists = [95, 150, 30, 200].map((h) => recolorHoodie(img.student, h));
+    const course = buildCourse();
+    let dist = 0, lane = 1, laneX = 1, stamina = 1, stumble = 0, boost = 0, animT = 0;
+    let hits = 0;
+    const scenery = Array.from({ length: 40 }, (_, i) => ({ d: i * 30 + rand(0, 12), side: i % 2 ? 1 : -1, kind: pick(['plane', 'plane', 'oak', 'maple'] as const), s: rand(0.9, 1.25) }));
+
+    const sprintBtn = el('div', { className: 'dash-touch' }, [el('div', { className: 'dash-zone', text: '◀' }), el('div', { className: 'dash-zone mid', text: 'HOLD TO SPRINT' }), el('div', { className: 'dash-zone', text: '▶' })]);
+    card.replaceChildren(
+      el('div', { className: 'dash-top' }, [hudTime, el('div', { className: 'dash-stam' }, [stamFill]), hudDist]),
+      el('div', { className: 'dash-stage' }, [canvas, toastEl, ...(isTouch() ? [sprintBtn] : [])]),
+    );
+    const zones = sprintBtn.querySelectorAll('.dash-zone');
+    zones[0].addEventListener('pointerdown', (e) => { e.preventDefault(); lane = Math.max(0, lane - 1); });
+    zones[2].addEventListener('pointerdown', (e) => { e.preventDefault(); lane = Math.min(2, lane + 1); });
+    zones[1].addEventListener('pointerdown', (e) => { e.preventDefault(); keys.sprint = true; });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) zones[1].addEventListener(ev, () => (keys.sprint = false));
+
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    const c = canvas.getContext('2d')!;
+    c.scale(dpr, dpr);
+    c.imageSmoothingEnabled = false;
+    const W = rect.width, H = rect.height;
+    const pathL = W * 0.18, pathR = W * 0.82;
+    const laneXpx = (l: number) => pathL + ((l + 0.5) / 3) * (pathR - pathL);
+    const playerY = H * 0.8;
+    const yOf = (d: number) => playerY - (d - dist) * PX;
+
+    const say = (text: string, kind: 'bad' | 'good' = 'bad') => {
+      toastEl.textContent = text;
+      toastEl.className = `dash-toast show ${kind}`;
+      clearTimeout((toastEl as unknown as { _t: number })._t);
+      (toastEl as unknown as { _t: number })._t = window.setTimeout(() => toastEl.classList.remove('show'), 1100);
+    };
+
+    let last = performance.now();
+    running = true;
+    lanePress = (dir: -1 | 1) => { lane = Math.max(0, Math.min(2, lane + dir)); };
+
+    const frame = (now: number) => {
+      if (!running) return;
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      animT += dt;
+      // movement
+      const sprinting = keys.sprint && stamina > 0.02 && stumble <= 0;
+      stamina = Math.max(0, Math.min(1, stamina + (sprinting ? -0.38 : 0.2) * dt));
+      boost = Math.max(0, boost - dt);
+      const speed = stumble > 0 ? 6 : boost > 0 ? BOOST_SPEED : sprinting ? SPRINT_SPEED : BASE_SPEED;
+      stumble = Math.max(0, stumble - dt);
+      dist += speed * dt;
+      gameSec += dt * GAME_PER_REAL;
+      laneX += (lane - laneX) * Math.min(1, dt * 14);
+
+      // obstacles
+      for (const o of course) {
+        if (o.kind === 'bike' && o.vx && Math.abs(o.d - dist) < 60) o.x! += o.vx * dt;
+        if (o.kind === 'tiktok' && !o.hit && o.d - dist < 45 && o.d - dist > 4) {
+          o.lane += Math.sign(laneX - o.lane) * Math.min(Math.abs(laneX - o.lane), 0.75 * dt); // drifts toward you
+        }
+        if (o.hit) continue;
+        const dy = o.d - dist;
+        if (dy > 2.2 || dy < -1.8) continue;
+        const ox = o.kind === 'bike' ? o.x! : o.lane;
+        if (Math.abs(ox - laneX) > (o.kind === 'tourist' ? 0.55 : 0.48)) continue;
+        o.hit = true;
+        o.t = now;
+        if (o.kind === 'coffee') { boost = 2.8; say('☕ Iced coffee! ZOOM', 'good'); continue; }
+        if (o.kind === 'halal') { stamina = 1; say('🥙 Sami provides. Full stamina!', 'good'); continue; }
+        hits++;
+        if (o.kind === 'tourist') { stumble = 0.7; gameSec += 4; say('📸 "Can you take our picture?" −4s'); }
+        if (o.kind === 'tiktok') { stumble = 1.2; gameSec += 12; say('📱 "Quick question for my series!" −12s'); }
+        if (o.kind === 'pigeons') { stumble = 0.35; gameSec += 2; say('🐦 PIGEONS. −2s'); }
+        if (o.kind === 'bike') { stumble = 0.9; gameSec += 6; say('🚲 Citi Bike! −6s'); }
+        if (o.kind === 'steam') { stumble = 0.6; gameSec += 4; say('♨️ ConEd steam to the face. −4s'); }
+      }
+
+      draw(now);
+      hudTime.textContent = `⏱ ${fmtLeft(timeLeft())}`;
+      hudTime.classList.toggle('urgent', timeLeft() < 25);
+      hudDist.textContent = `${route.short} ${Math.max(0, Math.round((TRACK - dist) / 10) * 10)}m`;
+      stamFill.style.width = `${stamina * 100}%`;
+      stamFill.classList.toggle('boost', boost > 0);
+
+      if (dist >= TRACK) { running = false; setTimeout(() => void gauntlet(hits), 350); return; }
+      raf = requestAnimationFrame(frame);
+    };
+
+    const draw = (now: number) => {
+      // grass + path
+      c.fillStyle = '#9ccc7a';
+      c.fillRect(0, 0, W, H);
+      c.fillStyle = '#f3e9d2';
+      c.fillRect(pathL - 8, 0, pathR - pathL + 16, H);
+      c.fillStyle = 'rgba(0,0,0,0.05)';
+      for (let i = 0; i < 3; i++) {
+        const off = (dist * PX) % 60;
+        for (let y = -60 + off; y < H; y += 60) c.fillRect(pathL + ((i + 1) / 3) * (pathR - pathL) - 1, y, 2, 26);
+      }
+      // paving speckle
+      c.fillStyle = 'rgba(120,100,70,0.08)';
+      for (let i = 0; i < 30; i++) {
+        const y = ((i * 97 + dist * PX) % (H + 40)) - 20;
+        c.fillRect(pathL + ((i * 53) % (pathR - pathL)), y, 4, 3);
+      }
+      // finish: the building
+      const fy = yOf(TRACK);
+      if (fy > -200) {
+        c.fillStyle = '#b5523b';
+        c.fillRect(0, fy - 170, W, 170);
+        c.fillStyle = '#9c4430';
+        for (let x = 12; x < W; x += 34) for (let y = fy - 160; y < fy - 50; y += 36) c.fillRect(x, y, 18, 22);
+        c.fillStyle = '#57068c';
+        c.fillRect(W / 2 - 80, fy - 46, 160, 28);
+        c.fillStyle = '#fff';
+        c.font = '600 15px Fredoka Variable, system-ui';
+        c.textAlign = 'center';
+        c.fillText(route.to, W / 2, fy - 27);
+        c.fillStyle = '#2e2a3a';
+        c.fillRect(W / 2 - 30, fy - 16, 60, 16);
+      }
+      // side trees (behind)
+      const drawImg = (im: HTMLImageElement, x: number, y: number, scale: number, flip = false, alpha = 1) => {
+        if (!im.width) return;
+        c.save();
+        c.globalAlpha = alpha;
+        c.translate(x, y);
+        if (flip) c.scale(-1, 1);
+        c.drawImage(im, -im.width * scale / 2, -im.height * scale, im.width * scale, im.height * scale);
+        c.restore();
+      };
+      for (const t of scenery) {
+        const y = yOf(t.d) + 40;
+        if (y < -20 || y > H + 160) continue;
+        drawImg(img[t.kind], t.side < 0 ? pathL - 40 : pathR + 40, y, 1.5 * t.s, t.side > 0);
+      }
+      // obstacles, back to front
+      const vis = course.filter((o) => { const y = yOf(o.d); return y > -60 && y < H + 60; }).sort((a, b) => a.d > b.d ? -1 : 1);
+      for (const o of vis) {
+        const y = yOf(o.d);
+        const x = laneXpx(o.kind === 'bike' ? o.x! : o.lane);
+        const gone = o.hit && (o.kind === 'coffee' || o.kind === 'halal');
+        if (gone) continue;
+        const age = o.hit && o.t ? (now - o.t) / 400 : 0;
+        if (o.kind === 'tourist') {
+          const a = tourists[Math.floor(o.d) % tourists.length], b = tourists[(Math.floor(o.d) + 1) % tourists.length];
+          drawStudent(c, a, x - 12, y, 0, Math.floor(now / 300) % 2 ? 0 : 2, 1.05);
+          drawStudent(c, b, x + 12, y + 4, 0, 0, 1.05);
+          c.font = '22px system-ui';
+          c.textAlign = 'center';
+          c.fillText('📸', x, y - 62);
+        } else if (o.kind === 'tiktok') {
+          drawImg(img.brayden, x, y + 4, 1.0);
+          c.font = '18px system-ui';
+          c.textAlign = 'center';
+          if (!o.hit) c.fillText('🔴 LIVE', x, y - 74);
+        } else if (o.kind === 'pigeons') {
+          for (let i = 0; i < 3; i++) {
+            const fly = o.hit ? age * 60 : 0;
+            drawImg(img.pigeon, x - 18 + i * 18 + (o.hit ? (i - 1) * age * 40 : 0), y + (i % 2) * 6 - fly, 0.7, i === 1, o.hit ? Math.max(0, 1 - age) : 1);
+          }
+        } else if (o.kind === 'bike') {
+          c.font = '40px system-ui';
+          c.textAlign = 'center';
+          c.save();
+          c.translate(x, y);
+          if ((o.vx ?? 0) > 0) c.scale(-1, 1);
+          c.fillText('🚲', 0, 0);
+          c.restore();
+        } else if (o.kind === 'steam') {
+          // the orange-and-white ConEd stack
+          for (let i = 0; i < 4; i++) { c.fillStyle = i % 2 ? '#ffffff' : '#f77f00'; c.fillRect(x - 11, y - 44 + i * 11, 22, 11); }
+          c.fillStyle = 'rgba(255,255,255,0.8)';
+          for (let i = 0; i < 4; i++) {
+            const k = ((now / 600 + i / 4) % 1);
+            c.beginPath();
+            c.arc(x + Math.sin(k * 6 + i) * 6, y - 50 - k * 50, 9 + k * 12, 0, Math.PI * 2);
+            c.globalAlpha = 0.7 * (1 - k);
+            c.fill();
+            c.globalAlpha = 1;
+          }
+        } else if (o.kind === 'coffee' || o.kind === 'halal') {
+          const bob = Math.sin(now / 200 + o.d) * 3;
+          c.fillStyle = 'rgba(255,209,102,0.35)';
+          c.beginPath();
+          c.arc(x, y - 18 + bob, 20, 0, Math.PI * 2);
+          c.fill();
+          drawImg(img[o.kind], x, y + bob - 2, o.kind === 'coffee' ? 0.75 : 0.6);
+        }
+      }
+      // player (north-facing row of the walk sheet)
+      const px = laneXpx(laneX);
+      c.fillStyle = 'rgba(0,0,0,0.18)';
+      c.beginPath();
+      c.ellipse(px, playerY, 16, 6, 0, 0, Math.PI * 2);
+      c.fill();
+      const frameCol = stumble > 0 ? 0 : [1, 2, 3, 2][Math.floor(animT / (keys.sprint ? 0.07 : 0.1)) % 4];
+      const wobble = stumble > 0 ? Math.sin(now / 30) * 4 : 0;
+      drawStudent(c, img.player, px + wobble, playerY, 3, frameCol, 1.35);
+      if (boost > 0) { c.font = '18px system-ui'; c.textAlign = 'center'; c.fillText('💨', px, playerY + 18); }
+    };
+
+    raf = requestAnimationFrame(frame);
+  };
+
+  let lanePress: ((dir: -1 | 1) => void) | null = null;
+
+  // ---------------------------------------------------------------- door gauntlet
+  const gauntlet = async (hits: number) => {
+    if (route.gate !== 'none') await idTap();
+    if (route.floor > 0) await goUp();
+    finish(hits);
+  };
+
+  const idTap = () => new Promise<void>((resolve) => {
+    const f = save.friendship.guard ?? 0;
+    const reggie = route.gate === 'reggie';
+    if (reggie && f >= 6) {
+      card.replaceChildren(el('h2', { text: '🛡️ Reggie waves you through' }), el('p', { text: '"Go, go, go! I know your face!"' }));
+      setTimeout(resolve, 1100);
+      return;
+    }
+    const zone = Math.min(0.34, 0.18 + f * 0.025); // friendlier Reggie = bigger green zone
+    const needle = el('div', { className: 'tap-needle' });
+    const green = el('div', { className: 'tap-green' });
+    green.style.left = `${(0.5 - zone / 2) * 100}%`;
+    green.style.width = `${zone * 100}%`;
+    const msg = el('p', { className: 'tap-msg', text: isTouch() ? 'Tap when the card is over the green!' : 'Press Space when the card is over the green!' });
+    const btn = el('button', { className: 'primary tap-btn', text: '🪪 TAP' });
+    card.replaceChildren(
+      el('h2', { text: reggie ? '🛡️ "ID, please."' : '🚧 Bobst turnstile' }),
+      el('p', { className: 'fine', text: `${clockNow()} · ${leftLabel()}` }),
+      el('div', { className: 'tap-track' }, [green, needle]),
+      msg, btn,
+    );
+    let pos = 0, dir = 1, t0 = performance.now(), live = true, tries = 0;
+    const tick = (now: number) => {
+      if (!live) return;
+      const dt = (now - t0) / 1000;
+      t0 = now;
+      pos += dir * dt * (1.1 + tries * 0.15);
+      if (pos > 1) { pos = 1; dir = -1; }
+      if (pos < 0) { pos = 0; dir = 1; }
+      needle.style.left = `${pos * 100}%`;
+      gameSec += dt * GAME_PER_REAL;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    const attempt = () => {
+      if (!live) return;
+      if (Math.abs(pos - 0.5) <= zone / 2) {
+        live = false;
+        cleanup();
+        msg.textContent = reggie ? '✅ Green light. "Have a good class."' : '✅ *clunk* You\'re in.';
+        if (reggie) bumpFriend('guard');
+        setTimeout(resolve, 650);
+      } else {
+        tries++;
+        gameSec += 6;
+        msg.textContent = reggie ? pick(['🔴 "...Again. Wipe it on your shirt." −6s', '🔴 "Is this a library card from 2019?" −6s', '🔴 *beep* "Try the other side." −6s']) : '🔴 *angry beep* −6s';
+      }
+    };
+    const onKey = (e: KeyboardEvent) => { if ((e.code === 'Space' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); attempt(); } };
+    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); attempt(); });
+    document.addEventListener('keydown', onKey);
+    const cleanup = () => document.removeEventListener('keydown', onKey);
+  });
+
+  const goUp = () => new Promise<void>((resolve) => {
+    const tip = save.flags.stairsTip && route.gate === 'reggie';
+    card.replaceChildren(
+      el('h2', { text: `Floor ${route.floor}.` }),
+      el('p', { text: `${clockNow()} · ${leftLabel()}. The elevator bank is PACKED.${tip ? ' (Reggie said: stairs.)' : ''}` }),
+      el('div', { className: 'btn-row' }, [
+        el('button', { text: '🛗 Wait for the elevator (gamble)', onClick: () => elevator(resolve) }),
+        el('button', { className: 'primary', text: '🪜 Take the stairs (mash)', onClick: () => stairs(resolve) }),
+      ]),
+    );
+  });
+
+  const elevator = (resolve: () => void) => {
+    const wait = Math.round((route.gate === 'reggie' ? rand(8, 110) : rand(8, 60)) + route.floor * 3);
+    const disp = el('div', { className: 'elevator-display', text: 'L' });
+    const msg = el('p', { text: pick(['Someone pressed every floor.', 'A guy is holding the door for his friend who is "right there".', 'It\'s going DOWN. Why is it going down.']) });
+    card.replaceChildren(el('h2', { text: '🛗 Elevator' }), disp, msg);
+    let t = 0;
+    const iv = setInterval(() => {
+      t += 3;
+      gameSec += 3;
+      disp.textContent = t < wait ? ['L', '2', '3', '4', '5', '6', '5', '4', '3', '2'][Math.floor(t / 3) % 10] : String(Math.min(route.floor, Math.ceil((t - wait) / 3)));
+      if (t >= wait) msg.textContent = 'Doors open! Going up...';
+      if (t >= wait + route.floor * 3) { clearInterval(iv); setTimeout(resolve, 400); }
+    }, 90);
+  };
+
+  const stairs = (resolve: () => void) => {
+    const need = route.floor * 5;
+    let n = 0;
+    const bar = el('div', { className: 'qte-fill' });
+    const label = el('div', { className: 'qte-label', text: `Floor 0 / ${route.floor}` });
+    const btn = el('button', { className: 'qte-btn', text: isTouch() ? 'CLIMB! (tap fast)' : 'CLIMB! (mash Space)' });
+    card.replaceChildren(el('h2', { text: '🪜 Stairs' }), el('div', { className: 'qte-bar' }, [bar]), label, btn);
+    const started = performance.now();
+    const step = () => {
+      n++;
+      bar.style.width = `${(n / need) * 100}%`;
+      label.textContent = `Floor ${Math.floor(n / 5)} / ${route.floor}`;
+      if (n >= need) {
+        document.removeEventListener('keydown', onKey);
+        gameSec += ((performance.now() - started) / 1000) * GAME_PER_REAL * 1.1;
+        setTimeout(resolve, 250);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); step(); } };
+    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); step(); });
+    document.addEventListener('keydown', onKey);
+  };
+
+  // ---------------------------------------------------------------- result
+  const finish = (hits: number) => {
+    const spare = timeLeft();
+    const onTime = spare >= 0;
+    session.clock = startClock + gameSec / 60;
+    save.race.runs++;
+    let reward = 0;
+    if (onTime) {
+      save.race.onTime++;
+      save.race.best[route.short] = Math.max(save.race.best[route.short] ?? -Infinity, spare);
+      reward = 3 + Math.min(5, Math.floor(spare / 10)) + (hits === 0 ? 2 : 0);
+      addMoney(reward);
+    }
+    persist();
+    const grade = !onTime ? (spare > -20 ? 'C' : spare > -60 ? 'D' : 'F') : hits === 0 && spare > 15 ? 'S' : spare > 20 ? 'A' : 'B';
+    const verdict = onTime
+      ? spare > 25 ? 'Early?! Who are you? You got the seat by the outlet.' : 'Made it! You slid into your seat as the slides went up.'
+      : spare > -20 ? 'You slipped in during attendance. The TA gave you a Look.' : spare > -60 ? 'You walked in mid-lecture. Everyone turned around. Everyone.' : 'At this point, just go to office hours.';
+    card.replaceChildren(
+      el('div', { className: 'dash-result' }, [
+        el('div', { className: `jz-grade g-${grade}`, text: grade }),
+        el('div', {}, [
+          el('h2', { text: onTime ? '✅ On time!' : '⏰ Late' }),
+          el('p', { className: 'big', text: onTime ? `${Math.floor(spare)}s to spare` : `${Math.floor(-spare)}s late` }),
+        ]),
+      ]),
+      el('p', { text: verdict }),
+      el('div', { className: 'lr-stats' }, [
+        el('div', { className: 'lr-stat' }, [el('b', { text: route.short }), el('span', { text: route.room })]),
+        el('div', { className: 'lr-stat' }, [el('b', { text: String(hits) }), el('span', { text: 'Collisions' })]),
+        el('div', { className: 'lr-stat' }, [el('b', { text: onTime ? `+$${reward}` : '$0' }), el('span', { text: 'Reward' })]),
+      ]),
+      el('p', { className: 'fine', text: onTime ? (hits === 0 ? 'Flawless run bonus +$2.' : 'Fewer collisions and more spare time = more money.') : 'Tip: sprint in open stretches, save stamina for the end, grab ☕.' }),
+      el('div', { className: 'btn-row' }, [
+        el('button', { className: 'primary', text: 'Another class', onClick: () => { close(); setTimeout(() => window.dispatchEvent(new CustomEvent('nyusim:race')), 250); } }),
+        el('button', { text: 'Back to the Square', onClick: close }),
+      ]),
+    );
+  };
+
+  // ---------------------------------------------------------------- input
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (!running) return;
+    const k = e.key;
+    if ((k === 'ArrowLeft' || k === 'a' || k === 'A') && !e.repeat) { e.preventDefault(); lanePress?.(-1); }
+    if ((k === 'ArrowRight' || k === 'd' || k === 'D') && !e.repeat) { e.preventDefault(); lanePress?.(1); }
+    if (k === 'ArrowUp' || k === 'w' || k === 'W' || k === 'Shift') { e.preventDefault(); keys.sprint = true; }
+  };
+  const onKeyUp = (e: KeyboardEvent) => {
+    const k = e.key;
+    if (k === 'ArrowUp' || k === 'w' || k === 'W' || k === 'Shift') keys.sprint = false;
+  };
+  document.addEventListener('keydown', onKeyDown);
+  document.addEventListener('keyup', onKeyUp);
+
+  intro();
+}
+
+/** Copy of the walk sheet with the purple hoodie shifted to another hue (so tourists don't look like you). */
+function recolorHoodie(sheet: HTMLImageElement, hue: number): HTMLCanvasElement {
+  const cv = document.createElement('canvas');
+  cv.width = sheet.width || 1;
+  cv.height = sheet.height || 1;
+  const c = cv.getContext('2d', { willReadFrequently: true })!;
+  if (!sheet.width) return cv;
+  c.drawImage(sheet, 0, 0);
+  const im = c.getImageData(0, 0, cv.width, cv.height);
+  const d = im.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dl = mx - mn;
+    if (dl < 0.08) continue;
+    const sat = l > 0.5 ? dl / (2 - mx - mn) : dl / (mx + mn);
+    let h = mx === r ? ((g - b) / dl) % 6 : mx === g ? (b - r) / dl + 2 : (r - g) / dl + 4;
+    h = (h * 60 + 360) % 360;
+    if (h < 250 || h > 315 || sat < 0.28) continue;
+    // HSL -> RGB with the new hue
+    const C = (1 - Math.abs(2 * l - 1)) * sat, X = C * (1 - Math.abs(((hue / 60) % 2) - 1)), m = l - C / 2;
+    const [rr, gg, bb] = hue < 60 ? [C, X, 0] : hue < 120 ? [X, C, 0] : hue < 180 ? [0, C, X] : hue < 240 ? [0, X, C] : hue < 300 ? [X, 0, C] : [C, 0, X];
+    d[i] = (rr + m) * 255; d[i + 1] = (gg + m) * 255; d[i + 2] = (bb + m) * 255;
+  }
+  c.putImageData(im, 0, 0);
+  return cv;
+}
+
+/** Draws one 64px frame of the walk sheet (row: 0 south, 3 north), anchored at the feet. */
+function drawStudent(c: CanvasRenderingContext2D, sheet: HTMLImageElement | HTMLCanvasElement, x: number, y: number, row: number, col: number, scale: number) {
+  if (!sheet.width) return;
+  const f = 64, s = f * scale;
+  c.drawImage(sheet, col * f, row * f, f, f, x - s / 2, y - s * 0.953, s, s);
+}

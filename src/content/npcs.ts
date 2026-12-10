@@ -10,6 +10,9 @@ import { toast } from '../ui/dom';
 export interface GameHooks {
   openChess(hustlerId: string): void;
   openAlbert(): void;
+  openLunchRush(): void;
+  openJazzHands(): void;
+  openLookalike(): void;
   startRace(): void;
   flashScreen(color: number): void;
   playerHasHalalBuff(): boolean;
@@ -54,6 +57,7 @@ export const SPEAKERS = {
   frosh: { name: 'Maya, first-year', color: '#8900e1', emoji: '🎒', portrait: 'sprites/portrait_maya.png' },
   you: { name: 'You', color: '#57068c', emoji: '🙂', portrait: 'sprites/portrait_student.png' },
   bobst: { name: 'Bobst public computer', color: '#a9533e', emoji: '🖥️' },
+  host: { name: 'Contest Host (megaphone)', color: '#e76f51', emoji: '🎤' },
 } satisfies Record<string, Speaker>;
 
 // ---------------------------------------------------------------- scripts
@@ -128,8 +132,14 @@ async function halalTalk(h: GameHooks) {
     opening = `My friend! The usual? ${item.label}, extra white sauce?`;
   }
   const opts = MENU.map((m) => `${m.label} ($${m.price})`);
-  opts.push('Just looking', 'Ask Sami about the park');
+  opts.push('Just looking', 'Ask Sami about the park', '🥙 Need a hand? (Lunch Rush)');
   const c = await say(s, opening, opts);
+  if (c === MENU.length + 2) {
+    await say(s, save.lunch.runs ? 'You came back! Good, good. Apron is on the hook.' : 'Actually... yes! My cousin is late again. You know the menu? You will learn fast.');
+    endTalk();
+    h.openLunchRush();
+    return;
+  }
   if (c < MENU.length) {
     const item = MENU[c];
     if (save.money < item.price) {
@@ -245,13 +255,34 @@ function hustlerTalk(id: HustlerId) {
   };
 }
 
-async function pianoTalk() {
+async function hostTalk(h: GameHooks) {
+  const s = SPEAKERS.host;
+  if (h.raceActive()) { await say(s, 'No time to judge, you\'re clearly late for something! Run!'); endTalk(); return; }
+  const c = await say(s, save.lookalike.runs
+    ? 'The judge returns! We\'ve got a fresh batch of look-alikes and the bookies are hungry.'
+    : 'Hey! You! You look like someone with TASTE. The Washington Square Look-Alike Contest needs a judge. Interested?', ['🎤 Judge the contest (bet on your calls)', 'What is this?', 'Pass']);
+  if (c === 1) {
+    await say(s, 'Started with one guy dressed as a certain curly-haired actor. Now it\'s every weekend. Crowds. Cops. A mustache category. It\'s culture.');
+    endTalk();
+    return;
+  }
+  endTalk();
+  if (c === 0) h.openLookalike();
+}
+
+async function pianoTalk(h: GameHooks) {
   await say(SPEAKERS.piano, pick([
     '♪ ...Take requests? Sure. As long as it\'s Clair de Lune or the Interstellar theme. That\'s what everyone asks for anyway.',
     '♪ I rolled this piano here myself. Every day. Uphill both ways. There are no hills in Manhattan, but still.',
     '♪ Tips go in the jar. Feelings go in the music.',
   ]));
-  const c = await say(SPEAKERS.piano, 'Leave a dollar in the jar?', ['Tip $1', 'Just listening']);
+  const c = await say(SPEAKERS.piano, 'Leave a dollar in the jar?', ['Tip $1', 'Just listening', '🎹 "Can I play something?" (Jazz Hands)']);
+  if (c === 2) {
+    await say(SPEAKERS.piano, save.piano.runs ? '♪ Back for more? Bench is warm.' : '♪ ...You know what? Yes. But no Clair de Lune. We\'re playing the blues.');
+    endTalk();
+    h.openJazzHands();
+    return;
+  }
   if (c === 0 && save.money >= 1) {
     addMoney(-1);
     bumpFriend('piano');
@@ -415,6 +446,11 @@ export function npcDefs(anchors: {
       art: { kind: 'image', key: 'npc_brayden' },
       look: { skin: 0xf1c27d, hair: 0xf5d06f, top: 0xff006e, bottom: 0x2b2d42, extra: 'ringlight' },
       barks: ['Hiii! Quick question!', 'Can I ask you something for my series?'], speed: 3.0, wanderRadius: 20,
+    },
+    {
+      id: 'host', name: 'Contest Host', behavior: 'static', at: () => [anchors.arch[0] - 7, anchors.arch[1] + 7], speaker: SPEAKERS.host, talk: hostTalk,
+      look: { skin: 0xc68642, hair: 0x111111, top: 0xe76f51, bottom: 0x2e2a3a, extra: 'beanie' },
+      barks: ['🎤 Look-alike contest! Judges needed!', '🎤 Who\'s the realest?!', '🎤 Bets are OPEN!'],
     },
     {
       id: 'tourist', name: 'Tourist Dad', behavior: 'tourist', at: () => [anchors.arch[0] + 4, anchors.arch[1] + 10], speaker: SPEAKERS.tourist, talk: touristTalk,

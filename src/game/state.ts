@@ -8,6 +8,9 @@ export interface SaveData {
   chess: { wins: number; losses: number; draws: number; beaten: string[] };
   race: { best: Record<string, number>; runs: number; onTime: number };
   albert: { bestScore: number; runs: number; bestSchedule: string[] };
+  lunch: { runs: number; bestTips: number; served: number };
+  piano: { runs: number; bestScore: number };
+  lookalike: { runs: number; bestCorrect: number; net: number };
   seenIntro: boolean;
   flags: Record<string, boolean>;
   settings: Settings;
@@ -35,6 +38,9 @@ const fresh = (): SaveData => ({
   chess: { wins: 0, losses: 0, draws: 0, beaten: [] },
   race: { best: {}, runs: 0, onTime: 0 },
   albert: { bestScore: 0, runs: 0, bestSchedule: [] },
+  lunch: { runs: 0, bestTips: 0, served: 0 },
+  piano: { runs: 0, bestScore: 0 },
+  lookalike: { runs: 0, bestCorrect: 0, net: 0 },
   seenIntro: false,
   flags: {},
   settings: { ...DEFAULT_SETTINGS },

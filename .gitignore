@@ -4,3 +4,4 @@ dist
 data/raw
 *.local
 .playwright-mcp
+.vercel

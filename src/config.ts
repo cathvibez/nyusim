@@ -7,8 +7,10 @@ export const HEIGHT_K = 0.36;
 /** Characters are drawn ~2x real size so they read clearly at street scale. */
 export const CHAR_SCALE = 2.0;
 
-export const WALK_SPEED = 4.2; // m/s: brisk New York pace, sped up for fun
-export const SPRINT_SPEED = 6.8; // m/s
+export const WALK_SPEED = 5.6; // m/s: brisk New York pace, sped up a lot for fun
+export const SPRINT_SPEED = 12.5; // m/s
+/** Citi Bike fast travel speed in real m/s (sets how much clock time a trip costs). */
+export const BIKE_SPEED = 5;
 export const PLAYER_RADIUS = 0.38; // m
 
 /** Game seconds per real second. Walking 4.2 m/s on screen ~= a real 1.4 m/s walk. */

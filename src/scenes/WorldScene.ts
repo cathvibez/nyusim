@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { S, WALK_SPEED, SPRINT_SPEED, PLAYER_RADIUS, INTERACT_RANGE, TIME_SCALE, COLORS, CHAR_SCALE } from '../config';
+import { BIKE_SPEED, S, WALK_SPEED, SPRINT_SPEED, PLAYER_RADIUS, INTERACT_RANGE, TIME_SCALE, COLORS, CHAR_SCALE } from '../config';
 import { MapRenderer } from '../world/mapRenderer';
 import { Character, Look } from '../world/character';
 import { preloadSprites, postprocessSprites, STUDENT_SHEETS } from '../world/sprites';
@@ -17,6 +17,9 @@ import { toast, uiRoot } from '../ui/dom';
 import { RaceController } from '../game/race';
 import { openChess } from '../minigames/chess/chessGame';
 import { openAlbert } from '../minigames/albert/albert';
+import { openLunchRush } from '../minigames/lunch/lunchRush';
+import { openJazzHands } from '../minigames/piano/jazzHands';
+import { openLookalike } from '../minigames/lookalike/lookalike';
 
 interface Npc {
   def: NpcDef;
@@ -41,6 +44,8 @@ export class WorldScene extends Phaser.Scene {
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private nearest: Npc | null = null;
   private overview = false;
+  private travelPins: Phaser.GameObjects.GameObject[] = [];
+  private traveling = false;
   private zoomLevel = 1;
   private arrow!: Phaser.GameObjects.Graphics;
   private flash!: Phaser.GameObjects.Rectangle;
@@ -64,6 +69,9 @@ export class WorldScene extends Phaser.Scene {
     this.hooks = {
       openChess: (id) => this.runModal((done) => openChess(id, done)),
       openAlbert: () => this.runModal((done) => openAlbert(done)),
+      openLunchRush: () => this.runModal((done) => openLunchRush(done)),
+      openJazzHands: () => this.runModal((done) => openJazzHands(done)),
+      openLookalike: () => this.runModal((done) => openLookalike(done)),
       startRace: () => this.race.start(),
       flashScreen: (c) => this.flashScreen(c),
       playerHasHalalBuff: () => performance.now() < session.halalBuffUntil,
@@ -444,9 +452,15 @@ export class WorldScene extends Phaser.Scene {
       const fit = Math.min(this.scale.width / (MAP_W * S), this.scale.height / (MAP_H * S));
       cam.zoomTo(fit, 400, 'Sine.easeInOut', true);
       cam.pan((MAP_W * S) / 2, (MAP_H * S) / 2, 400, 'Sine.easeInOut', true);
-      toast('Map view: press M / Esc (or tap) to return');
-      this.input.once('pointerdown', () => this.overview && this.toggleOverview());
+      this.showTravelPins(fit);
+      toast(this.race.active ? 'No bikes mid-race. Tap or press M to go back.' : '🚲 Tap a place to Citi Bike there · M / Esc to go back', 'info', 3200);
+      this.input.once('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+        const pin = over.find((o) => o.getData('travelTo'));
+        if (pin && !this.race.active) this.fastTravel(pin.getData('travelTo') as Pt, pin.getData('label') as string);
+        else if (this.overview) this.toggleOverview();
+      });
     } else {
+      this.clearTravelPins();
       cam.zoomTo(this.zoomLevel, 300, 'Sine.easeInOut', true);
       cam.pan(this.player.sprite.x, this.player.sprite.y, 300, 'Sine.easeInOut', true, (_c, prog) => {
         if (prog === 1) cam.startFollow(this.player.sprite, true, 0.12, 0.12, 0, 20);
@@ -497,6 +511,80 @@ export class WorldScene extends Phaser.Scene {
     }
     // refresh tag visibility right away (the scene may be paused)
     for (const n of this.npcs) n.ch.sync();
+  }
+
+  // ---------------------------------------------------------------- fast travel
+  private destinations(): { label: string; icon: string; p: Pt; below?: boolean }[] {
+    const a = this.anchors();
+    return [
+      { label: "Sami's cart", icon: '🥙', p: [a.halalCart[0] - 2, a.halalCart[1] + 0.6] },
+      { label: 'Chess corner', icon: '♟️', p: [a.chess[1][0] + 2, a.chess[1][1] + 1] },
+      { label: 'Fountain', icon: '⛲', p: [fountain[0] - 2, fountain[1] + 17] },
+      { label: 'Arch · Look-alikes', icon: '🏛️', p: [a.arch[0], a.arch[1] + 8] },
+      { label: 'Silver', icon: '🏫', p: a.silverGuard },
+      { label: 'Bobst', icon: '📚', p: a.bobst },
+      { label: 'Kimmel', icon: '🎓', p: a.kimmel, below: true },
+    ];
+  }
+
+  /** Nearest walkable point to p (searches outward in rings). */
+  private freeSpotNear(p: Pt): Pt {
+    for (let r = 0; r <= 6; r += 0.5) {
+      for (let i = 0; i < 12; i++) {
+        const q: Pt = [p[0] + Math.cos((i / 12) * Math.PI * 2) * r, p[1] + Math.sin((i / 12) * Math.PI * 2) * r];
+        if (!collision.hitsCircle(q[0], q[1], PLAYER_RADIUS + 0.1)) return q;
+      }
+    }
+    return p;
+  }
+
+  private showTravelPins(zoom: number) {
+    this.clearTravelPins();
+    if (this.race.active) return;
+    const k = 1 / zoom;
+    for (const d of this.destinations()) {
+      const pin = this.add.text(d.p[0] * S, d.p[1] * S + (d.below ? 12 : -20) * k, `${d.icon} ${d.label}`, {
+        fontFamily: 'Fredoka Variable, system-ui, sans-serif', fontSize: '15px', fontStyle: '600', color: '#ffffff',
+        backgroundColor: '#57068c', padding: { x: 8, y: 5 },
+      }).setOrigin(0.5, d.below ? 0 : 1).setScale(k).setDepth(1e9).setInteractive({ useHandCursor: true });
+      pin.setData('travelTo', d.p).setData('label', d.label);
+      pin.on('pointerover', () => pin.setBackgroundColor('#8900e1'));
+      pin.on('pointerout', () => pin.setBackgroundColor('#57068c'));
+      const dot = this.add.circle(d.p[0] * S, d.p[1] * S, 6 * k, 0x57068c).setStrokeStyle(2 * k, 0xffffff).setDepth(1e9);
+      this.travelPins.push(pin, dot);
+    }
+    const me = this.add.circle(this.player.sprite.x, this.player.sprite.y, 7 * k, 0xffd166).setStrokeStyle(3 * k, 0x2e2a3a).setDepth(1e9);
+    this.tweens.add({ targets: me, scale: 1.4, yoyo: true, repeat: -1, duration: 500 });
+    this.travelPins.push(me);
+  }
+
+  private clearTravelPins() {
+    for (const o of this.travelPins) o.destroy();
+    this.travelPins = [];
+  }
+
+  fastTravel(to: Pt, label: string) {
+    if (this.traveling) return;
+    this.traveling = true;
+    const dest = this.freeSpotNear(to);
+    const dist = Math.hypot(dest[0] - this.player.x, dest[1] - this.player.y);
+    const minutes = Math.max(1, Math.round(dist / BIKE_SPEED / 60)); // real meters at real bike speed
+    session.busy = true;
+    this.clearTravelPins();
+    const cam = this.cameras.main;
+    cam.fadeOut(220, 46, 42, 58);
+    cam.once('camerafadeoutcomplete', () => {
+      this.overview = false;
+      cam.setZoom(this.zoomLevel);
+      this.teleportPlayer(dest);
+      cam.startFollow(this.player.sprite, true, 0.12, 0.12, 0, 20);
+      session.clock += minutes;
+      cam.fadeIn(260, 46, 42, 58);
+      session.busy = false;
+      this.traveling = false;
+      this.rememberSpot();
+      toast(`🚲 Biked to ${label} · ${minutes} min`, 'good');
+    });
   }
 
   private phone() {

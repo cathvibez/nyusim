@@ -33,7 +33,7 @@ export function openPhone(apps: PhoneApps) {
     };
     app('🗓️', 'Albert', '#57068c', () => { close(); apps.albert(); }, save.albert.runs ? undefined : '!');
     app('⏱️', 'Next Class', '#e63946', () => { close(); apps.race(); });
-    app('🗺️', 'Map', '#2a9d8f', () => { close(); apps.map(); });
+    app('🗺️', 'Map & Bike', '#2a9d8f', () => { close(); apps.map(); });
     app('📊', 'Stats', '#f4a261', stats);
     app('❓', 'How to play', '#457b9d', help);
     app('⚙️', 'Settings', '#6c757d', settings);
@@ -54,6 +54,9 @@ export function openPhone(apps: PhoneApps) {
       <h4>💵 Wallet</h4><p>$${save.money.toFixed(2)}</p>
       <h4>♟️ Chess corner</h4><p>${save.chess.wins}W · ${save.chess.losses}L · ${save.chess.draws}D<br>Beaten: ${save.chess.beaten.join(', ') || 'nobody yet'}</p>
       <h4>⏱️ 15-minute dash</h4><p>${save.race.onTime}/${save.race.runs} on time</p><ul>${best}</ul>
+      <h4>🥙 Lunch Rush</h4><p>${save.lunch.served} customers served · best shift $${save.lunch.bestTips.toFixed(2)}</p>
+      <h4>🎹 Jazz Hands</h4><p>${save.piano.runs} sets played · best score ${save.piano.bestScore}</p>
+      <h4>🎤 Look-alike judging</h4><p>Best ${save.lookalike.bestCorrect}/5 · lifetime ${save.lookalike.net >= 0 ? '+' : '−'}$${Math.abs(save.lookalike.net)}</p>
       <h4>🗓️ Albert</h4><p>Best schedule score: ${save.albert.bestScore}<br>${save.albert.bestSchedule.join('<br>')}</p>
       <h4>🤝 Friends</h4><p>${Object.entries(save.friendship).map(([k, v]) => `${k} ×${v}`).join(' · ') || 'Go say hi to people'}</p>
     ` }));
