@@ -106,10 +106,11 @@ export function openLunchRush(onDone: () => void) {
   let raf = 0;
 
   const { card, close } = modal('lunch', () => {
+    running = false;
     cancelAnimationFrame(raf);
     document.removeEventListener('keydown', onKey);
     onDone();
-  });
+  }, { inPlay: () => running });
   card.classList.add('lunch-card');
 
   // ---------------------------------------------------------------- briefing

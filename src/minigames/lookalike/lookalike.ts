@@ -146,7 +146,8 @@ export function openLookalike(onDone: () => void) {
   const used = new Set<number>();
   let timer = 0;
 
-  const { card, close } = modal('lookalike', () => { clearInterval(timer); onDone(); });
+  const { card, close } = modal('lookalike', () => { clearInterval(timer); onDone(); }, { inPlay: () => inPlay });
+  let inPlay = false;
   card.classList.add('la-card');
 
   const intro = () => {
@@ -170,6 +171,7 @@ export function openLookalike(onDone: () => void) {
   };
 
   const nextRound = () => {
+    inPlay = true;
     round += 1;
     let ci: number;
     do ci = Math.floor(Math.random() * CELEBS.length); while (used.has(ci) && used.size < CELEBS.length);
@@ -270,6 +272,7 @@ export function openLookalike(onDone: () => void) {
   };
 
   const finish = () => {
+    inPlay = false;
     save.lookalike.runs += 1;
     save.lookalike.bestCorrect = Math.max(save.lookalike.bestCorrect, correct);
     save.lookalike.net += net;

@@ -23,7 +23,9 @@ function rollBreed(): Breed {
 }
 
 export function openSquirrelWhisperer(done: () => void) {
-  const { card, close } = modal('whisper', () => { cleanup(); done(); });
+  const { card, close } = modal('whisper', () => { closed = true; cleanup(); done(); }, { inPlay: () => inPlay });
+  let inPlay = false;
+  let closed = false;
   let raf = 0;
   const onKey = (e: KeyboardEvent) => { if (e.code === 'Space') { e.preventDefault(); toss(); } };
   const cleanup = () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', onKey); };
@@ -73,6 +75,7 @@ export function openSquirrelWhisperer(done: () => void) {
   }
 
   function start() {
+    inPlay = true;
     nuts = NUTS; tamed = 0; earned = 0;
     breed = rollBreed();
     center = 0.3 + Math.random() * 0.4;
@@ -122,6 +125,7 @@ export function openSquirrelWhisperer(done: () => void) {
     }
     head.innerHTML = `<b>${breed.name}</b> <span>🥜 × ${nuts} · tamed ${tamed}</span>`;
     setTimeout(() => {
+      if (closed) return;
       if (nuts <= 0) { finish(); return; }
       breed = rollBreed();
       center = 0.25 + Math.random() * 0.5;
@@ -133,6 +137,7 @@ export function openSquirrelWhisperer(done: () => void) {
   }
 
   function finish() {
+    inPlay = false;
     cleanup();
     save.squirrel.whisperRuns += 1;
     save.squirrel.bestTamed = Math.max(save.squirrel.bestTamed, tamed);

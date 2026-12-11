@@ -2,7 +2,7 @@
 import { Chess, Square } from 'chess.js';
 import { HUSTLERS, HustlerId } from '../../content/npcs';
 import { save, addMoney, persist } from '../../game/state';
-import { el, modal } from '../../ui/dom';
+import { el, modal, toast } from '../../ui/dom';
 import type { EngineReply, EngineRequest } from './engine.worker';
 
 const GLYPH: Record<string, string> = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
@@ -27,6 +27,11 @@ export function openChess(id: HustlerId | string, onDone: () => void) {
     clearInterval(clockIv);
     if (rematching) setTimeout(() => openChess(id, onDone), 220);
     else onDone();
+  }, {
+    // walking away after the first move costs the stake, same as resigning
+    inPlay: () => !over && game.history().length > 0,
+    confirmText: () => `Resign & leave (−$${H.stake})?`,
+    beforeQuit: () => { finish('resign'); toast(`You walked away from the board. −$${H.stake}`, 'bad'); },
   });
 
   // ------------------------------------------------ layout

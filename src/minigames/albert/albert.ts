@@ -27,7 +27,9 @@ export function openAlbert(onDone: () => void) {
   let errorMsg = '';
   let afterDuo: Screen = 'cart';
 
-  const { card, close } = modal('albert', () => { clearInterval(iv); onDone(); });
+  const { card, close } = modal('albert', () => { clearInterval(iv); onDone(); }, {
+    button: false, inPlay: () => !(screen === 'summary' || tRel === -Infinity), confirmText: () => 'Abandon registration? Press Esc again.',
+  });
   const clockEl = el('div', { className: 'alb-clock' });
   const main = el('div', { className: 'alb-main' });
   const chat = el('div', { className: 'alb-chat' }, [el('div', { className: 'alb-chat-head', text: '💬 class of 2030 🗽 (148)' })]);
@@ -163,6 +165,7 @@ export function openAlbert(onDone: () => void) {
     const phone = el('div', { className: 'duo-phone' }, [el('div', { className: 'duo-title', text: 'Duo Mobile' }), el('p', { text: 'Login request: NYU Albert' }), approve, el('button', { className: 'duo-deny', text: '✕ Deny', onClick: () => fail('You denied your own login. Iconic. Sending another push…') })]);
     main.append(el('h2', { text: 'Verify it\'s you' }), status, phone);
     const tick = setInterval(() => {
+      if (!card.isConnected) { clearInterval(tick); return; }
       left--;
       status.textContent = `Push sent to "iPhone (the cracked one)". ${left}s…`;
       if (left <= 0) fail('Duo push timed out. Your phone was face-down. Sending another…');

@@ -19,7 +19,7 @@ const KEYS: [string, string][] = [
   ['P', 'Phone (Albert, Next Class, stats)'],
   ['M', 'Map overview'],
   ['+ / − / wheel', 'Zoom'],
-  ['Esc', 'Pause / resume'],
+  ['Esc', 'Pause / resume · quit a mini-game (press twice mid-round)'],
 ];
 
 const TOUCH: [string, string][] = [
@@ -29,6 +29,7 @@ const TOUCH: [string, string][] = [
   ['Tap dialogue', 'Advance text'],
   ['Phone button', 'Albert, Next Class, stats'],
   ['⏸ button', 'Pause / resume'],
+  ['✕ Quit (in mini-games)', 'Leave; tap twice mid-round'],
 ];
 
 export function openPause(cb: PauseCallbacks) {

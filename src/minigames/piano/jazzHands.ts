@@ -416,7 +416,7 @@ export function openJazzHands(onDone: () => void) {
     band?.close();
     stopOpening?.();
     onDone();
-  });
+  }, { inPlay: () => running || stopOpening !== null });
   card.classList.add('jazz-card');
 
   const intro = () => {

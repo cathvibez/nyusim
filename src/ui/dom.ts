@@ -28,17 +28,72 @@ export function toast(text: string, kind: 'info' | 'good' | 'bad' = 'info', ms =
   setTimeout(() => t.remove(), ms + 400);
 }
 
+/** Quit control for mini-games: a "✕ Quit" button plus Esc. */
+export interface QuitOpts {
+  /** True while a round is under way: quitting then needs a second press to confirm. */
+  inPlay?: () => boolean;
+  /** Text on the armed button, e.g. "Resign & leave (−$10)?". */
+  confirmText?: () => string;
+  /** Runs just before closing when quitting mid-round (e.g. chess counts it as a resignation). */
+  beforeQuit?: () => void;
+  /** false = Esc only (the game draws its own close button). */
+  button?: boolean;
+}
+
 /** Full-screen modal shell used by mini-games. Returns the body element and a close fn. */
-export function modal(className: string, onClose?: () => void) {
+export function modal(className: string, onClose?: () => void, quit?: QuitOpts) {
   const backdrop = el('div', { className: `modal-backdrop ${className}` });
   const card = el('div', { className: 'modal-card' });
   backdrop.append(card);
   uiRoot.append(backdrop);
   requestAnimationFrame(() => backdrop.classList.add('in'));
+  let closed = false;
+  let detachQuit = () => {};
   const close = () => {
+    if (closed) return;
+    closed = true;
+    detachQuit();
     backdrop.classList.remove('in');
     setTimeout(() => backdrop.remove(), 200);
     onClose?.();
   };
+  if (quit) detachQuit = attachQuit(backdrop, quit, close);
   return { backdrop, card, close };
+}
+
+function attachQuit(backdrop: HTMLElement, q: QuitOpts, close: () => void) {
+  let armedUntil = 0;
+  let disarmTimer = 0;
+  const btn = q.button === false ? null : el('button', { className: 'quit-btn', text: '✕ Quit', attrs: { 'aria-label': 'Quit mini-game (Esc)', title: 'Quit (Esc)' } });
+  const disarm = () => {
+    armedUntil = 0;
+    btn?.classList.remove('armed');
+    if (btn) btn.textContent = '✕ Quit';
+  };
+  const press = () => {
+    const playing = q.inPlay?.() ?? false;
+    if (playing && performance.now() > armedUntil) {
+      // first press mid-round only arms it, so a stray tap doesn't throw away a run
+      armedUntil = performance.now() + 2500;
+      clearTimeout(disarmTimer);
+      disarmTimer = window.setTimeout(disarm, 2500);
+      if (btn) { btn.classList.add('armed'); btn.textContent = q.confirmText?.() ?? 'Tap again to quit'; }
+      else toast(q.confirmText?.() ?? 'Press Esc again to quit', 'info', 2000);
+      return;
+    }
+    clearTimeout(disarmTimer);
+    if (playing) q.beforeQuit?.();
+    close();
+  };
+  btn?.addEventListener('click', (e) => { e.stopPropagation(); press(); });
+  if (btn) { backdrop.classList.add('has-quit'); backdrop.append(btn); }
+  // capture on window so the game's own key handlers and Phaser (which would open the pause menu) never see this Esc
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || e.repeat) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    press();
+  };
+  window.addEventListener('keydown', onKey, true);
+  return () => { clearTimeout(disarmTimer); window.removeEventListener('keydown', onKey, true); };
 }

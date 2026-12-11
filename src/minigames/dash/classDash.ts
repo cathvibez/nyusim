@@ -103,8 +103,14 @@ export function openClassDash(onDone: () => void) {
     cancelAnimationFrame(raf);
     document.removeEventListener('keydown', onKeyDown);
     document.removeEventListener('keyup', onKeyUp);
+    closed = true;
+    for (const d of disposers.splice(0)) d();
     onDone();
-  });
+  }, { inPlay: () => inPlay, confirmText: () => 'Skip class? Tap again' });
+  let inPlay = false;
+  let closed = false;
+  /** Timers/listeners of the gate and stairs steps, torn down if the player quits mid-way. */
+  const disposers: (() => void)[] = [];
   card.classList.add('dash-card');
 
   const timeLeft = () => allotted - gameSec;
@@ -145,7 +151,9 @@ export function openClassDash(onDone: () => void) {
   const toastEl = el('div', { className: 'dash-toast' });
 
   const run = async () => {
+    inPlay = true;
     const img = await loadSprites();
+    if (closed) return;
     const tourists = [95, 150, 30, 200].map((h) => recolorHoodie(img.student, h));
     const course = buildCourse();
     let dist = 0, lane = 1, laneX = 1, stamina = 1, stumble = 0, boost = 0, animT = 0;
@@ -406,6 +414,7 @@ export function openClassDash(onDone: () => void) {
     btn.addEventListener('pointerdown', (e) => { e.preventDefault(); attempt(); });
     document.addEventListener('keydown', onKey);
     const cleanup = () => document.removeEventListener('keydown', onKey);
+    disposers.push(() => { live = false; cleanup(); });
   });
 
   const goUp = () => new Promise<void>((resolve) => {
@@ -433,6 +442,7 @@ export function openClassDash(onDone: () => void) {
       if (t >= wait) msg.textContent = 'Doors open! Going up...';
       if (t >= wait + route.floor * 3) { clearInterval(iv); setTimeout(resolve, 400); }
     }, 90);
+    disposers.push(() => clearInterval(iv));
   };
 
   const stairs = (resolve: () => void) => {
@@ -456,10 +466,13 @@ export function openClassDash(onDone: () => void) {
     const onKey = (e: KeyboardEvent) => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); step(); } };
     btn.addEventListener('pointerdown', (e) => { e.preventDefault(); step(); });
     document.addEventListener('keydown', onKey);
+    disposers.push(() => document.removeEventListener('keydown', onKey));
   };
 
   // ---------------------------------------------------------------- result
   const finish = (hits: number) => {
+    if (closed) return;
+    inPlay = false;
     const spare = timeLeft();
     const onTime = spare >= 0;
     session.clock = startClock + gameSec / 60;
