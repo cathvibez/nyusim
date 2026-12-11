@@ -13,6 +13,7 @@ import { npcDefs, NpcDef, GameHooks, STUDENT_LOOKS, STUDENT_BARKS } from '../con
 import { session, save, persist, emit, Settings } from '../game/state';
 import { Hud } from '../ui/hud';
 import { openPhone } from '../ui/phone';
+import { checkReminders } from '../game/reminders';
 import { toast, uiRoot } from '../ui/dom';
 import { RaceController } from '../game/race';
 import { openChess } from '../minigames/chess/chessGame';
@@ -274,6 +275,7 @@ export class WorldScene extends Phaser.Scene {
     const dt = Math.min(dms / 1000, 0.05);
     if (!session.busy) {
       session.clock += (dt * TIME_SCALE) / 60;
+      checkReminders();
       this.movePlayer(dt);
     } else {
       this.player.moving = false;

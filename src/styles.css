@@ -526,3 +526,29 @@ kbd { font-family: var(--font); font-size: 12.5px; font-weight: 600; background:
 .bo-key.black .bo-cap.low { background: #5a4f70; }
 .bo-key .bo-name { font-size: 11px; }
 .bo-guide small { opacity: .8; }
+
+/* ---------------- phone: reminders */
+.rem-widget { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; width: 100%; background: rgba(255,255,255,.12); color: #fff; border: none; border-radius: 16px; padding: 10px 14px; margin: -6px 0 16px; font-size: 14px; }
+.rem-widget small { opacity: .75; font-size: 12px; }
+.rem-widget.late small { color: #ffb4a8; opacity: 1; font-weight: 600; }
+.rem-widget-k { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; opacity: .7; }
+.rem-add { display: flex; gap: 6px; }
+.rem-input { flex: 1; min-width: 0; border: none; border-radius: 12px; padding: 9px 12px; font-size: 16px; background: rgba(255,255,255,.95); color: var(--ink); }
+.rem-add-btn { border: none; border-radius: 12px; padding: 0 14px; background: #ffb703; color: #2b0848; font-weight: 700; }
+.rem-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
+.rem-chip { border: 1px solid rgba(255,255,255,.3); background: none; color: #fff; border-radius: 99px; padding: 4px 10px; font-size: 12px; }
+.rem-chip.on { background: #fff; color: #2b0848; border-color: #fff; font-weight: 700; }
+.phone-body .rem-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.rem-item { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.1); border-radius: 12px; padding: 8px 10px; }
+.rem-item.late { box-shadow: inset 3px 0 0 #ff6b5b; }
+.rem-item.done .rem-text span { text-decoration: line-through; opacity: .55; }
+.rem-check { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); background: none; color: #2b0848; font-weight: 800; font-size: 13px; padding: 0; display: grid; place-items: center; }
+.rem-item.done .rem-check { background: #8ee3a0; border-color: #8ee3a0; }
+.rem-text { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.rem-text small { font-size: 11px; opacity: .7; }
+.rem-item.late .rem-text small { color: #ffb4a8; opacity: 1; font-weight: 600; }
+.rem-del { flex: none; background: none; border: none; color: rgba(255,255,255,.55); font-size: 20px; padding: 0 2px; line-height: 1; }
+.rem-clear { margin-top: 8px; background: none; border: none; color: #d9b8ff; font-size: 13px; padding: 0; }
+.rem-empty, .rem-hint { opacity: .7; font-size: 13px; }
+.rem-sugg { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.rem-sugg-btn { text-align: left; background: rgba(255,255,255,.06); border: 1px dashed rgba(255,255,255,.3); color: #fff; border-radius: 12px; padding: 7px 10px; font-size: 13px; }

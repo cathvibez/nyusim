@@ -1,6 +1,7 @@
 // The in-game phone: hub for mini-games, stats and help.
 import { el, modal } from './dom';
 import { save, session, resetSave, fmtClock } from '../game/state';
+import { reminders, addReminder, toggleReminder, deleteReminder, clearDone, overdueCount, isOverdue, dueLabel, SUGGESTIONS, type AutoKey } from '../game/reminders';
 
 export interface PhoneApps {
   albert(): void;
@@ -21,6 +22,15 @@ export function openPhone(apps: PhoneApps) {
       el('div', { className: 'phone-status', html: `<span>${fmtClock(session.clock)}</span><span>NYU-WiFi ▂▄▆ · $${save.money.toFixed(0)}</span>` }),
       el('div', { className: 'phone-hello', html: '<b>NYU Sim</b><br><small>Survive the Square</small>' }),
     );
+    const next = reminders().filter((r) => !r.done).sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity))[0];
+    if (next) {
+      const w = el('button', { className: `rem-widget${isOverdue(next) ? ' late' : ''}`, onClick: remindersPage }, [
+        el('span', { className: 'rem-widget-k', text: '🔔 Up next' }),
+        el('span', { text: next.text }),
+      ]);
+      if (next.due !== undefined) w.append(el('small', { text: dueLabel(next) }));
+      screen.append(w);
+    }
     const grid = el('div', { className: 'app-grid' });
     const app = (icon: string, label: string, color: string, fn: () => void, badge?: string) => {
       const b = el('button', { className: 'app', onClick: fn }, [
@@ -34,6 +44,8 @@ export function openPhone(apps: PhoneApps) {
     app('🗓️', 'Albert', '#57068c', () => { close(); apps.albert(); }, save.albert.runs ? undefined : '!');
     app('⏱️', 'Next Class', '#e63946', () => { close(); apps.race(); });
     app('🗺️', 'Map & Bike', '#2a9d8f', () => { close(); apps.map(); });
+    const late = overdueCount();
+    app('🔔', 'Reminders', '#ffb703', remindersPage, late ? String(late) : undefined);
     app('📊', 'Stats', '#f4a261', stats);
     app('❓', 'How to play', '#457b9d', help);
     app('⚙️', 'Settings', '#6c757d', settings);
@@ -46,6 +58,62 @@ export function openPhone(apps: PhoneApps) {
       el('div', { className: 'phone-page-head' }, [el('button', { className: 'back', text: '‹ Back', onClick: home }), el('b', { text: title })]),
       body,
     );
+  };
+
+  const remindersPage = () => {
+    const body = el('div', { className: 'phone-body rem' });
+    const draw = () => {
+      body.innerHTML = '';
+      // ---- add form
+      const input = el('input', { className: 'rem-input', attrs: { type: 'text', maxlength: '80', placeholder: 'e.g. Return Bobst book', 'aria-label': 'New reminder' } }) as HTMLInputElement;
+      const now = session.clock;
+      const nextHour = Math.floor(now / 60) * 60 + 60;
+      const times: [string, number | undefined][] = [['No time', undefined], ['+15m', now + 15], ['+30m', now + 30], ['+1h', now + 60], [fmtClock(nextHour).replace(' ', ''), nextHour]];
+      let due: number | undefined;
+      const chips = el('div', { className: 'rem-chips' });
+      times.forEach(([label, t], i) => {
+        const c = el('button', { className: `rem-chip${i === 0 ? ' on' : ''}`, text: label, onClick: () => {
+          due = t;
+          chips.querySelectorAll('.rem-chip').forEach((x) => x.classList.toggle('on', x === c));
+          input.focus();
+        } });
+        chips.append(c);
+      });
+      const add = () => {
+        if (!input.value.trim()) { input.focus(); return; }
+        addReminder(input.value, due === undefined ? undefined : Math.round(due));
+        draw();
+      };
+      input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') add(); });
+      body.append(el('div', { className: 'rem-add' }, [input, el('button', { className: 'rem-add-btn', text: 'Add', onClick: add })]), chips);
+
+      // ---- list
+      const list = [...reminders()].sort((a, b) => Number(a.done) - Number(b.done) || (a.due ?? Infinity) - (b.due ?? Infinity));
+      if (!list.length) body.append(el('p', { className: 'rem-empty', text: 'Nothing to do. Suspicious. Add something, or pick a suggestion below.' }));
+      const ul = el('ul', { className: 'rem-list' });
+      for (const r of list) {
+        const meta = [r.auto ? 'auto ✓' : '', dueLabel(r)].filter(Boolean).join(' · ');
+        ul.append(el('li', { className: `rem-item${r.done ? ' done' : ''}${isOverdue(r) ? ' late' : ''}` }, [
+          el('button', { className: 'rem-check', text: r.done ? '✓' : '', attrs: { 'aria-label': r.done ? 'Mark not done' : 'Mark done' }, onClick: () => { toggleReminder(r.id); draw(); } }),
+          el('div', { className: 'rem-text' }, [el('span', { text: r.text }), ...(meta ? [el('small', { text: meta })] : [])]),
+          el('button', { className: 'rem-del', text: '×', attrs: { 'aria-label': 'Delete reminder' }, onClick: () => { deleteReminder(r.id); draw(); } }),
+        ]));
+      }
+      body.append(ul);
+      if (list.some((r) => r.done)) body.append(el('button', { className: 'rem-clear', text: 'Clear completed', onClick: () => { clearDone(); draw(); } }));
+
+      // ---- suggestions that check themselves off
+      const active = new Set(reminders().filter((r) => !r.done && r.auto).map((r) => r.auto!.key));
+      const sugg = SUGGESTIONS.filter((x) => !active.has(x.key));
+      if (sugg.length) {
+        body.append(el('h4', { text: 'Suggested' }), el('p', { className: 'rem-hint', text: 'These tick themselves off when you do them.' }));
+        const wrap = el('div', { className: 'rem-sugg' });
+        for (const x of sugg) wrap.append(el('button', { className: 'rem-sugg-btn', text: `+ ${x.text}`, onClick: () => { addReminder(x.text, due === undefined ? undefined : Math.round(due), x.key as AutoKey); draw(); } }));
+        body.append(wrap);
+      }
+    };
+    draw();
+    page('Reminders', body);
   };
 
   const stats = () => {
@@ -69,6 +137,7 @@ export function openPhone(apps: PhoneApps) {
       <p><b>♟️ Chess:</b> the hustlers in the southwest corner of the park play for money.</p>
       <p><b>⏱️ Next Class:</b> race across the Square before the clock hits :00. Dodge tourists and TikTokers. Sami's halal boosts your sprint.</p>
       <p><b>🗓️ Albert:</b> log in at Bobst (or from here) and survive registration day.</p>
+      <p><b>🔔 Reminders:</b> jot to-dos with an in-game time and your phone pings you when it's due. Suggested tasks check themselves off.</p>
       <p class="fine">Fan-made and unofficial. Not affiliated with New York University. Map data © OpenStreetMap contributors (ODbL). Pixel sprites: custom Nano Banana set · Orchestra samples: VSCO 2 Community Edition (Versilian Studios, CC0). All characters are fictional.</p>
     ` }));
   };

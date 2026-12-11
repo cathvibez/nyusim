@@ -1,4 +1,5 @@
 // Persistent game state (localStorage) + a tiny event bus shared by Phaser and the DOM UI.
+import type { Reminder } from './reminders';
 
 export interface SaveData {
   money: number;
@@ -14,6 +15,8 @@ export interface SaveData {
   squirrel: { heistWins: number; heistBest: number; whisperRuns: number; bestTamed: number; dex: string[] };
   seenIntro: boolean;
   flags: Record<string, boolean>;
+  /** Phone Reminders app to-dos. */
+  reminders?: Reminder[];
   settings: Settings;
   /** Where the player was standing and what time it was, so a reload resumes in place. */
   spot?: { x: number; y: number; clock: number };
