@@ -20,7 +20,7 @@ const ROUTES: Route[] = [
 
 // ---------------------------------------------------------------- tuning
 const TRACK = 1050; // units to the door
-const BASE_SPEED = 30; // units per real second
+const BASE_SPEED = 34; // units per real second
 const SPRINT_SPEED = 60;
 const BOOST_SPEED = 68;
 const GAME_PER_REAL = 3; // game seconds per real second (same as the world clock)

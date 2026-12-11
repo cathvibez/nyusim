@@ -1,6 +1,6 @@
 // Heads-up display: clock, money, stamina, objective, action button, phone, joystick.
 import { el, uiRoot, isTouch } from './dom';
-import { save, session, on, fmtClock } from '../game/state';
+import { save, session, on, fmtClock, persist } from '../game/state';
 
 export interface HudCallbacks {
   onAction(): void;
@@ -8,6 +8,7 @@ export interface HudCallbacks {
   onZoom(dir: 1 | -1): void;
   onPause(): void;
 }
+
 
 export class Hud {
   private clockEl = el('div', { className: 'hud-clock' });
@@ -33,9 +34,55 @@ export class Hud {
     const pauseBtn = el('button', { className: 'hud-btn small pause-btn', html: '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><rect x="4" y="3" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="12" y="3" width="4" height="14" rx="1.2" fill="currentColor"/></svg>', attrs: { 'aria-label': 'Pause (Esc)', title: 'Pause (Esc)' }, onClick: cb.onPause });
     uiRoot.append(top, el('div', { className: 'hud-right' }, [el('div', { className: 'hud-row' }, [pauseBtn, phoneBtn]), zoom]), this.objective, this.prompt, this.actionBtn);
     if (isTouch()) this.buildJoystick();
-    else uiRoot.append(el('div', { className: 'hud-keys', html: '<b>WASD</b> move · <b>Shift</b> sprint · <b>E</b> talk · <b>P</b> phone · <b>Esc</b> pause' }));
+    else this.buildControlsCard();
     on('state', () => this.refresh());
     this.refresh();
+  }
+
+  private runBtn?: HTMLButtonElement;
+
+  toggleRun() {
+    session.autoRun = !session.autoRun;
+    this.paintRun();
+  }
+
+  private paintRun() {
+    if (!this.runBtn) return;
+    this.runBtn.classList.toggle('on', session.autoRun);
+    this.runBtn.innerHTML = isTouch()
+      ? `<span class="rb-icon">🏃</span><span class="rb-label">${session.autoRun ? 'RUNNING' : 'RUN'}</span>`
+      : `🏃 <b>${session.autoRun ? 'Running: ON' : 'Run: OFF'}</b>`;
+  }
+
+  /** Desktop: an always-visible keycap legend (collapsible), with the run toggle inside it. */
+  private buildControlsCard() {
+    const key = (k: string) => `<kbd>${k}</kbd>`;
+    const rows: [string, string][] = [
+      [`${key('W')}${key('A')}${key('S')}${key('D')}`, 'Move'],
+      [`hold ${key('Shift')}`, '<b>Sprint</b>'],
+      [`${key('R')}`, 'Toggle run on/off'],
+      [`${key('E')}`, 'Talk / play'],
+      [`${key('P')} ${key('M')} ${key('Esc')}`, 'Phone · Map · Pause'],
+    ];
+    this.runBtn = el('button', { className: 'run-btn', attrs: { 'aria-label': 'Toggle run (R)' }, onClick: () => this.toggleRun() });
+    const body = el('div', { className: 'cc-body' }, [
+      el('table', {}, rows.map(([k, v]) => el('tr', {}, [el('td', { html: k }), el('td', { html: v })]))),
+      this.runBtn,
+    ]);
+    const setOpen = (open: boolean) => {
+      save.settings.hints = open;
+      uiRoot.classList.toggle('no-hints', !open);
+      persist();
+    };
+    const card = el('div', { className: 'controls-card' }, [
+      el('div', { className: 'cc-head' }, [
+        el('b', { text: '⌨️ Controls' }),
+        el('button', { className: 'cc-toggle', attrs: { 'aria-label': 'Show or hide controls' }, onClick: () => setOpen(uiRoot.classList.contains('no-hints')) }),
+      ]),
+      body,
+    ]);
+    uiRoot.append(card);
+    this.paintRun();
   }
 
   refresh() {
@@ -77,8 +124,10 @@ export class Hud {
     const base = el('div', { className: 'joy-base' });
     const knob = el('div', { className: 'joy-knob' });
     base.append(knob);
-    const sprintBtn = el('button', { className: 'sprint-btn', text: '🏃' });
-    uiRoot.append(base, sprintBtn);
+    // tap to toggle running (no need to hold a second finger down)
+    this.runBtn = el('button', { className: 'sprint-btn', attrs: { 'aria-label': 'Toggle run' }, onClick: () => this.toggleRun() });
+    this.paintRun();
+    uiRoot.append(base, this.runBtn);
     let id: number | null = null;
     let cx = 0, cy = 0;
     const R = 50;
@@ -98,7 +147,7 @@ export class Hud {
       knob.style.transform = `translate(${dx}px, ${dy}px)`;
       this.stick.x = dx / R;
       this.stick.y = dy / R;
-      this.stick.sprint = d > R * 1.4 || this.stick.sprint;
+      this.stick.sprint = d > R * 1.25; // pushing past the edge sprints while held
     };
     base.addEventListener('pointermove', move);
     const end = (e: PointerEvent) => {
@@ -106,13 +155,9 @@ export class Hud {
       id = null;
       knob.style.transform = '';
       this.stick.x = this.stick.y = 0;
+      this.stick.sprint = false;
     };
     base.addEventListener('pointerup', end);
     base.addEventListener('pointercancel', end);
-    sprintBtn.addEventListener('pointerdown', () => { this.stick.sprint = true; sprintBtn.classList.add('on'); });
-    const off = () => { this.stick.sprint = false; sprintBtn.classList.remove('on'); };
-    sprintBtn.addEventListener('pointerup', off);
-    sprintBtn.addEventListener('pointercancel', off);
-    sprintBtn.addEventListener('pointerleave', off);
   }
 }

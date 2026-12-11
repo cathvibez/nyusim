@@ -1,10 +1,10 @@
 // Mini-game: Lunch Rush at Sami's cart.
-// You cover the cart for 90 seconds. Read each order (NYC cart-speak), build the ticket,
+// You cover the cart for 60 seconds. Read each order (NYC cart-speak), build the ticket,
 // then make change. Fast + correct = tips. Wrong order or short change = no tip.
 import { save, addMoney, persist, bumpFriend } from '../../game/state';
 import { el, modal } from '../../ui/dom';
 
-const SHIFT_SEC = 90;
+const SHIFT_SEC = 60;
 
 const ITEMS = [
   { id: 'chicken', label: 'Chicken over rice', short: 'Chicken', price: 9, say: ['chicken over rice', 'chicken rice', 'a chicken platter'] },
@@ -59,7 +59,7 @@ function orderText(o: Order): string {
 }
 
 function makeCustomer(n: number, elapsed: number): Customer {
-  const patience = Math.max(9, 17 - elapsed / 12);
+  const patience = Math.max(12, 20 - elapsed / 10);
   // every so often, a special guest
   if (n === 4 || (n > 6 && Math.random() < 0.12)) {
     return { name: 'Dan (regular)', face: '🧢', order: { ...DAN }, text: 'Hey Sami! The usual.', pays: 20, patience: patience + 2, quirk: 'regular' };
@@ -68,17 +68,17 @@ function makeCustomer(n: number, elapsed: number): Customer {
     item: pick(ITEMS).id,
     white: pick([0, 1, 1, 2]),
     hot: pick([0, 0, 1, 2]),
-    drink: pick(['none', 'none', 'water', 'soda'] as DrinkId[]),
+    drink: n <= 2 ? 'none' : pick(['none', 'none', 'none', 'water', 'soda'] as DrinkId[]),
   };
-  const total = priceOf(order);
-  const pays: Customer['pays'] = Math.random() < 0.18 ? 'venmo' : total <= 10 && Math.random() < 0.5 ? 10 : total <= 15 && Math.random() < 0.3 ? 15 : 20;
+  // half the line pays by Venmo (no change); cash is always a $20, so the math stays simple
+  const pays: Customer['pays'] = Math.random() < 0.5 ? 'venmo' : 20;
   if (n > 2 && Math.random() < 0.12) {
     return { name: 'Tourist', face: '🧳', order, text: `Hi, we're visiting from Ohio! Is this the famous one? Okay, okay: ${orderText(order).toLowerCase()}`, pays: 20, patience: patience + 3, quirk: 'tourist' };
   }
   if (n > 3 && Math.random() < 0.1) {
     return { name: 'Frosh', face: '🎒', order, text: `${orderText(order)} Can I pay with Dining Dollars?`, pays: 20, patience, quirk: 'dining' };
   }
-  return { name: pick(NAMES), face: pick(FACES), order, text: orderText(order), pays: pays === 10 && total > 10 ? 20 : pays, patience };
+  return { name: pick(NAMES), face: pick(FACES), order, text: orderText(order), pays, patience };
 }
 
 /** Four change options including the right one; distractors are plausible slips. */
@@ -119,7 +119,7 @@ export function openLunchRush(onDone: () => void) {
         el('img', { className: 'lr-sami', attrs: { src: 'sprites/portrait_sami.png', alt: 'Sami' } }),
         el('div', {}, [
           el('h2', { text: 'Lunch Rush 🥙' }),
-          el('p', { html: '<b>Sami:</b> "My cousin is late <i>again</i>. You watch the cart 90 seconds? You keep the tips, my friend."' }),
+          el('p', { html: '<b>Sami:</b> "My cousin is late <i>again</i>. You watch the cart one minute? You keep the tips, my friend."' }),
         ]),
       ]),
       el('div', { className: 'lr-menu' }, [

@@ -20,6 +20,8 @@ import { openAlbert } from '../minigames/albert/albert';
 import { openLunchRush } from '../minigames/lunch/lunchRush';
 import { openJazzHands } from '../minigames/piano/jazzHands';
 import { openLookalike } from '../minigames/lookalike/lookalike';
+import { openSquirrelWhisperer } from '../minigames/squirrel/whisperer';
+import { SquirrelHeist } from '../minigames/squirrel/heist';
 
 interface Npc {
   def: NpcDef;
@@ -30,6 +32,7 @@ interface Npc {
   barkCd: number;
   chaseCd: number;
   prop?: Phaser.GameObjects.Graphics;
+  badge?: Phaser.GameObjects.Text;
   temp?: boolean;
 }
 
@@ -39,6 +42,7 @@ export class WorldScene extends Phaser.Scene {
   map!: MapRenderer;
   player!: Character;
   npcs: Npc[] = [];
+  heist!: SquirrelHeist;
   hud!: Hud;
   race!: RaceController;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
@@ -72,6 +76,9 @@ export class WorldScene extends Phaser.Scene {
       openLunchRush: () => this.runModal((done) => openLunchRush(done)),
       openJazzHands: () => this.runModal((done) => openJazzHands(done)),
       openLookalike: () => this.runModal((done) => openLookalike(done)),
+      openSquirrelWhisperer: () => this.runModal((done) => openSquirrelWhisperer(done)),
+      startHeist: () => this.heist.start([this.player.x, this.player.y]),
+      heistActive: () => this.heist.active,
       startRace: () => this.race.start(),
       flashScreen: (c) => this.flashScreen(c),
       playerHasHalalBuff: () => performance.now() < session.halalBuffUntil,
@@ -113,12 +120,14 @@ export class WorldScene extends Phaser.Scene {
     });
     this.applySettings(save.settings);
     this.race = new RaceController(this);
+    this.heist = new SquirrelHeist(this);
 
     const kb = this.input.keyboard!;
     this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SHIFT,E,P,M,ESC') as Record<string, Phaser.Input.Keyboard.Key>;
     kb.on('keydown-E', () => this.interact());
     kb.on('keydown-SPACE', () => this.interact());
     kb.on('keydown-P', () => this.phone());
+    kb.on('keydown-R', () => !session.busy && this.hud.toggleRun());
     kb.on('keydown-M', () => this.toggleOverview());
     kb.on('keydown-ESC', () => (this.overview ? this.toggleOverview() : this.pause()));
     kb.on('keydown-PLUS', () => this.zoom(1));
@@ -187,6 +196,12 @@ export class WorldScene extends Phaser.Scene {
       const [x, y] = def.at();
       const ch = new Character(this, `npc_${def.id}`, def.look, x, y, def.prop ? undefined : def.name, def.art);
       const npc: Npc = { def, ch, home: [x, y], wait: Math.random() * 3, barkCd: 2 + Math.random() * 6, chaseCd: 8 };
+      if (def.game) {
+        npc.badge = this.add.text(0, 0, def.game, {
+          fontFamily: 'Fredoka Variable, sans-serif', fontSize: '13px', fontStyle: '700', color: '#2e2a3a',
+          backgroundColor: '#ffd166', padding: { x: 6, y: 3 },
+        }).setOrigin(0.5, 1).setDepth(1e6 + 5);
+      }
       if (def.prop === 'kiosk') {
         ch.setVisible(false);
         const g = this.add.graphics().setDepth(y * S);
@@ -269,6 +284,8 @@ export class WorldScene extends Phaser.Scene {
     this.updateOcclusion();
     this.updateInteractPrompt();
     this.race.update(dt);
+    if (!session.busy) this.heist.update(dt);
+    this.updateBadges();
     this.drawArrow();
     this.hud.tick();
   }
@@ -283,9 +300,9 @@ export class WorldScene extends Phaser.Scene {
     }
     const mag = Math.hypot(dx, dy);
     const buff = performance.now() < session.halalBuffUntil;
-    const wantSprint = (k.SHIFT.isDown || this.hud.stick.sprint) && mag > 0.1;
+    const wantSprint = (k.SHIFT.isDown || this.hud.stick.sprint || session.autoRun) && mag > 0.1;
     const sprinting = wantSprint && session.stamina > 0.02;
-    session.stamina = Phaser.Math.Clamp(session.stamina + (sprinting ? -(buff ? 0.06 : 0.22) : buff ? 0.35 : 0.14) * dt, 0, 1);
+    session.stamina = Phaser.Math.Clamp(session.stamina + (sprinting ? -(buff ? 0.04 : 0.12) : buff ? 0.4 : 0.2) * dt, 0, 1);
     if (mag < 0.1) { this.player.moving = false; return; }
     const sp = (sprinting ? SPRINT_SPEED : WALK_SPEED) * Math.min(1, mag);
     const vx = (dx / mag) * sp * dt, vy = (dy / mag) * sp * dt;
@@ -391,6 +408,19 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** Bobbing "game here" badges over NPCs that host a mini-game. */
+  private updateBadges() {
+    const bob = Math.sin(this.time.now / 260) * 3;
+    for (const n of this.npcs) {
+      if (!n.badge) continue;
+      const show = !session.busy && !this.overview && !(n.def.id === 'ari' && this.heist.active);
+      const near = Math.hypot(n.ch.x - this.player.x, n.ch.y - this.player.y) < INTERACT_RANGE;
+      n.badge.setVisible(show)
+        .setPosition(n.ch.x * S, n.ch.y * S - n.ch.height - (Character.showTags ? 24 : 6) - 4 + bob)
+        .setScale(near ? 1.12 : 1);
+    }
+  }
+
   private updateInteractPrompt() {
     if (session.busy) { this.hud.setPrompt(null); return; }
     let best: Npc | null = null;
@@ -419,7 +449,7 @@ export class WorldScene extends Phaser.Scene {
 
   private drawArrow() {
     this.arrow.clear();
-    const t = this.race.targetPoint();
+    const t = this.race.targetPoint() ?? this.heist.targetPoint();
     if (!t) return;
     const px = this.player.x * S, py = this.player.y * S - this.player.height / 2;
     const ang = Math.atan2(t[1] * S - py, t[0] * S - px);

@@ -135,6 +135,14 @@ const ROUNDS = 5;
 export function openLookalike(onDone: () => void) {
   let round = 0;
   let net = 0, correct = 0;
+  const results: ('right' | 'wrong')[] = [];
+
+  /** Segmented round tracker: green = right call, red = wrong, purple pulse = current. */
+  const progress = () => el('div', { className: 'la-progress' }, [
+    el('div', { className: 'la-steps' }, Array.from({ length: ROUNDS }, (_, i) =>
+      el('div', { className: `la-step ${results[i] ?? (i === round - 1 ? 'current' : '')}`, text: results[i] === 'right' ? '✓' : results[i] === 'wrong' ? '✗' : String(i + 1) }))),
+    el('div', { className: 'la-net', text: `Round ${round}/${ROUNDS} · ${net >= 0 ? '+' : '−'}$${Math.abs(net)}` }),
+  ]);
   const used = new Set<number>();
   let timer = 0;
 
@@ -177,9 +185,12 @@ export function openLookalike(onDone: () => void) {
     ]);
 
     // phase 1: the poster flash
-    const countdown = el('div', { className: 'la-count' });
+    const timeFill = el('div', { className: 'la-time-fill' });
+    const countdown = el('div', { className: 'la-count' }, [el('div', { className: 'la-time' }, [timeFill])]);
+    const countText = el('div', {});
+    countdown.append(countText);
     card.replaceChildren(
-      el('div', { className: 'la-round', text: `Round ${round} / ${ROUNDS} · Net ${net >= 0 ? '+' : ''}$${net}` }),
+      progress(),
       el('div', { className: 'la-poster' }, [
         el('div', { className: 'la-poster-tag', text: '⭐ THE REAL ONE ⭐' }),
         faceCanvas(celeb.face, 200, '#ffd166'),
@@ -189,11 +200,12 @@ export function openLookalike(onDone: () => void) {
       countdown,
     );
     let left = flashSec;
-    countdown.textContent = `Memorize! ${left.toFixed(1)}s`;
+    countText.textContent = `Memorize! ${left.toFixed(1)}s`;
     clearInterval(timer);
     timer = window.setInterval(() => {
       left -= 0.1;
-      countdown.textContent = `Memorize! ${Math.max(0, left).toFixed(1)}s`;
+      countText.textContent = `Memorize! ${Math.max(0, left).toFixed(1)}s`;
+      timeFill.style.width = `${Math.max(0, left / flashSec) * 100}%`;
       if (left <= 0) { clearInterval(timer); judge(celeb, lineup); }
     }, 100);
   };
@@ -219,7 +231,7 @@ export function openLookalike(onDone: () => void) {
     const betRow = el('div', { className: 'la-bets hidden' }, bets.map((amt) =>
       el('button', { className: amt === 0 ? '' : 'primary', text: amt === 0 ? 'No bet, just vibes' : `Bet $${amt}`, onClick: () => reveal(celeb, lineup, chosen, amt, cards) })));
     card.replaceChildren(
-      el('div', { className: 'la-round', text: `Round ${round} / ${ROUNDS} · Net ${net >= 0 ? '+' : ''}$${net}` }),
+      progress(),
       el('div', { className: 'la-poster small' }, [el('div', { className: 'la-hidden', text: '?' }), el('div', { className: 'la-celeb', text: celeb.name })]),
       betHint,
       el('div', { className: 'la-lineup' }, cards),
@@ -229,6 +241,7 @@ export function openLookalike(onDone: () => void) {
 
   const reveal = (celeb: (typeof CELEBS)[number], lineup: { face: Face; real: boolean }[], chosen: number, bet: number, cards: HTMLElement[]) => {
     const right = lineup[chosen].real;
+    results.push(right ? 'right' : 'wrong');
     if (right) { correct += 1; net += bet; addMoney(bet); }
     else { net -= bet; addMoney(-bet); }
     persist();
@@ -252,6 +265,7 @@ export function openLookalike(onDone: () => void) {
         ]),
       ]),
     );
+    card.querySelector('.la-progress')?.replaceWith(progress());
     card.querySelector('.la-q')!.textContent = right ? '✅ Correct call!' : '❌ The judges\' table gasps.';
   };
 
@@ -270,7 +284,7 @@ export function openLookalike(onDone: () => void) {
         stat('Correct', `${correct}/${ROUNDS}`), stat('Net winnings', `${net >= 0 ? '+' : '−'}$${Math.abs(net)}`), stat('Best ever', `${save.lookalike.bestCorrect}/${ROUNDS}`),
       ]),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', text: 'Judge again', onClick: () => { round = 0; net = 0; correct = 0; used.clear(); nextRound(); } }),
+        el('button', { className: 'primary', text: 'Judge again', onClick: () => { round = 0; net = 0; correct = 0; results.length = 0; used.clear(); nextRound(); } }),
         el('button', { text: 'Back to the park', onClick: close }),
       ]),
     );

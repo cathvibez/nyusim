@@ -13,6 +13,9 @@ export interface GameHooks {
   openLunchRush(): void;
   openJazzHands(): void;
   openLookalike(): void;
+  openSquirrelWhisperer(): void;
+  startHeist(): void;
+  heistActive(): boolean;
   startRace(): void;
   flashScreen(color: number): void;
   playerHasHalalBuff(): boolean;
@@ -38,6 +41,8 @@ export interface NpcDef {
   speed?: number;
   /** Draw as an object instead of a person. */
   prop?: 'kiosk';
+  /** Shows a bobbing "game here" badge above the NPC, e.g. '🥙 Lunch Rush'. */
+  game?: string;
   /** Pixel-art sprite; falls back to the procedural look. */
   art?: Art;
 }
@@ -58,6 +63,8 @@ export const SPEAKERS = {
   you: { name: 'You', color: '#57068c', emoji: '🙂', portrait: 'sprites/portrait_student.png' },
   bobst: { name: 'Bobst public computer', color: '#a9533e', emoji: '🖥️' },
   host: { name: 'Contest Host (megaphone)', color: '#e76f51', emoji: '🎤' },
+  ari: { name: 'Ari', color: '#e76f51', emoji: '🎧' },
+  hazel: { name: 'Hazel (bag of peanuts)', color: '#8d6e4a', emoji: '🥜' },
 } satisfies Record<string, Speaker>;
 
 // ---------------------------------------------------------------- scripts
@@ -255,6 +262,28 @@ function hustlerTalk(id: HustlerId) {
   };
 }
 
+async function ariTalk(h: GameHooks) {
+  const s = SPEAKERS.ari;
+  if (h.heistActive()) { await say(s, 'WHY ARE YOU TALKING TO ME. CHASE IT.'); endTalk(); return; }
+  if (h.raceActive()) { await say(s, 'You look busy. Go, go.'); endTalk(); return; }
+  const c = await say(s, save.squirrel.heistWins
+    ? 'Okay so... it happened again. Same squirrel. I think it\'s personal now.'
+    : 'I put my AirPods down for ONE second to open a granola bar and a squirrel just... took them. Like a professional.', ['🐿️ I\'ll get them back! (AirPod Heist)', 'That\'s rough, buddy']);
+  endTalk();
+  if (c === 0) h.startHeist();
+}
+
+async function hazelTalk(h: GameHooks) {
+  const s = SPEAKERS.hazel;
+  if (h.raceActive()) { await say(s, 'The squirrels will wait. Your professor won\'t.'); endTalk(); return; }
+  const c = await say(s, save.squirrel.whisperRuns
+    ? `Back for more? The Dex is at ${save.squirrel.dex.length} of 6. The white one is still out there.`
+    : 'I\'ve fed the squirrels of this park for thirty-one years. They trust me. They don\'t trust you. Yet. Want to learn?', ['🥜 Teach me (Squirrel Whisperer)', 'Are they... dangerous?', 'Maybe later']);
+  if (c === 1) { await say(s, 'Only to AirPods. Ask Ari over there.'); endTalk(); return; }
+  endTalk();
+  if (c === 0) h.openSquirrelWhisperer();
+}
+
 async function hostTalk(h: GameHooks) {
   const s = SPEAKERS.host;
   if (h.raceActive()) { await say(s, 'No time to judge, you\'re clearly late for something! Run!'); endTalk(); return; }
@@ -415,28 +444,28 @@ export function npcDefs(anchors: {
       barks: ['ID out, please.', 'Morning.', 'No scooters in the lobby.'],
     },
     {
-      id: 'halal', name: 'Sami', behavior: 'static', at: () => anchors.halalCart, speaker: SPEAKERS.halal, talk: halalTalk,
+      id: 'halal', name: 'Sami', game: '🥙 Lunch Rush', behavior: 'static', at: () => anchors.halalCart, speaker: SPEAKERS.halal, talk: halalTalk,
       art: { kind: 'image', key: 'npc_sami' },
       look: { skin: 0xc68642, hair: 0x222222, top: 0x444444, bottom: 0x333333, extra: 'apron' },
       barks: ['Chicken, lamb, combo!', 'White sauce, hot sauce!', 'My friend! Hungry?'],
     },
     {
-      id: 'teddy', name: 'Teddy', behavior: 'static', at: () => anchors.chess[0], speaker: SPEAKERS.teddy, talk: hustlerTalk('teddy'),
+      id: 'teddy', name: 'Teddy', game: '♟️ Chess $5', behavior: 'static', at: () => anchors.chess[0], speaker: SPEAKERS.teddy, talk: hustlerTalk('teddy'),
       look: { skin: 0x8d5524, hair: 0x111111, top: 0x2d6a4f, bottom: 0x333333, extra: 'beanie' },
       barks: ['Chess? Five bucks.', 'Sit down, I won\'t bite.'],
     },
     {
-      id: 'vee', name: 'Miss Vee', behavior: 'static', at: () => anchors.chess[1], speaker: SPEAKERS.vee, talk: hustlerTalk('vee'),
+      id: 'vee', name: 'Miss Vee', game: '♟️ Chess $10', behavior: 'static', at: () => anchors.chess[1], speaker: SPEAKERS.vee, talk: hustlerTalk('vee'),
       look: { skin: 0xe0ac69, hair: 0x5a2d0c, top: 0x7b2cbf, bottom: 0x222222, hairStyle: 'bun', extra: 'glasses' },
       barks: ['Ten dollars, time odds.', 'Don\'t be shy, NYU.'],
     },
     {
-      id: 'prof', name: 'The Professor', behavior: 'static', at: () => anchors.chess[2], speaker: SPEAKERS.prof, talk: hustlerTalk('prof'),
+      id: 'prof', name: 'The Professor', game: '♟️ Chess $20', behavior: 'static', at: () => anchors.chess[2], speaker: SPEAKERS.prof, talk: hustlerTalk('prof'),
       look: { skin: 0x5c3a21, hair: 0xdddddd, top: 0x3d405b, bottom: 0x2b2d42, extra: 'glasses', hairStyle: 'short' },
       barks: ['...', 'Hm.'],
     },
     {
-      id: 'piano', name: 'Piano Guy', behavior: 'static', at: () => anchors.piano, speaker: SPEAKERS.piano, talk: pianoTalk,
+      id: 'piano', name: 'Piano Guy', game: '🎹 Jazz Hands', behavior: 'static', at: () => anchors.piano, speaker: SPEAKERS.piano, talk: pianoTalk,
       art: { kind: 'image', key: 'npc_piano_guy', scale: 1.3 },
       look: { skin: 0xffdbac, hair: 0x6b4423, top: 0x222222, bottom: 0x444444, hairStyle: 'long' },
       barks: ['♪ ♫ ♪', '♫ Clair de Lune again ♫', '♪ ♪'],
@@ -448,9 +477,19 @@ export function npcDefs(anchors: {
       barks: ['Hiii! Quick question!', 'Can I ask you something for my series?'], speed: 3.0, wanderRadius: 20,
     },
     {
-      id: 'host', name: 'Contest Host', behavior: 'static', at: () => [anchors.arch[0] - 7, anchors.arch[1] + 7], speaker: SPEAKERS.host, talk: hostTalk,
+      id: 'host', name: 'Contest Host', game: '🎤 Look-alikes', behavior: 'static', at: () => [anchors.arch[0] - 7, anchors.arch[1] + 7], speaker: SPEAKERS.host, talk: hostTalk,
       look: { skin: 0xc68642, hair: 0x111111, top: 0xe76f51, bottom: 0x2e2a3a, extra: 'beanie' },
       barks: ['🎤 Look-alike contest! Judges needed!', '🎤 Who\'s the realest?!', '🎤 Bets are OPEN!'],
+    },
+    {
+      id: 'ari', name: 'Ari', game: '🐿️ AirPod Heist', behavior: 'static', at: () => [anchors.fountain[0] + 16, anchors.fountain[1] + 14], speaker: SPEAKERS.ari, talk: ariTalk,
+      look: { skin: 0xe0ac69, hair: 0x3b2219, top: 0x2a9d8f, bottom: 0x264653, hairStyle: 'long' },
+      barks: ['MY AIRPODS!', 'Has anyone seen a squirrel with AirPods?', 'It was a GRANOLA bar. Not even a good one.'],
+    },
+    {
+      id: 'hazel', name: 'Hazel', game: '🥜 Squirrel Whisperer', behavior: 'static', at: () => [anchors.fountain[0] - 20, anchors.fountain[1] + 6], speaker: SPEAKERS.hazel, talk: hazelTalk,
+      look: { skin: 0xffdbac, hair: 0xdddddd, top: 0x8d6e4a, bottom: 0x5c4a3a, hairStyle: 'long' },
+      barks: ['Here, little one...', 'Tch tch tch tch.', 'That one\'s Harold. Don\'t look him in the eye.'],
     },
     {
       id: 'tourist', name: 'Tourist Dad', behavior: 'tourist', at: () => [anchors.arch[0] + 4, anchors.arch[1] + 10], speaker: SPEAKERS.tourist, talk: touristTalk,

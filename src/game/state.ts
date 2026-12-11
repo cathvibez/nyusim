@@ -11,6 +11,7 @@ export interface SaveData {
   lunch: { runs: number; bestTips: number; served: number };
   piano: { runs: number; bestScore: number };
   lookalike: { runs: number; bestCorrect: number; net: number };
+  squirrel: { heistWins: number; heistBest: number; whisperRuns: number; bestTamed: number; dex: string[] };
   seenIntro: boolean;
   flags: Record<string, boolean>;
   settings: Settings;
@@ -41,6 +42,7 @@ const fresh = (): SaveData => ({
   lunch: { runs: 0, bestTips: 0, served: 0 },
   piano: { runs: 0, bestScore: 0 },
   lookalike: { runs: 0, bestCorrect: 0, net: 0 },
+  squirrel: { heistWins: 0, heistBest: 0, whisperRuns: 0, bestTamed: 0, dex: [] },
   seenIntro: false,
   flags: {},
   settings: { ...DEFAULT_SETTINGS },
@@ -95,6 +97,8 @@ export const session = {
   /** True while a modal (dialogue/minigame) owns input. */
   busy: false,
   paused: false,
+  /** Run mode: sprint whenever moving (toggle with R or the 🏃 button). */
+  autoRun: false,
   stamina: 1,
 };
 
