@@ -36,6 +36,12 @@ export class Hud {
     if (isTouch()) this.buildJoystick();
     else this.buildControlsCard();
     on('state', () => this.refresh());
+    // iOS can leave the page scrolled after the keyboard closes or the toolbar resizes,
+    // pushing the top-right buttons off screen; the game never scrolls, so snap back.
+    const unscroll = () => { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); document.documentElement.scrollTop = document.body.scrollTop = 0; };
+    document.addEventListener('focusout', () => setTimeout(unscroll, 50));
+    window.visualViewport?.addEventListener('resize', unscroll);
+    window.addEventListener('orientationchange', () => setTimeout(unscroll, 300));
     this.refresh();
   }
 
@@ -90,6 +96,8 @@ export class Hud {
   }
 
   tick() {
+    // self-heal: if a mini-game closed without restoring the HUD, bring the buttons back
+    if (!session.busy && uiRoot.classList.contains('hud-hidden')) this.setVisible(true);
     this.clockEl.textContent = fmtClock(session.clock);
     this.staminaFill.style.width = `${Math.round(session.stamina * 100)}%`;
     const buffed = performance.now() < session.halalBuffUntil;
