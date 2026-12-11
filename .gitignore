@@ -6,3 +6,4 @@ data/raw
 .playwright-mcp
 .vercel
 .venv/
+.claude/worktrees/

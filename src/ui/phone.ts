@@ -138,7 +138,7 @@ export function openPhone(apps: PhoneApps) {
       <p><b>⏱️ Next Class:</b> race across the Square before the clock hits :00. Dodge tourists and TikTokers. Sami's halal boosts your sprint.</p>
       <p><b>🗓️ Albert:</b> log in at Bobst (or from here) and survive registration day.</p>
       <p><b>🔔 Reminders:</b> jot to-dos with an in-game time and your phone pings you when it's due. Suggested tasks check themselves off.</p>
-      <p class="fine">Fan-made and unofficial. Not affiliated with New York University. Map data © OpenStreetMap contributors (ODbL). Pixel sprites: custom Nano Banana set · Orchestra samples: VSCO 2 Community Edition (Versilian Studios, CC0). All characters are fictional.</p>
+      <p class="fine">Fan-made and unofficial. Not affiliated with New York University. Map data © OpenStreetMap contributors (ODbL). Pixel sprites: custom Nano Banana set · Orchestra samples: VSCO 2 Community Edition (Versilian Studios, CC0) · Rhapsody in Blue recording: Paul Whiteman Concert Orchestra with George Gershwin, 1924 (public domain, Library of Congress National Jukebox). All characters are fictional.</p>
     ` }));
   };
 

@@ -560,3 +560,7 @@ kbd { font-family: var(--font); font-size: 12.5px; font-weight: 600; background:
 .rem-empty, .rem-hint { opacity: .7; font-size: 13px; }
 .rem-sugg { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .rem-sugg-btn { text-align: left; background: rgba(255,255,255,.06); border: 1px dashed rgba(255,255,255,.3); color: #fff; border-radius: 12px; padding: 7px 10px; font-size: 13px; }
+
+/* Big Opening: who plays the line, under the combo banner */
+.bo-banner small { display: block; font-size: 11px; font-weight: 600; opacity: .85; text-align: center; }
+.bo-banner.incoming, .bo-banner.live { border-radius: 14px; }

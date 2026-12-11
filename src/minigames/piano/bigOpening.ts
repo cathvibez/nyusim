@@ -1,84 +1,58 @@
 // Jazz Hands mode: "The Big Opening".
-// The orchestra plays a short Rhapsody in Blue medley (George Gershwin, 1924, public domain).
-// Three times, the famous opening line comes around, and the player plays it on an on-screen
-// piano: notes fall onto the exact key to press, with the computer key printed on every piano key.
-//   ① the run   F G A -> Bb         ② the wobble Ab Gb Ab Gb Ab Gb
-//   ③ the fall  F Eb D Db  D Eb E F  ④ the drop  F D C Bb A Ab Gb -> F (lower octave)
-// Between combos the orchestra answers. Misses never stop the music.
+// Plays the real 1924 recording of Rhapsody in Blue (George Gershwin, piano; Paul Whiteman's orchestra).
+// Three times, the famous opening line comes around, and the player plays it on an on-screen piano,
+// in sync with the record: notes fall onto the exact key, with the computer key printed on every piano key.
+// Misses never stop the music.
 import { save, addMoney, persist, bumpFriend } from '../../game/state';
 import { el, isTouch } from '../../ui/dom';
-import { Band, chord } from './jazzHands';
+import { Band } from './jazzHands';
 
-const BPM = 80;
-const BEAT = 60 / BPM;
+/** The real record: Paul Whiteman's Concert Orchestra with George Gershwin at the piano, Victor, June 10 1924.
+ *  Public domain (US sound recording published 1924). Digitized by the Library of Congress National Jukebox.
+ *  The disc runs 81 cents sharp, so we play it 81 cents slower: that puts it back in B-flat at A440,
+ *  in tune with the on-screen piano. Only the first ~64 s (the opening) ships with the game. */
+const RECORDING = 'audio/rhapsody1924.m4a';
+const RATE = Math.pow(2, -81 / 1200);
 const FALL = 2.2; // seconds a note takes to fall onto its key
-const PERFECT = 0.09, GOOD = 0.21; // forgiving windows
+const PERFECT = 0.1, GOOD = 0.24; // forgiving: it's a live 1924 performance, full of rubato
 
-/** Computer-piano layout. Upper octave C5..C6: bottom row = white keys, top row = black keys.
- *  Hold Shift for the same key one octave lower (only the low keys the tune needs, F4..B4). */
+/** Computer-piano layout. C5..C6: bottom row = white keys, top row = black keys. Hold Shift: everything an octave lower. */
 const KEYMAP: Record<string, number> = { a: 72, w: 73, s: 74, e: 75, d: 76, f: 77, t: 78, g: 79, y: 80, h: 81, u: 82, j: 83, k: 84 };
-const LOWMAP: Record<string, number> = { f: 65, t: 66, g: 67, y: 68, h: 69, u: 70, j: 71 };
-const KEY_OF: Record<number, string> = {
-  ...Object.fromEntries(Object.entries(KEYMAP).map(([k, v]) => [v, k.toUpperCase()])),
-  ...Object.fromEntries(Object.entries(LOWMAP).map(([k, v]) => [v, `⇧${k.toUpperCase()}`])),
-};
+const LETTER: Record<number, string> = Object.fromEntries(Object.entries(KEYMAP).map(([k, v]) => [v, k.toUpperCase()]));
+const KEY_OF = (m: number) => (m >= 72 ? LETTER[m] : `⇧${LETTER[m + 12]}`);
 const PC = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
-const NAMES: Record<number, string> = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [65 + i, PC[(65 + i) % 12]]));
-const WHITE = [65, 67, 69, 71, 72, 74, 76, 77, 79, 81, 83, 84];
-const BLACK: [number, number][] = [[66, 1], [68, 2], [70, 3], [73, 5], [75, 6], [78, 8], [80, 9], [82, 10]]; // [midi, white index it sits before]
+const NAME = (m: number) => PC[m % 12];
+const WHITE = [60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79, 81, 83, 84];
+const BLACK: [number, number][] = [[61, 1], [63, 2], [66, 4], [68, 5], [70, 6], [73, 8], [75, 9], [78, 11], [80, 12], [82, 13]]; // [midi, white index it sits before]
 const isBlack = (m: number) => BLACK.some(([b]) => b === m);
 
-// ---------------------------------------------------------------- the line (beats relative to the combo start)
-const T = 1 / 3;
-const LINE: { beat: number; midi: number; dur: number; part: 0 | 1 | 2 | 3 }[] = [
-  // the top of the run (right hand's last group in the score): Eb F G A -> Bb
-  ...[75, 77, 79, 81].map((midi, i) => ({ beat: 0.5 + i * 0.25, midi, dur: 0.25, part: 0 as const })),
-  { beat: 1.5, midi: 82, dur: 2, part: 0 },
-  ...[0, 1, 2, 3, 4, 5].map((i) => ({ beat: 3.5 + i * T, midi: i % 2 ? 78 : 80, dur: T, part: 1 as const })),
-  // the fall, and the bounce back up
-  ...[77, 75, 74, 73, 74, 75, 76, 77].map((midi, i) => ({ beat: 5.5 + i * 0.5, midi, dur: 0.5, part: 2 as const })),
-  // the drop, into the lower octave, landing on a long low F
-  { beat: 9.5, midi: 77, dur: 0.5, part: 3 }, { beat: 10, midi: 74, dur: 0.5, part: 3 },
-  { beat: 10.5, midi: 72, dur: T, part: 3 }, { beat: 10.5 + T, midi: 70, dur: T, part: 3 }, { beat: 10.5 + 2 * T, midi: 69, dur: T, part: 3 },
-  { beat: 11.5, midi: 68, dur: 1, part: 3 }, { beat: 12.5, midi: 66, dur: 0.5, part: 3 }, { beat: 13, midi: 65, dur: 3, part: 3 },
-];
+// ---------------------------------------------------------------- the line, from the sheet (bars 1-4)
+//   ① the run   Eb F G A -> Bb      ② the wobble Ab Gb Ab Gb Ab Gb
+//   ③ the fall  F Eb D Db  D Eb E F  ④ the drop  D C Bb A Ab Gb -> F (low)
+const LINE = [75, 77, 79, 81, 82, 80, 78, 80, 78, 80, 78, 77, 75, 74, 73, 74, 75, 76, 77, 74, 72, 70, 69, 68, 66, 65];
+const PART_OF = [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3];
 const PARTS = ['① The run', '② The wobble', '③ The fall', '④ The drop'];
-const COMBO_LEN = 16;
-
-/** The show, in beats. Each combo is 16 beats long; the orchestra fills the gaps. */
-const COMBO_AT = [6, 30, 54];
-const SHOW_BEATS = 78;
-const comboHarmony = (c0: number): [number, number, string][] => [
-  [c0, 1.5, 'F7'], [c0 + 1.5, 2, 'Bb'], [c0 + 3.5, 2, 'Gb'], [c0 + 5.5, 2, 'Bb7'], [c0 + 7.5, 2, 'C7'],
-  [c0 + 9.5, 2, 'Bb'], [c0 + 11.5, 1.5, 'Gb'], [c0 + 13, 3, 'F7'],
+/** Where the line happens in the record (seconds, record time), measured note by note against the sheet:
+ *  1) the clarinet, in B-flat  2) Gershwin's piano answers a step lower, in A-flat  3) and again, in G-flat. */
+const STATEMENTS: { shift: number; onsets: number[] }[] = [
+  { shift: 0, onsets: [7.060, 7.304, 7.513, 7.745, 8.035, 9.185, 9.544, 9.730, 9.951, 10.113, 10.311, 10.496, 10.671, 11.274, 11.541, 11.983, 12.250, 12.517, 12.818, 13.480, 13.840, 13.979, 14.072, 14.212, 14.722, 15.048] },
+  { shift: -2, onsets: [39.988, 40.313, 40.417, 40.545, 40.638, 41.799, 42.043, 42.252, 42.426, 42.611, 42.762, 42.971, 43.262, 43.691, 43.923, 44.469, 44.585, 44.887, 45.084, 45.735, 45.978, 46.071, 46.338, 46.420, 46.814, 47.070] },
+  { shift: -4, onsets: [52.946, 53.202, 53.550, 53.806, 54.049, 55.326, 55.547, 55.733, 55.895, 56.081, 56.244, 56.429, 56.720, 56.987, 57.254, 57.741, 57.857, 58.055, 58.322, 58.821, 59.111, 59.181, 59.390, 59.518, 59.854, 60.133] },
 ];
-/** Orchestra chords across the show: [beat, length, chord]. */
-const HARMONY: [number, number, string][] = [
-  [0, 6, 'F7'],
-  ...comboHarmony(COMBO_AT[0]),
-  [22, 2, 'Bb'], [24, 2, 'Eb'], [26, 2, 'Gm'], [28, 2, 'F7'], // answer 1
-  ...comboHarmony(COMBO_AT[1]),
-  [46, 2, 'Gm'], [48, 2, 'Eb'], [50, 2, 'C7'], [52, 2, 'F7'], // answer 2
-  ...comboHarmony(COMBO_AT[2]),
-  [70, 4, 'Eb'], [74, 4, 'Bb'], // finale
-];
-/** Orchestra "answers": a clarinet echo of the fall, then the run, in the gaps; a big tune at the end. */
-const ANSWERS: { beat: number; midi: number; dur: number }[] = [
-  ...[[22, 65], [22.5, 63], [23, 62], [23.5, 61], [24, 62]].map(([b, m]) => ({ beat: b, midi: m, dur: 0.5 })),
-  ...[[26, 58], [26.5, 60], [27, 62], [27.5, 63], [28, 65]].map(([b, m]) => ({ beat: b, midi: m, dur: 0.6 })),
-  ...[[46, 70], [46.5, 69], [47, 67], [48, 65], [49, 62]].map(([b, m]) => ({ beat: b, midi: m, dur: 0.9 })),
-  ...[[50, 64], [51, 67], [52, 70], [52.5, 72], [53, 74]].map(([b, m]) => ({ beat: b, midi: m, dur: 0.6 })),
-  ...[[70, 75], [71, 74], [72, 72], [73, 70], [74, 70]].map(([b, m]) => ({ beat: b, midi: m, dur: b === 74 ? 3 : 0.9 })),
-];
+const WHO = ['🎷 The clarinet plays it. Play along!', '🎹 Gershwin answers, one step lower', '🎹 Gershwin again, one more step down'];
+const LEAD = 3; // seconds of "incoming" warning
 
 interface Target { t: number; midi: number; dur: number; part: number; combo: number; res?: 'perfect' | 'good' | 'miss' }
 
 export function openBigOpening(card: HTMLElement, onBack: () => void): () => void {
   let band: Band | null = null;
+  let src: AudioBufferSourceNode | null = null;
   let raf = 0;
   let running = false;
-  let start = 0; // audio time of beat 0
+  let start = 0; // audio time when the record starts
+  let showEnd = 0;
   let targets: Target[] = [];
+  let windows: { from: number; to: number }[] = [];
   let score = 0, combo = 0, maxCombo = 0;
   const keyEls = new Map<number, HTMLElement>();
   const flashAt = new Map<number, number>();
@@ -96,13 +70,20 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
     running = false;
     cancelAnimationFrame(raf);
     document.removeEventListener('keydown', onKey);
+    try { src?.stop(); } catch { /* already stopped */ }
+    src = null;
     band?.close(); band = null;
   };
+
+  /** What the player hears right now (audio clock minus output latency). */
+  const heard = () => (band ? band.ctx.currentTime - (band.ctx.outputLatency || band.ctx.baseLatency || 0) : 0);
+  /** Record time (s) -> audio clock time. */
+  const at = (recT: number) => start + recT / RATE;
 
   // ------------------------------------------------------------ view
   function piano() {
     const wrap = el('div', { className: 'bo-piano' });
-    const label = (midi: number) => `${isTouch() ? '' : `<kbd class="bo-cap${midi < 72 ? ' low' : ''}">${KEY_OF[midi]}</kbd>`}<span class="bo-name">${NAMES[midi]}</span>`;
+    const label = (midi: number) => `${isTouch() ? '' : `<kbd class="bo-cap${midi < 72 ? ' low' : ''}">${KEY_OF(midi)}</kbd>`}<span class="bo-name">${NAME(midi)}</span>`;
     WHITE.forEach((midi) => {
       const k = el('button', { className: 'bo-key white', html: label(midi) });
       k.addEventListener('pointerdown', (e) => { e.preventDefault(); press(midi); });
@@ -126,35 +107,12 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
     return { x: k.left - c.left + k.width / 2, w: k.width };
   }
 
-  // ------------------------------------------------------------ audio
-  const clarinet = (midi: number, at: number, dur: number, vel = 0.06) => band?.clarinet(midi, at, dur, vel);
-
-  function scheduleShow() {
-    if (!band) return;
-    for (let b = 0; b < 4; b++) band.brush(start - (4 - b) * BEAT, b === 3 ? 0.15 : 0.1); // count-in
-    for (const [b, len, name] of HARMONY) {
-      const c = chord(name);
-      const at = start + b * BEAT, d = len * BEAT;
-      const finale = b >= COMBO_AT[2];
-      for (const n of c.voicing) band.strings(n, at, d, finale ? 0.045 : 0.035);
-      band.strings(c.bass + 12, at, d, 0.03);
-      band.bass(c.bass, at, d, 0.26);
-      if (finale) band.horn(c.voicing[c.voicing.length - 1], at, d, 0.028);
-    }
-    // opening: low trill and the famous climb, played by the "clarinet"
-    for (let i = 0; i < 10; i++) clarinet(i % 2 ? 67 : 65, start + i * 0.12, 0.12, 0.045);
-    [65, 67, 69, 70, 72, 74, 75, 77].forEach((m, i) => clarinet(m, start + 2.6 + i * 0.09, 0.1, 0.05));
-    for (const a of ANSWERS) clarinet(a.midi, start + a.beat * BEAT, a.dur * BEAT, 0.07);
-    // Combo 1: the clarinet plays the line softly with you, as a guide
-    for (const n of LINE) clarinet(n.midi - 12, start + (COMBO_AT[0] + n.beat) * BEAT, n.dur * BEAT, 0.035);
-    // before every combo, the clarinet plays the bottom of the scale (F3 up to D5) leading into your run
-    const scale = [53, 55, 57, 58, 60, 62, 63, 65, 67, 69, 70, 72, 74];
-    for (const c0 of COMBO_AT) scale.forEach((m, i) => clarinet(m, start + (c0 + 0.5 - (scale.length - i) * 0.125) * BEAT, 0.125 * BEAT, 0.05));
-    // big ending
-    const end = start + SHOW_BEATS * BEAT;
-    for (const n of chord('Bb').voicing) band.strings(n + 12, end - 4 * BEAT, 4 * BEAT + 2, 0.04);
-    band.horn(70, end - 4 * BEAT, 4 * BEAT, 0.035);
-  }
+  // ------------------------------------------------------------ the record
+  let recordBuf: Promise<ArrayBuffer> | null = null;
+  const fetchRecord = () => (recordBuf ??= fetch(RECORDING).then((r) => {
+    if (!r.ok) throw new Error(`recording: ${r.status}`);
+    return r.arrayBuffer();
+  }));
 
   // ------------------------------------------------------------ play
   function begin() {
@@ -173,24 +131,45 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
     canvas.height = r.height * dpr;
     ctx2d = canvas.getContext('2d')!;
     ctx2d.scale(dpr, dpr);
+    head.innerHTML = '<b>🎆 The Big Opening</b><span></span>';
     band = new Band();
     const b = band;
-    banner.textContent = '🎻 Tuning the orchestra...';
+    banner.textContent = '📻 Dropping the needle...';
     banner.className = 'bo-banner show calm';
-    void b.loadOrchestra().then(() => {
-      if (band !== b) return; // closed while loading
-      start = b.ctx.currentTime + 0.4 + 4 * BEAT;
-      targets = COMBO_AT.flatMap((c0, combo) => LINE.map((n) => ({ t: start + (c0 + n.beat) * BEAT, midi: n.midi, dur: n.dur, part: n.part, combo })));
-      scheduleShow();
-      document.addEventListener('keydown', onKey);
-      running = true;
-      raf = requestAnimationFrame(frame);
-    });
+    fetchRecord()
+      .then((raw) => b.ctx.decodeAudioData(raw.slice(0)))
+      .then((buf) => {
+        if (band !== b) return; // closed while loading
+        start = b.ctx.currentTime + 0.3;
+        showEnd = at(buf.duration);
+        src = b.ctx.createBufferSource();
+        src.buffer = buf;
+        src.playbackRate.value = RATE;
+        const g = b.ctx.createGain();
+        g.gain.value = 0.9;
+        src.connect(g).connect(b.ctx.destination);
+        src.start(start);
+        targets = STATEMENTS.flatMap((st, ci) => st.onsets.map((o, i) => {
+          const next = st.onsets[i + 1];
+          const dur = next !== undefined ? Math.min(1.2, (next - o) / RATE) : 1.2;
+          return { t: at(o), midi: LINE[i] + st.shift, dur, part: PART_OF[i], combo: ci };
+        }));
+        windows = STATEMENTS.map((st) => ({ from: at(st.onsets[0]) - 0.4, to: at(st.onsets[st.onsets.length - 1]) + 1 }));
+        document.addEventListener('keydown', onKey);
+        running = true;
+        raf = requestAnimationFrame(frame);
+        if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__bo = { targets, heard, press };
+      })
+      .catch((e) => {
+        console.warn(e);
+        if (band !== b) return;
+        banner.textContent = '📻 Couldn’t load the record. Check your connection and try again.';
+      });
   }
 
   function press(midi: number) {
     if (!band || !running) return;
-    const now = band.ctx.currentTime;
+    const now = heard();
     flashAt.set(midi, performance.now());
     let best: Target | null = null;
     for (const n of targets) {
@@ -201,12 +180,12 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
       best.res = Math.abs(best.t - now) <= PERFECT ? 'perfect' : 'good';
       combo += 1; maxCombo = Math.max(maxCombo, combo);
       score += (best.res === 'perfect' ? 100 : 60) * (1 + Math.min(combo, 15) / 15);
-      band.piano(midi, now, 0.5, Math.max(0.35, best.dur * BEAT));
+      band.piano(midi, band.ctx.currentTime, 0.3, Math.max(0.3, best.dur));
       judge(best.res === 'perfect' ? 'RHAPSODIC!' : 'nice', best.res);
       checkPart(best);
     } else {
       // a stray key still sounds, quietly, so the piano feels alive; it just doesn't score
-      band.piano(midi, now, 0.18, 0.3);
+      band.piano(midi, band.ctx.currentTime, 0.12, 0.3);
     }
   }
 
@@ -214,14 +193,11 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
   function checkPart(n: Target) {
     const mine = targets.filter((x) => x.combo === n.combo && x.part === n.part);
     if (mine.every((x) => x.res && x.res !== 'miss')) {
-      const names = ['RUN!', 'WOBBLE!', 'FALL!', 'DROP!'];
-      judge(names[n.part], 'perfect');
+      judge(['RUN!', 'WOBBLE!', 'FALL!', 'DROP!'][n.part], 'perfect');
       parts.children[n.part]?.classList.add('done');
-      const all = targets.filter((x) => x.combo === n.combo);
-      if (all.every((x) => x.res && x.res !== 'miss')) {
+      if (targets.filter((x) => x.combo === n.combo).every((x) => x.res && x.res !== 'miss')) {
         banner.textContent = '🎆 RHAPSODY COMBO!';
         banner.className = 'bo-banner show gold';
-        band?.horn(70, band.ctx.currentTime, 1.2, 0.04);
       }
     }
   }
@@ -235,34 +211,34 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
 
   function frame() {
     if (!running || !band) return;
-    const now = band.ctx.currentTime;
+    const now = heard();
     for (const n of targets) {
       if (!n.res && now > n.t + GOOD) { n.res = 'miss'; combo = 0; judge('miss', 'miss'); }
     }
-    // phase banner + guide
-    const beat = (now - start) / BEAT;
-    const ci = COMBO_AT.findIndex((c0) => beat >= c0 - 3 && beat < c0 + COMBO_LEN);
-    const inCombo = ci >= 0 && beat >= COMBO_AT[ci] - 0.5;
+    // phase banner
+    const ci = windows.findIndex((w) => now >= w.from - LEAD && now < w.to);
+    const inCombo = ci >= 0 && now >= windows[ci].from;
     if (ci >= 0 && !inCombo) {
       if (!banner.classList.contains('incoming')) {
-        banner.textContent = `⚡ COMBO ${ci + 1}/3 INCOMING`;
+        banner.innerHTML = `⚡ COMBO ${ci + 1}/3 INCOMING <small>${WHO[ci]}</small>`;
         banner.className = 'bo-banner show incoming';
         [...parts.children].forEach((p) => p.classList.remove('done'));
       }
-    } else if (!inCombo && !banner.classList.contains('gold')) {
-      banner.textContent = beat < 0 ? '🎻 The orchestra tunes up...' : beat > SHOW_BEATS - 8 ? '🎆 Finale!' : '🎻 Orchestra';
-      banner.className = 'bo-banner show calm';
     } else if (inCombo && banner.classList.contains('incoming')) {
-      banner.textContent = `⚡ COMBO ${ci + 1}/3`;
+      banner.innerHTML = `⚡ COMBO ${ci + 1}/3 <small>${WHO[ci]}</small>`;
       banner.className = 'bo-banner show live';
+    } else if (ci < 0 && !banner.classList.contains('calm')) {
+      banner.textContent = now > windows[2].to ? '🎆 Take a bow!' : '📻 Gershwin & Whiteman, 1924';
+      banner.className = 'bo-banner show calm';
+    } else if (ci < 0 && now < (windows[0]?.from ?? 0) - LEAD) {
+      banner.textContent = '📻 Gershwin & Whiteman, 1924';
     }
-    if (!inCombo && banner.classList.contains('gold') && ci < 0) banner.classList.remove('gold');
     pianoEl.classList.toggle('live', ci >= 0);
     parts.classList.toggle('live', ci >= 0);
     // the guide: the next note to play, spelled out
     const next = targets.find((n) => !n.res && n.t > now - GOOD);
     if (next && next.t - now < FALL) {
-      guide.innerHTML = isTouch() ? `Next: <b>${NAMES[next.midi]}</b>` : `Next: <kbd>${KEY_OF[next.midi]}</kbd> <b>${NAMES[next.midi]}</b>${next.midi < 72 ? ' <small>(hold Shift)</small>' : ''}`;
+      guide.innerHTML = isTouch() ? `Next: <b>${NAME(next.midi)}</b>` : `Next: <kbd>${KEY_OF(next.midi)}</kbd> <b>${NAME(next.midi)}</b>${next.midi < 72 ? ' <small>(hold Shift)</small>' : ''}`;
       guide.classList.add('show');
       parts.querySelectorAll('span').forEach((s, i) => s.classList.toggle('current', i === next.part));
     } else {
@@ -277,8 +253,9 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
       k.classList.toggle('down', !!f && performance.now() - f < 140);
     });
     draw(now);
-    head.innerHTML = `<b>🎆 The Big Opening</b><span>🎵 ${Math.round(score)}${combo >= 3 ? ` · 🔥 ${combo}` : ''}</span>`;
-    if (now > start + (SHOW_BEATS + 3) * BEAT) { finish(); return; }
+    const left = Math.max(0, Math.ceil(showEnd - now));
+    head.innerHTML = `<b>🎆 The Big Opening</b><span>🎵 ${Math.round(score)}${combo >= 3 ? ` · 🔥 ${combo}` : ''} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</span>`;
+    if (now > showEnd + 0.3) { finish(); return; }
     raf = requestAnimationFrame(frame);
   }
 
@@ -286,22 +263,20 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
     const c = ctx2d;
     const w = canvas.clientWidth, h = canvas.clientHeight;
     c.clearRect(0, 0, w, h);
-    // key columns
     for (const midi of WHITE) {
       const g = keyGeom(midi);
       c.fillStyle = 'rgba(255,255,255,0.04)';
       c.fillRect(g.x - g.w / 2 + 1, 0, g.w - 2, h);
     }
-    // falling notes (bar length = how long to hold the note)
+    // falling notes (bar length = how long the note rings in the record)
+    const colors = ['#8ecae6', '#f4a3c4', '#ffd166', '#95d5b2'];
     for (const n of targets) {
       const dt = n.t - now;
-      if (dt > FALL || (n.res && n.res !== 'miss' && dt < -0.1)) continue;
-      if (dt < -0.5) continue;
+      if (dt > FALL || (n.res && n.res !== 'miss' && dt < -0.1) || dt < -0.5) continue;
       const g = keyGeom(n.midi);
       const y = h - (dt / FALL) * h;
-      const len = Math.max(16, ((n.dur * BEAT) / FALL) * h * 0.85);
+      const len = Math.max(14, (n.dur / FALL) * h * 0.85);
       const black = isBlack(n.midi);
-      const colors = ['#8ecae6', '#f4a3c4', '#ffd166', '#95d5b2'];
       c.globalAlpha = n.res === 'miss' ? 0.25 : 1;
       c.fillStyle = colors[n.part];
       const bw = g.w * (black ? 0.8 : 0.66);
@@ -311,14 +286,13 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
       if (black) { c.strokeStyle = '#2e2346'; c.lineWidth = 2; c.stroke(); }
       if (!isTouch()) {
         c.fillStyle = '#2e2346';
-        c.font = '700 15px Fredoka Variable, system-ui';
+        c.font = '700 13px Fredoka Variable, system-ui';
         c.textAlign = 'center';
         c.textBaseline = 'bottom';
-        c.fillText(KEY_OF[n.midi], g.x, y - 4);
+        c.fillText(KEY_OF(n.midi), g.x, y - 4);
       }
       c.globalAlpha = 1;
     }
-    // hit line at the bottom (the top of the keys)
     c.fillStyle = '#ffd166';
     c.fillRect(0, h - 3, w, 3);
   }
@@ -327,7 +301,7 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
     running = false;
     cancelAnimationFrame(raf);
     const hits = targets.filter((n) => n.res === 'perfect' || n.res === 'good').length;
-    const perfectCombos = COMBO_AT.filter((_, ci) => targets.filter((n) => n.combo === ci).every((n) => n.res === 'perfect' || n.res === 'good')).length;
+    const perfectCombos = STATEMENTS.filter((_, ci) => targets.filter((n) => n.combo === ci).every((n) => n.res === 'perfect' || n.res === 'good')).length;
     const acc = hits / targets.length;
     const grade = perfectCombos === 3 ? 'S' : acc > 0.85 ? 'A' : acc > 0.65 ? 'B' : acc > 0.4 ? 'C' : 'D';
     const tips = Math.round(acc * 12 + perfectCombos * 2);
@@ -337,14 +311,13 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
     if (grade === 'S' || grade === 'A') bumpFriend('piano');
     persist();
     const line = {
-      S: 'Three for three. Gershwin is smiling. Somewhere a clarinet player just felt a chill.',
+      S: 'Three for three. You just jammed with George Gershwin. In 1924.',
       A: 'That was the Rhapsody! A couple of clams, but the crowd didn’t notice.',
-      B: 'You’ve got the shape of it. The wobble is the hard part, everybody knows that.',
+      B: 'You’ve got the shape of it. Gershwin pushes and pulls the tempo, that’s the hard part.',
       C: 'Getting there. Watch the falling notes, they land right on the key.',
-      D: 'The orchestra carried you. Next time, you carry the orchestra.',
+      D: 'Gershwin carried you. Next time, you keep up with Gershwin.',
     }[grade];
-    band?.close(); band = null;
-    document.removeEventListener('keydown', onKey);
+    stopAll();
     card.replaceChildren(
       el('div', { className: 'jz-brief' }, [
         el('img', { className: 'jz-pg', attrs: { src: 'sprites/portrait_piano_guy.png', alt: 'Piano Guy' } }),
@@ -366,29 +339,30 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
 
   function onKey(e: KeyboardEvent) {
     if (e.repeat || e.metaKey || e.ctrlKey) return;
-    const k = e.key.toLowerCase();
-    const midi = e.shiftKey ? (LOWMAP[k] ?? KEYMAP[k]) : KEYMAP[k];
-    if (midi) { e.preventDefault(); press(midi); }
+    const m = KEYMAP[e.key.toLowerCase()];
+    if (m) { e.preventDefault(); press(e.shiftKey ? m - 12 : m); }
   }
 
   function intro() {
     keyEls.clear();
     card.replaceChildren(
       el('h2', { text: '🎆 The Big Opening' }),
-      el('p', { html: '<b>Piano Guy:</b> "The orchestra plays Gershwin. Three times, the famous line comes around: <b>the run</b>, <b>the wobble</b>, <b>the fall</b>, <b>the drop</b>. When it lights up, that’s you."' }),
+      el('p', { html: '<b>Piano Guy:</b> "This is the real record. June 1924: Gershwin himself at the piano, with Paul Whiteman’s orchestra. Three times the famous line comes around: <b>the run</b>, <b>the wobble</b>, <b>the fall</b>, <b>the drop</b>. When it lights up, you play along."' }),
       el('ul', { className: 'lr-rules' }, [
-        el('li', { html: isTouch() ? 'Notes fall onto the piano key to tap.' : 'Notes fall onto the piano key to press. Each key shows its keyboard letter: white keys <kbd>A</kbd>–<kbd>K</kbd>, black keys <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd>. The tune ends low: <b>hold <kbd>Shift</kbd></b> for the keys marked ⇧.' }),
-        el('li', { html: 'Watch for <b>⚡ COMBO INCOMING</b>. The first time, a clarinet plays the line with you.' }),
-        el('li', { html: 'Long bars mean hold the note a moment. Misses never stop the music.' }),
+        el('li', { html: isTouch() ? 'Notes fall onto the piano key to tap.' : 'Notes fall onto the piano key to press. Each key shows its keyboard letter: white keys <kbd>A</kbd>–<kbd>K</kbd>, black keys <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd>. <b>Hold <kbd>Shift</kbd></b> for the low keys marked ⇧.' }),
+        el('li', { html: 'First the clarinet plays it. Then Gershwin answers twice, each time a step lower.' }),
+        el('li', { html: 'It’s a live performance from 1924, so the tempo breathes. Follow the falling notes, not a beat. Misses never stop the music.' }),
       ]),
       el('div', { className: 'bo-preview' }, [piano()]),
+      el('p', { className: 'fine', text: 'Recording: Paul Whiteman Concert Orchestra with George Gershwin, Victor 55225, 1924. Public domain; digitized by the Library of Congress National Jukebox.' }),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', text: 'Start the show ▶', onClick: begin }),
+        el('button', { className: 'primary', text: 'Start the show ▶', onClick: () => { void fetchRecord().catch(() => {}); begin(); } }),
         el('button', { text: 'Back', onClick: () => { stopAll(); onBack(); } }),
       ]),
     );
   }
 
   intro();
+  void fetchRecord().catch(() => {}); // start downloading while the player reads the intro
   return stopAll;
 }
