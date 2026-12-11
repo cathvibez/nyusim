@@ -7,6 +7,8 @@
 //   Hard   "Rhapsody in Blue" slow theme (George Gershwin, 1924; from Gershwin's solo-piano version)
 import { save, addMoney, persist, bumpFriend } from '../../game/state';
 import { el, modal, isTouch } from '../../ui/dom';
+import { openBigOpening } from './bigOpening';
+import { Orchestra } from './orchestra';
 
 let BEAT = 60 / 126; // set per song
 let SWING = 2 / 3; // where offbeat eighths land (0.5 = straight)
@@ -158,7 +160,7 @@ function buildChart(song: Song): { notes: Note[]; length: number } {
 // ---------------------------------------------------------------- harmony
 const ROOTS: Record<string, number> = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 };
 const QUALITY: Record<string, number[]> = { '': [0, 4, 7], m: [0, 3, 7], '7': [0, 4, 7, 10], m7: [0, 3, 7, 10], '6': [0, 4, 7, 9] };
-function chord(name: string) {
+export function chord(name: string) {
   const mm = /^([A-G][#b]?)(.*)$/.exec(name)!;
   const root = ROOTS[mm[1]];
   const ivs = QUALITY[mm[2]] ?? QUALITY[''];
@@ -169,9 +171,29 @@ function chord(name: string) {
 }
 
 // ---------------------------------------------------------------- synth
-class Band {
+export class Band {
   ctx = new AudioContext();
   master = this.ctx.createGain();
+  /** Real instrument samples; when loaded, strings/horn/bass/clarinet use them instead of the synth. */
+  orch = new Orchestra(this.ctx, this.master);
+  async loadOrchestra() {
+    try { await this.orch.load(); } catch (e) { console.warn('orchestra samples unavailable, using synth', e); }
+  }
+  /** Clarinet line (sampled, or a soft triangle if samples are missing). */
+  clarinet(midi: number, at: number, dur: number, vel = 0.06) {
+    if (this.orch.ready) { this.orch.play('cl', midi, at, dur, vel * 3.2, 0.02, 0.12); return; }
+    const o = this.ctx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.value = midiHz(midi);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(vel, at + 0.04);
+    g.gain.setValueAtTime(vel, at + dur * 0.85);
+    g.gain.linearRampToValueAtTime(0, at + dur + 0.08);
+    o.connect(g).connect(this.master);
+    o.start(at);
+    o.stop(at + dur + 0.1);
+  }
   noise: AudioBuffer;
   constructor() {
     const comp = this.ctx.createDynamicsCompressor();
@@ -213,6 +235,7 @@ class Band {
   }
   /** Bowed strings: detuned saws, slow attack, soft lowpass. */
   strings(midi: number, at: number, dur: number, vel = 0.05) {
+    if (this.orch.ready) { this.orch.play(midi < 55 ? 'vc' : 'vln', midi, at, dur, vel * 3.2, Math.min(0.35, dur * 0.25), 0.5); return; }
     const f = midiHz(midi);
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0, at);
@@ -241,6 +264,7 @@ class Band {
   }
   /** Warm horn swell (filtered square), for big moments. */
   horn(midi: number, at: number, dur: number, vel = 0.035) {
+    if (this.orch.ready) { this.orch.play('hn', midi, at, dur, vel * 4.5, Math.min(0.4, dur * 0.4), 0.4); return; }
     const o = this.ctx.createOscillator();
     o.type = 'square';
     o.frequency.value = midiHz(midi);
@@ -258,7 +282,11 @@ class Band {
     o.stop(at + dur + 0.4);
   }
   /** Upright/orchestral bass: a round sine with a little bite. */
-  bass(midi: number, at: number, dur: number, vel = 0.32) {
+  bass(midi: number, at: number, dur: number, vel = 0.32, sampled = true) {
+    if (sampled && this.orch.ready) {
+      this.orch.play('vc', midi, at, dur, vel * 0.6, 0.04, 0.3);
+      vel *= 0.4; // keep a little synth weight under the cellos
+    }
     const f = midiHz(midi);
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0, at);
@@ -375,6 +403,7 @@ export function openJazzHands(onDone: () => void) {
   let raf = 0;
   let t0 = 0;
   let song = SONGS[0];
+  let stopOpening: (() => void) | null = null;
   let chart = buildChart(song);
   let next = 0; // index of first note not yet judged
   let score = 0, combo = 0, maxCombo = 0, perfect = 0, good = 0, miss = 0;
@@ -385,6 +414,7 @@ export function openJazzHands(onDone: () => void) {
     cancelAnimationFrame(raf);
     document.removeEventListener('keydown', onKey);
     band?.close();
+    stopOpening?.();
     onDone();
   });
   card.classList.add('jazz-card');
@@ -404,7 +434,7 @@ export function openJazzHands(onDone: () => void) {
       ]),
       el('div', { className: 'jz-songs' }, SONGS.map((sg) => {
         const best = save.piano.songs?.[sg.id];
-        return el('button', { className: `jz-song lvl-${sg.level.toLowerCase()}`, onClick: () => { song = sg; start(); } }, [
+        return el('button', { className: `jz-song lvl-${sg.level.toLowerCase()}`, onClick: () => { song = sg; if (sg.id === 'rhapsody') rhapsodyModes(); else start(); } }, [
           el('span', { className: 'jz-lvl', text: sg.level }),
           el('b', { text: sg.title }),
           el('small', { text: sg.credit }),
@@ -416,6 +446,30 @@ export function openJazzHands(onDone: () => void) {
       el('div', { className: 'btn-row' }, [
         el('button', { text: 'Maybe later', onClick: close }),
       ]),
+    );
+  };
+
+  /** Rhapsody has two ways to play it. */
+  const rhapsodyModes = () => {
+    const best = save.piano.songs ?? {};
+    card.replaceChildren(
+      el('h2', { text: 'Rhapsody in Blue 🎆' }),
+      el('p', { html: '<b>Piano Guy:</b> "Gershwin, 1924. The most New York piece of music ever written. How do you want to play it?"' }),
+      el('div', { className: 'jz-songs two' }, [
+        el('button', { className: 'jz-song lvl-hard', onClick: start }, [
+          el('span', { className: 'jz-lvl', text: 'Lanes' }),
+          el('b', { text: '🌙 The Slow Theme' }),
+          el('span', { className: 'jz-blurb', text: 'The big romantic melody. Falling notes, you play the piano, the orchestra swells.' }),
+          el('span', { className: 'jz-best', text: best.rhapsody ? `Best: ${best.rhapsody}` : 'Not played yet' }),
+        ]),
+        el('button', { className: 'jz-song lvl-hard', onClick: () => { stopOpening = openBigOpening(card, () => { stopOpening = null; intro(); }); } }, [
+          el('span', { className: 'jz-lvl', text: 'Combo' }),
+          el('b', { text: '🎆 The Big Opening' }),
+          el('span', { className: 'jz-blurb', text: 'Learn the famous opening line on a real piano layout: the run, the wobble, the fall.' }),
+          el('span', { className: 'jz-best', text: best.opening ? `Best: ${best.opening}` : 'Not played yet' }),
+        ]),
+      ]),
+      el('div', { className: 'btn-row' }, [el('button', { text: 'Back', onClick: intro })]),
     );
   };
 
@@ -449,6 +503,11 @@ export function openJazzHands(onDone: () => void) {
     ctx2d.scale(dpr, dpr);
     band?.close();
     band = new Band();
+    if (song.backing === 'orchestra') {
+      const b = band;
+      void b.loadOrchestra().then(() => { if (band !== b) return; t0 = b.ctx.currentTime + 0.25; b.scheduleBacking(song, t0); running = true; raf = requestAnimationFrame(frame); });
+      return;
+    }
     t0 = band.ctx.currentTime + 0.25;
     band.scheduleBacking(song, t0);
     running = true;

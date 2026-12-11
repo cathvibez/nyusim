@@ -69,7 +69,7 @@ export function openPhone(apps: PhoneApps) {
       <p><b>♟️ Chess:</b> the hustlers in the southwest corner of the park play for money.</p>
       <p><b>⏱️ Next Class:</b> race across the Square before the clock hits :00. Dodge tourists and TikTokers. Sami's halal boosts your sprint.</p>
       <p><b>🗓️ Albert:</b> log in at Bobst (or from here) and survive registration day.</p>
-      <p class="fine">Fan-made and unofficial. Not affiliated with New York University. Map data © OpenStreetMap contributors (ODbL). Pixel sprites: custom Nano Banana set. All characters are fictional.</p>
+      <p class="fine">Fan-made and unofficial. Not affiliated with New York University. Map data © OpenStreetMap contributors (ODbL). Pixel sprites: custom Nano Banana set · Orchestra samples: VSCO 2 Community Edition (Versilian Studios, CC0). All characters are fictional.</p>
     ` }));
   };
 
