@@ -1,13 +1,15 @@
 // Mini-game: Jazz Hands at the fountain piano.
-// A rhythm game: notes fall into 4 lanes, hit them on the line and they play the melody.
-// The tune is "When the Saints Go Marching In" (traditional, public domain), arranged
-// Dixieland-style: stride backing, swung fills, electric-piano tone. All audio is synthesized.
+// A rhythm game: notes fall into 4 lanes; hit them on the line and they play the melody on piano
+// while the band (or orchestra) plays underneath. All audio is synthesized with WebAudio.
+// Setlist (public-domain compositions, melodies transcribed from the original sheet music):
+//   Easy   "When the Saints Go Marching In" (traditional)
+//   Medium "Puttin' on the Ritz" (Irving Berlin, 1929; from the 1929 Irving Berlin Inc. edition)
+//   Hard   "Rhapsody in Blue" slow theme (George Gershwin, 1924; from Gershwin's solo-piano version)
 import { save, addMoney, persist, bumpFriend } from '../../game/state';
 import { el, modal, isTouch } from '../../ui/dom';
 
-const BPM = 126;
-const BEAT = 60 / BPM;
-const SWING = 2 / 3; // offbeat eighths land 2/3 through the beat
+let BEAT = 60 / 126; // set per song
+let SWING = 2 / 3; // where offbeat eighths land (0.5 = straight)
 const FALL = 1.7; // seconds a note takes to fall to the line
 const PERFECT = 0.075, GOOD = 0.15; // hit windows (s)
 const LEAD_IN = 4; // beats of count-in
@@ -15,63 +17,155 @@ const LEAD_IN = 4; // beats of count-in
 const KEYS = ['arrowleft', 'arrowdown', 'arrowup', 'arrowright'];
 const ALT_KEYS = ['d', 'f', 'j', 'k'];
 const ARROWS = ['←', '↓', '↑', '→'];
-const CHORUS_BEATS = 64; // 16 bars
 
 const midiHz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
-const C4 = 60, D4 = 62, E4 = 64, F4 = 65, G4 = 67;
 
 interface Note { t: number; midi: number; lane: number; dur: number; hit?: 'perfect' | 'good' | 'miss' }
 
-/** The melody: [beat, midi, length in beats]. */
-const SAINTS: [number, number, number][] = [
-  // Oh when the saints
-  [1, C4, 1], [2, E4, 1], [3, F4, 1], [4, G4, 4],
-  // oh when the saints
-  [9, C4, 1], [10, E4, 1], [11, F4, 1], [12, G4, 4],
-  // oh when the saints go marching in
-  [17, C4, 1], [18, E4, 1], [19, F4, 1], [20, G4, 2], [22, E4, 2], [24, C4, 2], [26, E4, 2], [28, D4, 4],
-  // oh how I want to be in that number
-  [33, E4, 1], [34, E4, 1], [35, D4, 1], [36, C4, 3], [39, C4, 1], [40, E4, 2], [42, G4, 1], [43, G4, 1], [44, F4, 4],
-  // when the saints go marching in
-  [49, E4, 1], [50, F4, 1], [51, G4, 1], [52, E4, 2], [54, C4, 2], [56, D4, 2], [58, C4, 4],
-];
+/** A melody note: [beat, midi, length in beats]. Beats count quarter notes from the top of the tune. */
+type Mel = [number, number, number][];
 
-/** One chord per bar. */
-type Chord = 'C' | 'C7' | 'F' | 'G7';
-const CHART: Chord[] = ['C', 'C', 'C', 'C', 'C', 'C', 'C', 'G7', 'C', 'C7', 'C', 'F', 'C', 'C', 'G7', 'C'];
-const VOICING: Record<Chord, number[]> = { C: [52, 55, 60], C7: [52, 58, 60], F: [53, 57, 60], G7: [53, 55, 59] };
-const BASS: Record<Chord, [number, number]> = { C: [36, 43], C7: [36, 43], F: [41, 48], G7: [43, 50] };
-
-const C_MAJOR = [0, 2, 4, 5, 7, 9, 11];
-/** Next scale tone up (+1) or down (-1) in C major. */
-function step(m: number, dir: 1 | -1) {
-  let n = m + dir;
-  while (!C_MAJOR.includes(((n % 12) + 12) % 12)) n += dir;
-  return n;
+interface Song {
+  id: string;
+  title: string;
+  credit: string;
+  level: 'Easy' | 'Medium' | 'Hard';
+  bpm: number;
+  swing: boolean;
+  backing: 'stride' | 'swing' | 'orchestra';
+  /** Lanes are assigned by pitch rank within blocks of this many beats. */
+  laneBlock: number;
+  /** One chord per 4-beat bar, for the whole performance. */
+  chords: string[];
+  melody: Mel;
+  blurb: string;
 }
 
-function buildChart(): { notes: Note[]; length: number } {
-  const notes: Note[] = [];
-  const add = (list: [number, number, number][], offset: number) => {
-    // lanes follow pitch within each chorus, so both choruses use all four lanes
-    const lo = Math.min(...list.map((n) => n[1])), hi = Math.max(...list.map((n) => n[1]));
-    for (const [b, m, dur] of list) {
-      notes.push({ t: (LEAD_IN + offset + b) * BEAT, midi: m, dur, lane: Math.min(3, Math.floor(((m - lo) / (hi - lo + 1)) * 4)) });
-    }
-  };
-  // chorus 1: the plain melody
-  add(SAINTS, 0);
-  // chorus 2: up an octave, with swung fills in the long notes ("the trumpet takes it")
-  const hot: [number, number, number][] = [];
-  for (const [b, m, dur] of SAINTS) {
-    const up = m + 12;
-    if (dur >= 3) {
-      hot.push([b, up, 2], [b + 2, step(up, 1), SWING], [b + 2 + SWING, up, 1 - SWING], [b + 3, step(up, -1), 1]);
-    } else hot.push([b, up, dur]);
+// note numbers
+const N: Record<string, number> = {};
+['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'].forEach((n, i) => {
+  for (let o = 2; o <= 6; o++) N[`${n}${o}`] = 12 * (o + 1) + i;
+});
+for (const [flat, sharp] of [['Db', 'C#'], ['Eb', 'D#'], ['Gb', 'F#'], ['Ab', 'G#'], ['Bb', 'A#']]) {
+  for (let o = 2; o <= 6; o++) N[`${flat}${o}`] = N[`${sharp}${o}`];
+}
+const m = (spec: string, offset = 0): Mel =>
+  spec.trim().split(/\s+/).map((tok) => {
+    const [b, n, d] = tok.split(':');
+    return [Number(b) + offset, N[n], Number(d)];
+  });
+
+// ---------------------------------------------------------------- the Saints (16 bars)
+const SAINTS = m(`
+  1:C4:1 2:E4:1 3:F4:1 4:G4:4
+  9:C4:1 10:E4:1 11:F4:1 12:G4:4
+  17:C4:1 18:E4:1 19:F4:1 20:G4:2 22:E4:2 24:C4:2 26:E4:2 28:D4:4
+  33:E4:1 34:E4:1 35:D4:1 36:C4:3 39:C4:1 40:E4:2 42:G4:1 43:G4:1 44:F4:4
+  49:E4:1 50:F4:1 51:G4:1 52:E4:2 54:C4:2 56:D4:2 58:C4:4`);
+const C_MAJOR = [0, 2, 4, 5, 7, 9, 11];
+const stepC = (n: number, dir: 1 | -1) => { let k = n + dir; while (!C_MAJOR.includes(((k % 12) + 12) % 12)) k += dir; return k; };
+/** Chorus 2: up an octave, with swung fills in the long notes. */
+function saintsHot(): Mel {
+  const out: Mel = [];
+  for (const [b, n, d] of SAINTS) {
+    const up = n + 12;
+    if (d >= 3) out.push([b + 64, up, 2], [b + 66, stepC(up, 1), 0.5], [b + 66.5, up, 0.5], [b + 67, stepC(up, -1), 1]);
+    else out.push([b + 64, up, d]);
   }
-  add(hot, CHORUS_BEATS);
-  notes.sort((a, b) => a.t - b.t);
-  return { notes, length: (LEAD_IN + CHORUS_BEATS * 2 + 3) * BEAT };
+  return out;
+}
+const SAINTS_CHORDS = ['C', 'C', 'C', 'C', 'C', 'C', 'C', 'G7', 'C', 'C7', 'C', 'F', 'C', 'C', 'G7', 'C'];
+
+// ---------------------------------------------------------------- Puttin' on the Ritz (32-bar chorus, F minor)
+const RITZ_A = `
+  0:F4:1 1:Ab4:1 2:C5:1 3:C4:0.5 3.5:F4:1
+  4.5:Ab4:0.5 5:C5:1 6:C4:1 7:F4:1
+  8:Ab4:1 9:C5:1 10:C4:0.5 10.5:F4:1 11.5:Ab4:0.5
+  12:C5:1 13:C4:1 14:E4:1 15:G4:1
+  16:Bb4:6 22:C5:0.5 22.5:Bb4:0.5 23:Ab4:0.5 23.5:G4:0.5`;
+const RITZ = [
+  ...m(RITZ_A + ' 24:F4:4', 0),
+  ...m(RITZ_A + ' 24:F4:4', 32),
+  ...m(`
+  64:Bb4:1 65:C5:1 66:Db5:1 67:Eb5:1
+  68:F5:1 69:Eb5:1 70:Db5:1 71:C5:1
+  72:Bb4:1 73.5:Bb4:2.5
+  76:C5:1 77:B4:1 78:Bb4:0.5 78.5:Eb5:1.5
+  80:Ab4:1 81:Bb4:1 82:C5:1 83:Db5:1
+  84:Eb5:1 85:Db5:1 86:C5:1 87:Bb4:1
+  88:Ab4:1 89.5:Ab4:2.5`),
+  ...m(RITZ_A + ' 24:F4:8', 96),
+];
+const RITZ_A_CH = ['Fm', 'Fm', 'Fm', 'C7', 'C7', 'C7', 'Fm', 'C7'];
+const RITZ_CHORDS = [...RITZ_A_CH, ...RITZ_A_CH, 'Bbm7', 'Bbm7', 'Eb7', 'Eb7', 'Ab', 'Ab', 'Ab', 'C7', ...RITZ_A_CH.slice(0, 7), 'Fm'];
+
+// ---------------------------------------------------------------- Rhapsody in Blue, slow theme (8 bars, E major)
+// The long melody notes plus the chromatic inner line that moves under them.
+const RHAP = `
+  0:G#4:1 1:A4:1 2:B4:1 3:B3:2 5:C#4:1 6:D#4:1 7:E4:1
+  8:F#4:12 8:D#4:0.5 8.5:D4:0.5 9:C#4:1 10:D#4:1 11:D4:1
+  12:C#4:0.5 12.5:D#4:0.5 13:D4:1 14:C#4:1 15:D#4:1
+  16:D#4:0.5 16.5:D4:0.5 17:C#4:1 18:D#4:1 19:D4:1
+  20:G#4:12 20:C#4:0.5 20.5:D#4:0.5 21:D4:1 22:C#4:1 23:D#4:1
+  24:C#4:0.5 24.5:D#4:0.5 25:D4:1 26:C#4:1 27:D#4:1
+  28:D4:0.5 28.5:C#4:0.5 29:D#4:1 30:D4:1 31:C#4:1`;
+const RHAP_MEL: Mel = [...m(RHAP, 0), ...m(RHAP, 32).map(([b, n, d]) => [b, n + 12, d] as [number, number, number])];
+const RHAP_CH = ['E', 'E', 'F#7', 'F#7', 'F#7', 'E', 'E', 'E'];
+
+export const SONGS: Song[] = [
+  {
+    id: 'saints', title: 'When the Saints Go Marching In', credit: 'Traditional', level: 'Easy', bpm: 126, swing: true, backing: 'stride', laneBlock: 64,
+    chords: [...SAINTS_CHORDS, ...SAINTS_CHORDS], melody: [...SAINTS, ...saintsHot()],
+    blurb: 'Stride piano. Everybody knows this one. Chorus two goes up an octave.',
+  },
+  {
+    id: 'ritz', title: "Puttin' on the Ritz", credit: 'Irving Berlin, 1929', level: 'Medium', bpm: 150, swing: true, backing: 'swing', laneBlock: 128,
+    chords: RITZ_CHORDS, melody: RITZ,
+    blurb: 'Syncopated and sneaky: lots of notes land just before the beat.',
+  },
+  {
+    id: 'rhapsody', title: 'Rhapsody in Blue (slow theme)', credit: 'George Gershwin, 1924', level: 'Hard', bpm: 80, swing: false, backing: 'orchestra', laneBlock: 32,
+    chords: [...RHAP_CH, ...RHAP_CH], melody: RHAP_MEL,
+    blurb: 'You play the piano, the orchestra swells behind you. Watch for two notes at once.',
+  },
+];
+
+function buildChart(song: Song): { notes: Note[]; length: number } {
+  BEAT = 60 / song.bpm;
+  SWING = song.swing ? 2 / 3 : 0.5;
+  const swung = (b: number) => {
+    const whole = Math.floor(b), frac = b - whole;
+    return whole + (Math.abs(frac - 0.5) < 1e-6 ? SWING : frac);
+  };
+  // lanes follow pitch rank (lowest notes left, highest right), so every lane gets used
+  const block = (b: number) => Math.floor(b / song.laneBlock);
+  const ranks = new Map<number, number[]>();
+  for (const [b, p] of song.melody) {
+    const k = block(b);
+    const list = ranks.get(k) ?? [];
+    if (!list.includes(p)) list.push(p);
+    ranks.set(k, list.sort((x, y) => x - y));
+  }
+  const lane = (b: number, p: number) => {
+    const list = ranks.get(block(b))!;
+    return Math.min(3, Math.floor((list.indexOf(p) * 4) / list.length));
+  };
+  const notes: Note[] = song.melody.map(([b, p, d]) => ({ t: (LEAD_IN + swung(b)) * BEAT, midi: p, dur: d, lane: lane(b, p) }));
+  notes.sort((a, b) => a.t - b.t || a.lane - b.lane);
+  return { notes, length: (LEAD_IN + song.chords.length * 4 + 3) * BEAT };
+}
+
+// ---------------------------------------------------------------- harmony
+const ROOTS: Record<string, number> = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 };
+const QUALITY: Record<string, number[]> = { '': [0, 4, 7], m: [0, 3, 7], '7': [0, 4, 7, 10], m7: [0, 3, 7, 10], '6': [0, 4, 7, 9] };
+function chord(name: string) {
+  const mm = /^([A-G][#b]?)(.*)$/.exec(name)!;
+  const root = ROOTS[mm[1]];
+  const ivs = QUALITY[mm[2]] ?? QUALITY[''];
+  const bass = 36 + root; // C2..B2
+  // close voicing between E3 and E4
+  const voicing = ivs.map((iv) => { let n = 48 + ((root + iv) % 12); if (n < 52) n += 12; return n; }).sort((a, b) => a - b);
+  return { bass, fifth: bass + 7, voicing };
 }
 
 // ---------------------------------------------------------------- synth
@@ -99,7 +193,6 @@ class Band {
     lp.type = 'lowpass';
     lp.frequency.value = 4200;
     out.connect(lp).connect(this.master);
-
     const car = this.ctx.createOscillator();
     car.frequency.value = f;
     const mod = this.ctx.createOscillator();
@@ -108,7 +201,6 @@ class Band {
     idx.gain.setValueAtTime(f * 1.6, at);
     idx.gain.exponentialRampToValueAtTime(f * 0.15, at + 0.45);
     mod.connect(idx).connect(car.frequency);
-    // the "tine": a quiet bell partial at the attack
     const tine = this.ctx.createOscillator();
     tine.frequency.value = f * 4;
     const tg = this.ctx.createGain();
@@ -119,7 +211,72 @@ class Band {
     const stop = at + dur + 0.5;
     for (const o of [car, mod, tine]) { o.start(at); o.stop(stop); }
   }
-  /** Brushes on the snare: a soft filtered-noise swish. */
+  /** Bowed strings: detuned saws, slow attack, soft lowpass. */
+  strings(midi: number, at: number, dur: number, vel = 0.05) {
+    const f = midiHz(midi);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(vel, at + Math.min(0.6, dur * 0.3));
+    g.gain.setValueAtTime(vel, at + dur * 0.8);
+    g.gain.linearRampToValueAtTime(0, at + dur + 0.5);
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1600;
+    lp.Q.value = 0.4;
+    g.connect(lp).connect(this.master);
+    for (const det of [-7, 0, 6]) {
+      const o = this.ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = f;
+      o.detune.value = det;
+      const vib = this.ctx.createOscillator();
+      vib.frequency.value = 5 + Math.random();
+      const vg = this.ctx.createGain();
+      vg.gain.value = 4;
+      vib.connect(vg).connect(o.detune);
+      o.connect(g);
+      o.start(at); vib.start(at);
+      o.stop(at + dur + 0.6); vib.stop(at + dur + 0.6);
+    }
+  }
+  /** Warm horn swell (filtered square), for big moments. */
+  horn(midi: number, at: number, dur: number, vel = 0.035) {
+    const o = this.ctx.createOscillator();
+    o.type = 'square';
+    o.frequency.value = midiHz(midi);
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(500, at);
+    lp.frequency.linearRampToValueAtTime(1400, at + dur * 0.5);
+    lp.frequency.linearRampToValueAtTime(600, at + dur);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(vel, at + dur * 0.5);
+    g.gain.linearRampToValueAtTime(0, at + dur + 0.3);
+    o.connect(lp).connect(g).connect(this.master);
+    o.start(at);
+    o.stop(at + dur + 0.4);
+  }
+  /** Upright/orchestral bass: a round sine with a little bite. */
+  bass(midi: number, at: number, dur: number, vel = 0.32) {
+    const f = midiHz(midi);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(vel, at + 0.015);
+    g.gain.exponentialRampToValueAtTime(vel * 0.5, at + 0.3);
+    g.gain.exponentialRampToValueAtTime(0.0008, at + dur + 0.2);
+    g.connect(this.master);
+    for (const [mult, amp, type] of [[1, 1, 'sine'], [2, 0.25, 'triangle']] as const) {
+      const o = this.ctx.createOscillator();
+      o.type = type;
+      o.frequency.value = f * mult;
+      const og = this.ctx.createGain();
+      og.gain.value = amp;
+      o.connect(og).connect(g);
+      o.start(at);
+      o.stop(at + dur + 0.3);
+    }
+  }
   brush(at: number, vel = 0.1) {
     const s = this.ctx.createBufferSource();
     s.buffer = this.noise;
@@ -158,24 +315,55 @@ class Band {
     o.start(at);
     o.stop(at + 0.13);
   }
-  /** Stride piano: bass note on 1 and 3, chord on 2 and 4; brushes and a light swung ride. */
-  scheduleBacking(t0: number) {
+  /** Schedules the whole accompaniment for a song. */
+  scheduleBacking(song: Song, t0: number) {
+    const bars = song.chords.length;
+    const end = t0 + (LEAD_IN + bars * 4) * BEAT;
+    if (song.backing === 'orchestra') {
+      // count-in: soft string swell on the first chord
+      for (const n of chord(song.chords[0]).voicing) this.strings(n, t0, LEAD_IN * BEAT * 0.9, 0.025);
+      for (let bar = 0; bar < bars; bar++) {
+        const c = chord(song.chords[bar]);
+        const start = t0 + (LEAD_IN + bar * 4) * BEAT;
+        const bd = 4 * BEAT;
+        for (const n of c.voicing) this.strings(n, start, bd, 0.04);
+        this.strings(c.bass + 12, start, bd, 0.035); // cellos
+        this.bass(c.bass, start, bd, 0.28);
+        if (bar % 8 === 0 || bar % 8 === 5) { // horns lift the phrase
+          this.horn(c.voicing[0], start, bd * 2, 0.03);
+          this.horn(c.voicing[c.voicing.length - 1], start, bd * 2, 0.025);
+        }
+        // harp-like arpeggio on beat 3
+        c.voicing.forEach((n, i) => this.piano(n + 12, start + (2 + i * 0.25) * BEAT, 0.05, BEAT));
+      }
+      const last = chord(song.chords[bars - 1]);
+      for (const n of [...last.voicing, last.voicing[0] + 12]) this.strings(n, end, 3.2, 0.05);
+      this.bass(last.bass, end, 3, 0.3);
+      this.horn(last.voicing[0], end, 3, 0.035);
+      return;
+    }
     for (let b = 0; b < LEAD_IN; b++) this.brush(t0 + b * BEAT, b === LEAD_IN - 1 ? 0.16 : 0.12); // count-in
-    for (let bar = 0; bar < 32; bar++) {
-      const chord = CHART[bar % 16];
+    for (let bar = 0; bar < bars; bar++) {
+      const c = chord(song.chords[bar]);
       const start = t0 + (LEAD_IN + bar * 4) * BEAT;
-      const [root, fifth] = BASS[chord];
-      this.piano(root, start, 0.3, BEAT * 0.9);
-      this.piano(fifth, start + 2 * BEAT, 0.26, BEAT * 0.9);
-      for (const beat of [1, 3]) for (const m of VOICING[chord]) this.piano(m, start + beat * BEAT, 0.09, BEAT * 0.55);
+      if (song.backing === 'stride') {
+        // stride: bass note on 1 and 3, chord on 2 and 4
+        this.piano(c.bass, start, 0.3, BEAT * 0.9);
+        this.piano(c.fifth, start + 2 * BEAT, 0.26, BEAT * 0.9);
+        for (const beat of [1, 3]) for (const n of c.voicing) this.piano(n, start + beat * BEAT, 0.09, BEAT * 0.55);
+      } else {
+        // swing: two-feel upright bass, short comping stabs on 2 and the "and" of 3
+        this.bass(c.bass, start, BEAT * 1.8);
+        this.bass(c.fifth - 12 < 33 ? c.fifth : c.fifth - 12, start + 2 * BEAT, BEAT * 1.8);
+        for (const at of [start + BEAT, start + (2 + SWING) * BEAT]) for (const n of c.voicing) this.piano(n, at, 0.08, BEAT * 0.4);
+      }
       for (let b = 0; b < 4; b++) {
         this.ride(start + b * BEAT, b % 2 ? 0.06 : 0.04);
         if (b % 2) { this.brush(start + b * BEAT, 0.09); this.ride(start + (b + SWING) * BEAT, 0.035); }
       }
     }
-    // big ending chord
-    const end = t0 + (LEAD_IN + CHORUS_BEATS * 2) * BEAT;
-    for (const m of [36, 48, 52, 55, 60, 64, 69]) this.piano(m, end, 0.18, 2.6);
+    const last = chord(song.chords[bars - 1]);
+    for (const n of [last.bass, last.bass + 12, ...last.voicing, last.voicing[0] + 12]) this.piano(n, end, 0.16, 2.6);
     this.brush(end, 0.2);
   }
   close() { void this.ctx.close(); }
@@ -186,7 +374,8 @@ export function openJazzHands(onDone: () => void) {
   let band: Band | null = null;
   let raf = 0;
   let t0 = 0;
-  let chart = buildChart();
+  let song = SONGS[0];
+  let chart = buildChart(song);
   let next = 0; // index of first note not yet judged
   let score = 0, combo = 0, maxCombo = 0, perfect = 0, good = 0, miss = 0;
   let running = false;
@@ -211,12 +400,20 @@ export function openJazzHands(onDone: () => void) {
       ]),
       el('ul', { className: 'lr-rules' }, [
         el('li', { html: `Notes fall into 4 lanes. Hit them as they cross the line: ${isTouch() ? '<b>tap the lane</b>' : 'the <b>arrow keys</b> <kbd>←</kbd> <kbd>↓</kbd> <kbd>↑</kbd> <kbd>→</kbd>'}.` }),
-        el('li', { html: 'It swings: offbeat notes land a little <b>late</b> (long-short, long-short). Feel it, don\'t count it.' }),
-        el('li', { html: 'The tune: <b>When the Saints Go Marching In</b>. Chorus two goes up an octave with fills. The crowd tips for streaks.' }),
+        el('li', { html: 'You play the melody on piano; the band keeps going even if you miss. The crowd tips for streaks.' }),
       ]),
-      el('p', { className: 'fine', text: '🔊 Sound on! Played live by your browser.' }),
+      el('div', { className: 'jz-songs' }, SONGS.map((sg) => {
+        const best = save.piano.songs?.[sg.id];
+        return el('button', { className: `jz-song lvl-${sg.level.toLowerCase()}`, onClick: () => { song = sg; start(); } }, [
+          el('span', { className: 'jz-lvl', text: sg.level }),
+          el('b', { text: sg.title }),
+          el('small', { text: sg.credit }),
+          el('span', { className: 'jz-blurb', text: sg.blurb }),
+          el('span', { className: 'jz-best', text: best ? `Best: ${best}` : 'Not played yet' }),
+        ]);
+      })),
+      el('p', { className: 'fine', text: '🔊 Sound on! Played live by your browser. All three tunes are public domain.' }),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', text: 'Count me in ▶', onClick: start }),
         el('button', { text: 'Maybe later', onClick: close }),
       ]),
     );
@@ -233,7 +430,7 @@ export function openJazzHands(onDone: () => void) {
   const pops: { lane: number; t: number; kind: string }[] = [];
 
   const start = () => {
-    chart = buildChart();
+    chart = buildChart(song);
     next = 0; score = combo = maxCombo = perfect = good = miss = 0;
     const lanes = el('div', { className: 'jz-lanes' }, KEYS.map((_k, i) => {
       const b = el('button', { className: 'jz-lane-btn', text: ARROWS[i], attrs: { 'aria-label': `Lane ${i + 1}` } });
@@ -253,7 +450,7 @@ export function openJazzHands(onDone: () => void) {
     band?.close();
     band = new Band();
     t0 = band.ctx.currentTime + 0.25;
-    band.scheduleBacking(t0);
+    band.scheduleBacking(song, t0);
     running = true;
     raf = requestAnimationFrame(frame);
   };
@@ -382,6 +579,7 @@ export function openJazzHands(onDone: () => void) {
     addMoney(tips);
     save.piano.runs += 1;
     save.piano.bestScore = Math.max(save.piano.bestScore, Math.round(score));
+    save.piano.songs = { ...save.piano.songs, [song.id]: Math.max(save.piano.songs?.[song.id] ?? 0, Math.round(score)) };
     if (grade === 'S' || grade === 'A') bumpFriend('piano');
     persist();
     const line = {
@@ -399,9 +597,10 @@ export function openJazzHands(onDone: () => void) {
       el('div', { className: 'lr-stats' }, [
         stat('Crowd tips', `$${tips}`), stat('Score', String(Math.round(score))), stat('Swing!', String(perfect)), stat('Nice', String(good)), stat('Clams', String(miss)), stat('Best streak', String(maxCombo)),
       ]),
-      el('p', { className: 'fine', text: `Best score: ${save.piano.bestScore}` }),
+      el('p', { className: 'fine', text: `${song.title} · best score: ${save.piano.songs?.[song.id] ?? 0}` }),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', text: 'Another chorus', onClick: start }),
+        el('button', { className: 'primary', text: 'Play it again', onClick: start }),
+        el('button', { text: 'Pick another song', onClick: intro }),
         el('button', { text: 'Back to the park', onClick: close }),
       ]),
     );

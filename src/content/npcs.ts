@@ -307,7 +307,7 @@ async function pianoTalk(h: GameHooks) {
   ]));
   const c = await say(SPEAKERS.piano, 'Leave a dollar in the jar?', ['Tip $1', 'Just listening', '🎹 "Can I play something?" (Jazz Hands)']);
   if (c === 2) {
-    await say(SPEAKERS.piano, save.piano.runs ? '♪ Back for more? Bench is warm.' : '♪ ...You know what? Yes. But no Clair de Lune. We\'re playing the blues.');
+    await say(SPEAKERS.piano, save.piano.runs ? '♪ Back for more? Bench is warm.' : '♪ ...You know what? Yes. But no Clair de Lune. Pick a tune off my setlist.');
     endTalk();
     h.openJazzHands();
     return;

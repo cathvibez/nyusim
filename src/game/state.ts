@@ -9,7 +9,7 @@ export interface SaveData {
   race: { best: Record<string, number>; runs: number; onTime: number };
   albert: { bestScore: number; runs: number; bestSchedule: string[] };
   lunch: { runs: number; bestTips: number; served: number };
-  piano: { runs: number; bestScore: number };
+  piano: { runs: number; bestScore: number; songs?: Record<string, number> };
   lookalike: { runs: number; bestCorrect: number; net: number };
   squirrel: { heistWins: number; heistBest: number; whisperRuns: number; bestTamed: number; dex: string[] };
   seenIntro: boolean;

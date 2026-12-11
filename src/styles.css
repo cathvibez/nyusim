@@ -445,3 +445,17 @@ kbd { font-family: var(--font); font-size: 12.5px; font-weight: 600; background:
 .sq-dex-item { aspect-ratio: 1; border-radius: 10px; background: #e6dccb; display: grid; place-items: center; opacity: .55; }
 .sq-dex-item.got { background: #fff3c4; opacity: 1; box-shadow: inset 0 0 0 2px #e9c46a; }
 .sq-dex-item img { width: 70%; image-rendering: pixelated; }
+
+/* ---------------------------------------------------------------- jazz setlist */
+.jz-songs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0 6px; }
+.jz-song { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; border: 2px solid var(--ink); border-radius: 14px; padding: 10px 12px; background: #fff; box-shadow: 0 3px 0 var(--ink); transition: transform .06s, box-shadow .06s; }
+.jz-song:hover { background: var(--violet-soft); }
+.jz-song:active { transform: translateY(3px); box-shadow: 0 0 0 var(--ink); }
+.jz-song b { font-family: var(--font); font-size: 15px; line-height: 1.15; }
+.jz-song small { color: #6b6478; font-size: 12px; }
+.jz-blurb { font-size: 12px; line-height: 1.3; margin-top: 2px; }
+.jz-best { margin-top: auto; padding-top: 4px; font-size: 11px; font-weight: 700; color: var(--violet); }
+.jz-lvl { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 99px; color: #fff; background: var(--green); }
+.lvl-medium .jz-lvl { background: #e9a23b; }
+.lvl-hard .jz-lvl { background: var(--red); }
+@media (max-width: 560px) { .jz-songs { grid-template-columns: 1fr; } }
