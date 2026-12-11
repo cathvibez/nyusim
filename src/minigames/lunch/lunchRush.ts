@@ -36,7 +36,7 @@ interface Customer {
 }
 
 const NAMES = ['Priya', 'Marcus', 'Jess', 'Leo', 'Aaliyah', 'Tomás', 'Hana', 'Dev', 'Chloe', 'Kwame', 'Sofia', 'Ben'];
-const FACES = ['🧑🏽', '👩🏻', '🧔🏿', '👱🏼‍♀️', '👨🏽‍🦱', '👩🏾‍🦱', '🧑🏻‍🦰', '👵🏼', '👨🏻‍💼', '🧕🏽'];
+const FACES = ['sprites/portrait_business.png', 'sprites/portrait_grad.png', 'sprites/portrait_skater.png'];
 
 /** The regular's order, shown in the briefing so you can remember it. */
 const DAN: Order = { item: 'lamb', white: 0, hot: 2, drink: 'soda' };
@@ -62,7 +62,7 @@ function makeCustomer(n: number, elapsed: number): Customer {
   const patience = Math.max(12, 20 - elapsed / 10);
   // every so often, a special guest
   if (n === 4 || (n > 6 && Math.random() < 0.12)) {
-    return { name: 'Dan (regular)', face: '🧢', order: { ...DAN }, text: 'Hey Sami! The usual.', pays: 20, patience: patience + 2, quirk: 'regular' };
+    return { name: 'Dan (regular)', face: 'sprites/portrait_dan.png', order: { ...DAN }, text: 'Hey Sami! The usual.', pays: 20, patience: patience + 2, quirk: 'regular' };
   }
   const order: Order = {
     item: pick(ITEMS).id,
@@ -73,10 +73,10 @@ function makeCustomer(n: number, elapsed: number): Customer {
   // half the line pays by Venmo (no change); cash is always a $20, so the math stays simple
   const pays: Customer['pays'] = Math.random() < 0.5 ? 'venmo' : 20;
   if (n > 2 && Math.random() < 0.12) {
-    return { name: 'Tourist', face: '🧳', order, text: `Hi, we're visiting from Ohio! Is this the famous one? Okay, okay: ${orderText(order).toLowerCase()}`, pays: 20, patience: patience + 3, quirk: 'tourist' };
+    return { name: 'Tourist', face: 'sprites/portrait_tourist_mom.png', order, text: `Hi, we're visiting from Ohio! Is this the famous one? Okay, okay: ${orderText(order).toLowerCase()}`, pays: 20, patience: patience + 3, quirk: 'tourist' };
   }
   if (n > 3 && Math.random() < 0.1) {
-    return { name: 'Frosh', face: '🎒', order, text: `${orderText(order)} Can I pay with Dining Dollars?`, pays: 20, patience, quirk: 'dining' };
+    return { name: 'Frosh', face: 'sprites/portrait_frosh_customer.png', order, text: `${orderText(order)} Can I pay with Dining Dollars?`, pays: 20, patience, quirk: 'dining' };
   }
   return { name: pick(NAMES), face: pick(FACES), order, text: orderText(order), pays, patience };
 }
@@ -176,7 +176,7 @@ export function openLunchRush(onDone: () => void) {
     phase = cust.quirk === 'dining' ? 'dining' : 'build';
     picked = false;
     Object.assign(ticket, { item: 'chicken', white: 0, hot: 0, drink: 'none' });
-    faceEl.textContent = cust.face;
+    faceEl.replaceChildren(cust.face.endsWith('.png') ? el('img', { attrs: { src: cust.face, alt: '' } }) : cust.face);
     nameEl.textContent = cust.name;
     bubble.textContent = cust.text;
     queueEl.textContent = '🧍'.repeat(Math.min(5, 1 + Math.floor(t / 20)));

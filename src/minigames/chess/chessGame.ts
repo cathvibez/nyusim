@@ -32,7 +32,12 @@ export function openChess(id: HustlerId | string, onDone: () => void) {
   // ------------------------------------------------ layout
   const bubble = el('div', { className: 'chess-bubble', text: pick(H.talk.start) });
   const head = el('div', { className: 'chess-head' }, [
-    (() => { const p = el('div', { className: 'portrait', text: H.speaker.emoji }); p.style.background = H.speaker.color; return p; })(),
+    (() => {
+      const p = el('div', { className: 'portrait', text: H.speaker.portrait ? '' : H.speaker.emoji });
+      p.style.background = H.speaker.color;
+      if (H.speaker.portrait) p.append(el('img', { className: 'portrait-img', attrs: { src: H.speaker.portrait, alt: H.speaker.name } }));
+      return p;
+    })(),
     el('div', {}, [el('div', { className: 'dlg-name', text: H.speaker.name }), el('div', { className: 'fine', text: `$${H.stake} on the line · you have white` })]),
   ]);
   const theirClock = el('div', { className: 'clock' });

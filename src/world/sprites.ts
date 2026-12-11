@@ -6,6 +6,9 @@ const BASE = 'sprites/';
 /** Single-image sprites: key → file (without extension). */
 const IMAGES = [
   'npc_sami', 'npc_maya', 'npc_brayden', 'npc_piano_guy',
+  'npc_teddy', 'npc_vee', 'npc_professor', 'npc_reggie', 'npc_host', 'npc_ari', 'npc_hazel',
+  'prop_bobst_computer', 'item_earbuds',
+  'pin_halal', 'pin_chess', 'pin_fountain', 'pin_arch', 'pin_silver', 'pin_bobst', 'pin_kimmel',
   'prop_halal_cart', 'prop_chess_table_set', 'prop_nyu_lamppost',
   'tree_london_plane', 'tree_oak', 'tree_autumn_maple',
   'landmark_fountain', 'landmark_arch_lower_piers', 'landmark_arch_upper_canopy',
@@ -37,6 +40,7 @@ export const STUDENT_SHEETS = ['student', ...STUDENT_VARIANTS.map((v) => v.key)]
 
 export function preloadSprites(scene: Phaser.Scene) {
   scene.load.spritesheet('student', `${BASE}student_walk.png`, { frameWidth: WALK_FRAME, frameHeight: WALK_FRAME });
+  scene.load.spritesheet('npc_tourist_dad_walk', `${BASE}npc_tourist_dad_walk.png`, { frameWidth: WALK_FRAME, frameHeight: WALK_FRAME });
   for (const k of IMAGES) scene.load.image(k, `${BASE}${k}.png`);
 }
 

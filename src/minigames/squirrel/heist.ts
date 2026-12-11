@@ -12,7 +12,7 @@ import { toast } from '../../ui/dom';
 const LIMIT = 45; // real seconds
 const CATCH_R = 1.4; // m
 
-const ARI = { name: 'Ari (AirPods: gone)', color: '#e76f51', emoji: '🎧' };
+const ARI = { name: 'Ari (AirPods: gone)', color: '#e76f51', emoji: '🎧', portrait: 'sprites/portrait_ari.png' };
 
 export class SquirrelHeist {
   active = false;
@@ -22,7 +22,7 @@ export class SquirrelHeist {
   private pause = 0;
   private t = 0;
   private img?: Phaser.GameObjects.Image;
-  private pods?: Phaser.GameObjects.Text;
+  private pods?: Phaser.GameObjects.Image;
   private parkTrees: Pt[];
 
   constructor(private scene: WorldScene) {
@@ -44,7 +44,7 @@ export class SquirrelHeist {
     this.pause = 0.6;
     this.pickTarget();
     this.img = this.scene.add.image(this.x * S, this.y * S, 'critter_squirrel').setOrigin(0.5, 1).setScale(0.75);
-    this.pods = this.scene.add.text(0, 0, '🎧', { fontSize: '18px' }).setOrigin(0.5, 1);
+    this.pods = this.scene.add.image(0, 0, 'item_earbuds').setOrigin(0.5, 1).setScale(0.45);
     toast('🐿️ GET THAT SQUIRREL! Sprint to catch it.', 'bad', 2400);
   }
 

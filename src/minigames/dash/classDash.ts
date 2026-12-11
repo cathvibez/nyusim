@@ -39,6 +39,9 @@ const SPRITES = {
   oak: 'sprites/tree_oak.png',
   maple: 'sprites/tree_autumn_maple.png',
   student: 'sprites/student_walk.png',
+  camera: 'sprites/item_camera.png',
+  bike: 'sprites/vehicle_citibike.png',
+  puff: 'sprites/fx_speed_puff.png',
 };
 type SpriteKey = keyof typeof SPRITES;
 let cache: Record<SpriteKey, HTMLImageElement> | null = null;
@@ -293,9 +296,7 @@ export function openClassDash(onDone: () => void) {
           const a = tourists[Math.floor(o.d) % tourists.length], b = tourists[(Math.floor(o.d) + 1) % tourists.length];
           drawStudent(c, a, x - 12, y, 0, Math.floor(now / 300) % 2 ? 0 : 2, 1.05);
           drawStudent(c, b, x + 12, y + 4, 0, 0, 1.05);
-          c.font = '22px system-ui';
-          c.textAlign = 'center';
-          c.fillText('📸', x, y - 62);
+          drawImg(img.camera, x, y - 52, 0.55);
         } else if (o.kind === 'tiktok') {
           drawImg(img.brayden, x, y + 4, 1.0);
           c.font = '18px system-ui';
@@ -307,13 +308,7 @@ export function openClassDash(onDone: () => void) {
             drawImg(img.pigeon, x - 18 + i * 18 + (o.hit ? (i - 1) * age * 40 : 0), y + (i % 2) * 6 - fly, 0.7, i === 1, o.hit ? Math.max(0, 1 - age) : 1);
           }
         } else if (o.kind === 'bike') {
-          c.font = '40px system-ui';
-          c.textAlign = 'center';
-          c.save();
-          c.translate(x, y);
-          if ((o.vx ?? 0) > 0) c.scale(-1, 1);
-          c.fillText('🚲', 0, 0);
-          c.restore();
+          drawImg(img.bike, x, y, 0.85, (o.vx ?? 0) < 0);
         } else if (o.kind === 'steam') {
           // the orange-and-white ConEd stack
           for (let i = 0; i < 4; i++) { c.fillStyle = i % 2 ? '#ffffff' : '#f77f00'; c.fillRect(x - 11, y - 44 + i * 11, 22, 11); }
@@ -344,7 +339,7 @@ export function openClassDash(onDone: () => void) {
       const frameCol = stumble > 0 ? 0 : [1, 2, 3, 2][Math.floor(animT / (keys.sprint ? 0.07 : 0.1)) % 4];
       const wobble = stumble > 0 ? Math.sin(now / 30) * 4 : 0;
       drawStudent(c, img.player, px + wobble, playerY, 3, frameCol, 1.35);
-      if (boost > 0) { c.font = '18px system-ui'; c.textAlign = 'center'; c.fillText('💨', px, playerY + 18); }
+      if (boost > 0) drawImg(img.puff, px, playerY + 14, 0.5, Math.floor(now / 120) % 2 === 0);
     };
 
     raf = requestAnimationFrame(frame);

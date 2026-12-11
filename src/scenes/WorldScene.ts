@@ -32,7 +32,7 @@ interface Npc {
   wait: number;
   barkCd: number;
   chaseCd: number;
-  prop?: Phaser.GameObjects.Graphics;
+  prop?: Phaser.GameObjects.Image;
   badge?: Phaser.GameObjects.Text;
   temp?: boolean;
 }
@@ -205,15 +205,11 @@ export class WorldScene extends Phaser.Scene {
       }
       if (def.prop === 'kiosk') {
         ch.setVisible(false);
-        const g = this.add.graphics().setDepth(y * S);
         const X = x * S, Y = y * S;
-        g.fillStyle(0x000000, 0.18).fillEllipse(X, Y + 2, 34, 10);
-        g.fillStyle(0x6b4a33).fillRect(X - 16, Y - 16, 32, 16);
-        g.fillStyle(0x222831).fillRect(X - 11, Y - 34, 22, 16);
-        g.fillStyle(0x7fd1ff).fillRect(X - 9, Y - 32, 18, 12);
-        g.fillStyle(COLORS.violet).fillRect(X - 9, Y - 32, 18, 3);
+        this.add.ellipse(X, Y - 1, 46, 12, 0x000000, 0.18).setDepth(Y - 1);
+        const g = this.add.image(X, Y + 4, 'prop_bobst_computer').setOrigin(0.5, 1).setScale(0.62).setDepth(Y);
         npc.prop = g;
-        this.add.text(X, Y - 40, 'ALBERT', { fontFamily: 'Fredoka Variable, sans-serif', fontSize: '12px', color: '#fff', backgroundColor: '#57068c', padding: { x: 4, y: 1 }, fontStyle: '700' })
+        this.add.text(X, Y - 36, 'ALBERT', { fontFamily: 'Fredoka Variable, sans-serif', fontSize: '12px', color: '#fff', backgroundColor: '#57068c', padding: { x: 4, y: 1 }, fontStyle: '700' })
           .setOrigin(0.5, 1).setDepth(1e6);
       }
       this.npcs.push(npc);
@@ -546,16 +542,16 @@ export class WorldScene extends Phaser.Scene {
   }
 
   // ---------------------------------------------------------------- fast travel
-  private destinations(): { label: string; icon: string; p: Pt; below?: boolean }[] {
+  private destinations(): { label: string; pin: string; p: Pt; below?: boolean }[] {
     const a = this.anchors();
     return [
-      { label: "Sami's cart", icon: '🥙', p: [a.halalCart[0] - 2, a.halalCart[1] + 0.6] },
-      { label: 'Chess corner', icon: '♟️', p: [a.chess[1][0] + 2, a.chess[1][1] + 1] },
-      { label: 'Fountain', icon: '⛲', p: [fountain[0] - 2, fountain[1] + 17] },
-      { label: 'Arch · Look-alikes', icon: '🏛️', p: [a.arch[0], a.arch[1] + 8] },
-      { label: 'Silver', icon: '🏫', p: a.silverGuard },
-      { label: 'Bobst', icon: '📚', p: a.bobst },
-      { label: 'Kimmel', icon: '🎓', p: a.kimmel, below: true },
+      { label: "Sami's cart", pin: 'pin_halal', p: [a.halalCart[0] - 2, a.halalCart[1] + 0.6] },
+      { label: 'Chess corner', pin: 'pin_chess', p: [a.chess[1][0] + 2, a.chess[1][1] + 1] },
+      { label: 'Fountain', pin: 'pin_fountain', p: [fountain[0] - 2, fountain[1] + 17] },
+      { label: 'Arch · Look-alikes', pin: 'pin_arch', p: [a.arch[0], a.arch[1] + 8] },
+      { label: 'Silver', pin: 'pin_silver', p: a.silverGuard },
+      { label: 'Bobst', pin: 'pin_bobst', p: a.bobst },
+      { label: 'Kimmel', pin: 'pin_kimmel', p: a.kimmel, below: true },
     ];
   }
 
@@ -575,14 +571,15 @@ export class WorldScene extends Phaser.Scene {
     if (this.race.active) return;
     const k = 1 / zoom;
     for (const d of this.destinations()) {
-      const pin = this.add.text(d.p[0] * S, d.p[1] * S + (d.below ? 12 : -20) * k, `${d.icon} ${d.label}`, {
+      const pin = this.add.text(d.p[0] * S, d.p[1] * S + (d.below ? 18 : -18) * k, d.label, {
         fontFamily: 'Fredoka Variable, system-ui, sans-serif', fontSize: '15px', fontStyle: '600', color: '#ffffff',
         backgroundColor: '#57068c', padding: { x: 8, y: 5 },
       }).setOrigin(0.5, d.below ? 0 : 1).setScale(k).setDepth(1e9).setInteractive({ useHandCursor: true });
       pin.setData('travelTo', d.p).setData('label', d.label);
       pin.on('pointerover', () => pin.setBackgroundColor('#8900e1'));
       pin.on('pointerout', () => pin.setBackgroundColor('#57068c'));
-      const dot = this.add.circle(d.p[0] * S, d.p[1] * S, 6 * k, 0x57068c).setStrokeStyle(2 * k, 0xffffff).setDepth(1e9);
+      const dot = this.add.image(d.p[0] * S, d.p[1] * S, d.pin).setScale(k).setDepth(1e9).setInteractive({ useHandCursor: true });
+      dot.setData('travelTo', d.p).setData('label', d.label);
       this.travelPins.push(pin, dot);
     }
     const me = this.add.circle(this.player.sprite.x, this.player.sprite.y, 7 * k, 0xffd166).setStrokeStyle(3 * k, 0x2e2a3a).setDepth(1e9);

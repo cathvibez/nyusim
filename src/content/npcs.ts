@@ -51,20 +51,20 @@ const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
 // ---------------------------------------------------------------- speakers
 export const SPEAKERS = {
-  guard: { name: 'Officer Reggie', color: '#1e2a44', emoji: '🛡️' },
+  guard: { name: 'Officer Reggie', color: '#1e2a44', emoji: '🛡️', portrait: 'sprites/portrait_reggie.png' },
   halal: { name: 'Sami (halal cart)', color: '#c0392b', emoji: '🥙', portrait: 'sprites/portrait_sami.png' },
-  teddy: { name: 'Teddy "Two Clocks"', color: '#2d6a4f', emoji: '♞' },
-  vee: { name: 'Miss Vee', color: '#7b2cbf', emoji: '♛' },
-  prof: { name: 'The Professor', color: '#3d405b', emoji: '♚' },
+  teddy: { name: 'Teddy "Two Clocks"', color: '#2d6a4f', emoji: '♞', portrait: 'sprites/portrait_teddy.png' },
+  vee: { name: 'Miss Vee', color: '#7b2cbf', emoji: '♛', portrait: 'sprites/portrait_vee.png' },
+  prof: { name: 'The Professor', color: '#3d405b', emoji: '♚', portrait: 'sprites/portrait_professor.png' },
   piano: { name: 'The Piano Guy', color: '#d4a373', emoji: '🎹', portrait: 'sprites/portrait_piano_guy.png' },
-  tiktok: { name: 'Brayden (iced coffee, phone out)', color: '#ff006e', emoji: '📱' },
-  tourist: { name: 'Tourist Dad', color: '#e76f51', emoji: '📸' },
+  tiktok: { name: 'Brayden (iced coffee, phone out)', color: '#ff006e', emoji: '📱', portrait: 'sprites/portrait_brayden.png' },
+  tourist: { name: 'Tourist Dad', color: '#e76f51', emoji: '📸', portrait: 'sprites/portrait_tourist_dad.png' },
   frosh: { name: 'Maya, first-year', color: '#8900e1', emoji: '🎒', portrait: 'sprites/portrait_maya.png' },
   you: { name: 'You', color: '#57068c', emoji: '🙂', portrait: 'sprites/portrait_student.png' },
-  bobst: { name: 'Bobst public computer', color: '#a9533e', emoji: '🖥️' },
-  host: { name: 'Contest Host (megaphone)', color: '#e76f51', emoji: '🎤' },
-  ari: { name: 'Ari', color: '#e76f51', emoji: '🎧' },
-  hazel: { name: 'Hazel (bag of peanuts)', color: '#8d6e4a', emoji: '🥜' },
+  bobst: { name: 'Bobst public computer', color: '#a9533e', emoji: '🖥️', portrait: 'sprites/portrait_bobst.png' },
+  host: { name: 'Contest Host (megaphone)', color: '#e76f51', emoji: '🎤', portrait: 'sprites/portrait_host.png' },
+  ari: { name: 'Ari', color: '#e76f51', emoji: '🎧', portrait: 'sprites/portrait_ari.png' },
+  hazel: { name: 'Hazel (bag of peanuts)', color: '#8d6e4a', emoji: '🥜', portrait: 'sprites/portrait_hazel.png' },
 } satisfies Record<string, Speaker>;
 
 // ---------------------------------------------------------------- scripts
@@ -440,6 +440,7 @@ export function npcDefs(anchors: {
   return [
     {
       id: 'guard', name: 'Officer Reggie', behavior: 'static', at: () => anchors.silverGuard, speaker: SPEAKERS.guard, talk: guardTalk,
+      art: { kind: 'image', key: 'npc_reggie' },
       look: { skin: 0x8d5524, hair: 0x111111, top: 0x1e2a44, bottom: 0x1e2a44, extra: 'cap' },
       barks: ['ID out, please.', 'Morning.', 'No scooters in the lobby.'],
     },
@@ -451,16 +452,19 @@ export function npcDefs(anchors: {
     },
     {
       id: 'teddy', name: 'Teddy', game: '♟️ Chess $5', behavior: 'static', at: () => anchors.chess[0], speaker: SPEAKERS.teddy, talk: hustlerTalk('teddy'),
+      art: { kind: 'image', key: 'npc_teddy' },
       look: { skin: 0x8d5524, hair: 0x111111, top: 0x2d6a4f, bottom: 0x333333, extra: 'beanie' },
       barks: ['Chess? Five bucks.', 'Sit down, I won\'t bite.'],
     },
     {
       id: 'vee', name: 'Miss Vee', game: '♟️ Chess $10', behavior: 'static', at: () => anchors.chess[1], speaker: SPEAKERS.vee, talk: hustlerTalk('vee'),
+      art: { kind: 'image', key: 'npc_vee' },
       look: { skin: 0xe0ac69, hair: 0x5a2d0c, top: 0x7b2cbf, bottom: 0x222222, hairStyle: 'bun', extra: 'glasses' },
       barks: ['Ten dollars, time odds.', 'Don\'t be shy, NYU.'],
     },
     {
       id: 'prof', name: 'The Professor', game: '♟️ Chess $20', behavior: 'static', at: () => anchors.chess[2], speaker: SPEAKERS.prof, talk: hustlerTalk('prof'),
+      art: { kind: 'image', key: 'npc_professor' },
       look: { skin: 0x5c3a21, hair: 0xdddddd, top: 0x3d405b, bottom: 0x2b2d42, extra: 'glasses', hairStyle: 'short' },
       barks: ['...', 'Hm.'],
     },
@@ -478,21 +482,25 @@ export function npcDefs(anchors: {
     },
     {
       id: 'host', name: 'Contest Host', game: '🎤 Look-alikes', behavior: 'static', at: () => [anchors.arch[0] - 7, anchors.arch[1] + 7], speaker: SPEAKERS.host, talk: hostTalk,
+      art: { kind: 'image', key: 'npc_host' },
       look: { skin: 0xc68642, hair: 0x111111, top: 0xe76f51, bottom: 0x2e2a3a, extra: 'beanie' },
       barks: ['🎤 Look-alike contest! Judges needed!', '🎤 Who\'s the realest?!', '🎤 Bets are OPEN!'],
     },
     {
       id: 'ari', name: 'Ari', game: '🐿️ AirPod Heist', behavior: 'static', at: () => [anchors.fountain[0] + 16, anchors.fountain[1] + 14], speaker: SPEAKERS.ari, talk: ariTalk,
+      art: { kind: 'image', key: 'npc_ari' },
       look: { skin: 0xe0ac69, hair: 0x3b2219, top: 0x2a9d8f, bottom: 0x264653, hairStyle: 'long' },
       barks: ['MY AIRPODS!', 'Has anyone seen a squirrel with AirPods?', 'It was a GRANOLA bar. Not even a good one.'],
     },
     {
       id: 'hazel', name: 'Hazel', game: '🥜 Squirrel Whisperer', behavior: 'static', at: () => [anchors.fountain[0] - 20, anchors.fountain[1] + 6], speaker: SPEAKERS.hazel, talk: hazelTalk,
+      art: { kind: 'image', key: 'npc_hazel' },
       look: { skin: 0xffdbac, hair: 0xdddddd, top: 0x8d6e4a, bottom: 0x5c4a3a, hairStyle: 'long' },
       barks: ['Here, little one...', 'Tch tch tch tch.', 'That one\'s Harold. Don\'t look him in the eye.'],
     },
     {
       id: 'tourist', name: 'Tourist Dad', behavior: 'tourist', at: () => [anchors.arch[0] + 4, anchors.arch[1] + 10], speaker: SPEAKERS.tourist, talk: touristTalk,
+      art: { kind: 'sheet', key: 'npc_tourist_dad_walk' },
       look: { skin: 0xffcc99, hair: 0x8b5a2b, top: 0xe76f51, bottom: 0xd4b483, extra: 'camera' },
       barks: ['Get the arch in!', 'Everybody say "New York"!'], speed: 1.0, wanderRadius: 10,
     },
