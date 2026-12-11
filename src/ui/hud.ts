@@ -7,6 +7,7 @@ export interface HudCallbacks {
   onPhone(): void;
   onZoom(dir: 1 | -1): void;
   onPause(): void;
+  onMap(): void;
 }
 
 
@@ -32,7 +33,9 @@ export class Hud {
     ]);
     this.actionBtn = el('button', { className: 'action-btn hidden', text: 'E', onClick: cb.onAction });
     const pauseBtn = el('button', { className: 'hud-btn small pause-btn', html: '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><rect x="4" y="3" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="12" y="3" width="4" height="14" rx="1.2" fill="currentColor"/></svg>', attrs: { 'aria-label': 'Pause (Esc)', title: 'Pause (Esc)' }, onClick: cb.onPause });
-    uiRoot.append(top, el('div', { className: 'hud-right' }, [el('div', { className: 'hud-row' }, [pauseBtn, phoneBtn]), zoom]), this.objective, this.prompt, this.actionBtn);
+    const mapBtn = el('button', { className: 'hud-btn map-btn', html: '<i class="hud-ico" aria-hidden="true">🗺️</i><span>Map</span>', attrs: { 'aria-label': 'Map and travel (M)', title: 'Map and travel (M)' }, onClick: cb.onMap });
+    uiRoot.classList.toggle('touch', isTouch());
+    uiRoot.append(top, el('div', { className: 'hud-right' }, [el('div', { className: 'hud-row' }, [pauseBtn, mapBtn, phoneBtn]), zoom]), this.objective, this.prompt, this.actionBtn);
     if (isTouch()) this.buildJoystick();
     else this.buildControlsCard();
     on('state', () => this.refresh());
@@ -122,6 +125,18 @@ export class Hud {
     this.objective.innerHTML = html;
     this.objective.classList.remove('hidden');
     this.objective.classList.toggle('urgent', urgent);
+  }
+
+  private walkChip: HTMLElement | null = null;
+
+  /** "Walking to X" chip with a cancel button; pass null to hide. */
+  setWalking(label: string | null, onCancel?: () => void) {
+    this.walkChip?.remove();
+    this.walkChip = null;
+    if (!label) return;
+    const x = el('button', { text: '✕', attrs: { 'aria-label': 'Stop walking' }, onClick: () => onCancel?.() });
+    this.walkChip = el('div', { className: 'walk-chip' }, [el('span', { text: `🚶 ${label}` }), x]);
+    uiRoot.append(this.walkChip);
   }
 
   setVisible(v: boolean) {

@@ -203,6 +203,11 @@ export class Character {
     this.bubble?.setPosition(px, py - this.height - (this.tag && Character.showTags ? 24 : 6)).setDepth(py + 2000);
   }
 
+  /** World-pixel y of the top of the speech bubble, or null when not speaking. */
+  get bubbleTop(): number | null {
+    return this.bubble ? this.bubble.y - this.bubble.displayHeight : null;
+  }
+
   say(text: string, ms = 2600) {
     this.bubble?.destroy();
     this.bubbleTimer?.remove();

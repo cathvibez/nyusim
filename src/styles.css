@@ -44,7 +44,7 @@ button { font-family: var(--font); cursor: pointer; }
 .hud-btn span { font-size: 14px; font-weight: 600; }
 .hud-btn.small { width: 40px; height: 40px; justify-content: center; padding: 0; font-size: 22px; }
 .zoom-btns { display: flex; gap: 6px; }
-.hud-keys { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); font-size: 12px; background: rgba(255,255,255,.75); padding: 4px 12px; border-radius: 99px; pointer-events: none; white-space: nowrap; }
+.hud-keys { position: absolute; bottom: calc(10px + var(--safe-b)); left: 50%; transform: translateX(-50%); font-size: 12px; background: rgba(255,255,255,.75); padding: 4px 12px; border-radius: 99px; pointer-events: none; white-space: nowrap; }
 .hud-prompt { position: absolute; bottom: calc(46px + var(--safe-b)); left: 50%; transform: translateX(-50%); background: var(--violet); color: #fff; font-family: var(--font); font-weight: 600; padding: 8px 16px; border-radius: 99px; box-shadow: 0 3px 0 rgba(0,0,0,.2); pointer-events: none; white-space: nowrap; }
 .action-btn { position: absolute; right: calc(22px + var(--safe-r)); bottom: calc(26px + var(--safe-b)); width: 72px; height: 72px; border-radius: 50%; border: none; background: var(--violet); color: #fff; font-size: 28px; font-weight: 700; box-shadow: 0 4px 0 #3a045e; }
 @media (pointer: fine) { .action-btn { display: none; } }
@@ -58,8 +58,8 @@ button { font-family: var(--font); cursor: pointer; }
   .hud-objective { top: calc(64px + var(--safe-t)); max-width: calc(100vw - 24px); }
   .stamina { width: 100px; }
 }
-.attribution { position: absolute; right: 6px; bottom: 2px; font-size: 10px; opacity: .6; pointer-events: none !important; }
-@media (pointer: coarse) { .attribution { bottom: auto; top: 2px; right: 50%; transform: translateX(50%); } }
+.attribution { position: absolute; right: calc(6px + var(--safe-r)); bottom: calc(2px + var(--safe-b)); font-size: 10px; opacity: .6; pointer-events: none !important; }
+@media (pointer: coarse) { .attribution { right: 50%; bottom: calc(3px + var(--safe-b)); transform: translateX(50%); font-size: 9px; opacity: .5; white-space: nowrap; } }
 
 /* joystick */
 .joy-base { position: absolute; left: calc(24px + var(--safe-l)); bottom: calc(24px + var(--safe-b)); width: 120px; height: 120px; border-radius: 50%; background: rgba(255,255,255,.35); border: 2px solid rgba(255,255,255,.7); touch-action: none; }
@@ -95,8 +95,8 @@ button { font-family: var(--font); cursor: pointer; }
 .quit-btn { position: absolute; top: 12px; right: 12px; z-index: 2; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); border-radius: 999px; padding: 8px 14px; font-family: var(--font); font-size: 14px; font-weight: 700; box-shadow: 0 3px 0 rgba(0,0,0,.25); cursor: pointer; }
 .quit-btn:hover { background: #fff; }
 .quit-btn.armed { background: #e63946; border-color: #7a1820; color: #fff; }
-@media (max-width: 640px) { .modal-backdrop.has-quit { padding-top: 58px; } .modal-backdrop.has-quit .modal-card { max-height: calc(100vh - 68px); } }
-.modal-card { background: var(--cream); border-radius: 22px; padding: 20px; max-width: min(560px, 100%); max-height: calc(100vh - 20px); overflow: auto; box-shadow: 0 8px 0 rgba(0,0,0,.2); border: 3px solid var(--ink); transform: translateY(12px); transition: transform .2s; }
+@media (max-width: 640px) { .modal-backdrop.has-quit { padding-top: 58px; } .modal-backdrop.has-quit .modal-card { max-height: calc(100vh - 68px); max-height: calc(100dvh - 68px); } }
+.modal-card { background: var(--cream); border-radius: 22px; padding: 20px; max-width: min(560px, 100%); max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); overflow: auto; box-shadow: 0 8px 0 rgba(0,0,0,.2); border: 3px solid var(--ink); transform: translateY(12px); transition: transform .2s; }
 .modal-backdrop.in .modal-card { transform: none; }
 .modal-card h1, .modal-card h2, .modal-card h3 { font-family: var(--font); margin: 4px 0 10px; }
 .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
@@ -123,7 +123,7 @@ button.danger { background: var(--red); color: #fff; border: none; border-radius
 .qte-btn:active { transform: scale(.97); }
 
 /* ---------------- phone */
-.phone .modal-card.phone-card { width: 340px; max-width: 100%; height: min(640px, calc(100vh - 20px)); background: #15121c; border-radius: 40px; padding: 12px; border: 3px solid #000; display: flex; flex-direction: column; }
+.phone .modal-card.phone-card { width: 340px; max-width: 100%; height: min(640px, calc(100vh - 20px)); height: min(640px, calc(100dvh - 20px)); background: #15121c; border-radius: 40px; padding: 12px; border: 3px solid #000; display: flex; flex-direction: column; }
 .phone-notch { width: 110px; height: 22px; background: #000; border-radius: 0 0 14px 14px; margin: -12px auto 6px; }
 .phone-screen { flex: 1; background: linear-gradient(160deg, #57068c, #2b0848 60%, #120420); border-radius: 28px; padding: 14px; color: #fff; overflow: auto; display: flex; flex-direction: column; }
 .phone-status { display: flex; justify-content: space-between; font-size: 12px; opacity: .85; }
@@ -166,7 +166,7 @@ button.danger { background: var(--red); color: #fff; border: none; border-radius
 .chess-status { text-align: center; font-family: var(--font); margin-top: 8px; min-height: 1.3em; }
 
 /* ---------------- Albert (parody) */
-.albert .modal-card { width: min(1080px, 100%); max-width: 100%; height: min(760px, calc(100vh - 20px)); padding: 0; background: #f4f1ea; border-radius: 14px; display: flex; flex-direction: column; font-family: var(--body); overflow: hidden; }
+.albert .modal-card { width: min(1080px, 100%); max-width: 100%; height: min(760px, calc(100vh - 20px)); height: min(760px, calc(100dvh - 20px)); padding: 0; background: #f4f1ea; border-radius: 14px; display: flex; flex-direction: column; font-family: var(--body); overflow: hidden; }
 .alb-top { display: flex; align-items: center; gap: 12px; background: var(--violet); color: #fff; padding: 10px 16px; }
 .alb-logo b { font-family: var(--font); letter-spacing: 3px; font-size: 18px; }
 .alb-logo span { font-size: 12px; opacity: .8; margin-left: 8px; }
@@ -312,7 +312,7 @@ kbd { font-family: var(--font); font-size: 12.5px; font-weight: 600; background:
 .jz-top { display: flex; align-items: center; gap: 10px; font-family: var(--font); font-weight: 600; font-size: 18px; margin-bottom: 8px; }
 .jz-crowd { flex: 1; text-align: center; font-size: 22px; }
 .jz-combo { color: #e76f51; min-width: 56px; text-align: right; }
-.jz-stage { position: relative; height: min(520px, calc(100vh - 150px)); background: linear-gradient(#1d1630, #2e2346); border-radius: 16px; overflow: hidden; border: 3px solid var(--ink); touch-action: none; user-select: none; }
+.jz-stage { position: relative; height: min(520px, calc(100vh - 150px)); height: min(520px, calc(100dvh - 150px)); background: linear-gradient(#1d1630, #2e2346); border-radius: 16px; overflow: hidden; border: 3px solid var(--ink); touch-action: none; user-select: none; }
 .jz-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .jz-lanes { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
 .jz-lane-btn { background: transparent; border: none; color: rgba(255,255,255,.55); font-family: var(--font); font-size: 18px; font-weight: 700; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 22px; -webkit-tap-highlight-color: transparent; }
@@ -377,7 +377,7 @@ kbd { font-family: var(--font); font-size: 12.5px; font-weight: 600; background:
 .dash-stam-fill { height: 100%; background: var(--violet); transition: width .1s linear; }
 .dash-stam-fill.boost { background: linear-gradient(90deg, #ffd166, #e76f51); }
 .dash-dist { font-size: 14px; color: #6b6478; min-width: 84px; text-align: right; }
-.dash-stage { position: relative; height: min(600px, calc(100vh - 130px)); border-radius: 16px; overflow: hidden; border: 3px solid var(--ink); touch-action: none; user-select: none; }
+.dash-stage { position: relative; height: min(600px, calc(100vh - 130px)); height: min(600px, calc(100dvh - 130px)); border-radius: 16px; overflow: hidden; border: 3px solid var(--ink); touch-action: none; user-select: none; }
 .dash-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .dash-toast { position: absolute; top: 12px; left: 50%; transform: translate(-50%, -8px); opacity: 0; padding: 7px 12px; border-radius: 12px; font-weight: 700; font-size: 14px; color: #fff; pointer-events: none; transition: all .18s; white-space: nowrap; }
 .dash-toast.show { opacity: 1; transform: translate(-50%, 0); }
@@ -564,3 +564,72 @@ kbd { font-family: var(--font); font-size: 12.5px; font-weight: 600; background:
 /* Big Opening: who plays the line, under the combo banner */
 .bo-banner small { display: block; font-size: 11px; font-weight: 600; opacity: .85; text-align: center; }
 .bo-banner.incoming, .bo-banner.live { border-radius: 14px; }
+/* ---------------------------------------------------------------- phone layout (touch) */
+/* map button (all devices) */
+.hud-ico { font-style: normal; font-size: 20px; line-height: 1; }
+/* auto-walk chip */
+.walk-chip { position: absolute; left: 50%; top: calc(12px + var(--safe-t)); transform: translateX(-50%); background: var(--violet); color: #fff; font-family: var(--font); font-weight: 600; font-size: 14px; padding: 6px 8px 6px 14px; border-radius: 99px; display: flex; align-items: center; gap: 8px; box-shadow: 0 3px 0 #3a045e; white-space: nowrap; }
+.walk-chip button { border: none; background: rgba(255,255,255,.22); color: #fff; border-radius: 99px; width: 26px; height: 26px; font-size: 14px; padding: 0; }
+#ui.hud-hidden .walk-chip { display: none; }
+/* travel chooser (overview pin tapped) */
+.travel-pick .modal-card { max-width: 340px; text-align: center; }
+.travel-pick .btn-row { justify-content: center; }
+.travel-pick .btn-row button { flex: 1 1 140px; }
+
+#ui.touch .zoom-btns { display: none; }
+#ui.touch .hud-right { flex-direction: row; align-items: center; }
+#ui.touch .hud-row { gap: 6px; }
+#ui.touch .hud-btn { padding: 0; width: 42px; height: 42px; justify-content: center; }
+#ui.touch .hud-btn span { display: none; }               /* icon-only Phone / Map on phones */
+#ui.touch .hud-top { flex-direction: row; align-items: center; gap: 8px; }
+#ui.touch .hud-pill { padding: 0 12px; height: 42px; font-size: 15px; gap: 8px; }
+#ui.touch .stamina-row { flex-direction: column; align-items: flex-start; gap: 2px; }
+#ui.touch .stamina { width: 54px; height: 7px; margin-left: 0; }
+#ui.touch .buff-icon { height: 16px; }
+/* everything else starts below the single 42px top row */
+#ui.touch .hud-objective { top: calc(62px + var(--safe-t)); min-width: 0; width: max-content; max-width: calc(100vw - 24px - var(--safe-l) - var(--safe-r)); padding: 8px 12px; }
+#ui.touch .walk-chip { top: calc(62px + var(--safe-t)); }
+#ui.touch .toasts { top: calc(62px + var(--safe-t)); left: 50%; transform: translateX(-50%); align-items: center; width: calc(100vw - 24px); }
+#ui.touch .toast { max-width: 100%; text-align: center; }
+#ui.touch .toast.out, #ui.touch .toast { animation-name: fadein; }
+@keyframes fadein { from { opacity: 0; } }
+#ui.touch .toast.out { transform: none; }
+/* when an objective/timer is up, toasts drop below it instead of covering it */
+#ui.touch:has(.hud-objective:not(.hidden)) .toasts { top: calc(150px + var(--safe-t)); }
+#ui.touch:has(.walk-chip) .toasts { top: calc(100px + var(--safe-t)); }
+/* talk prompt: wraps, and sits above the joystick/run/talk buttons (they reach ~150px up) */
+#ui.touch .hud-prompt { bottom: calc(158px + var(--safe-b)); white-space: normal; text-align: center; width: max-content; max-width: calc(100vw - 32px); }
+#ui.touch .dialogue { bottom: calc(10px + var(--safe-b)); }
+/* very narrow phones: tighten the top row */
+@media (max-width: 360px) {
+  #ui.touch .stamina { width: 40px; }
+  #ui.touch .hud-pill { padding: 0 9px; font-size: 14px; }
+}
+/* landscape phones: plenty of width, so the prompt can sit low between the joystick and buttons */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #ui.touch .hud-prompt { bottom: calc(40px + var(--safe-b)); max-width: calc(100vw - 2 * (190px + var(--safe-l))); }
+  #ui.touch:has(.hud-objective:not(.hidden)) .toasts { top: calc(62px + var(--safe-t)); left: auto; right: calc(12px + var(--safe-r)); transform: none; width: auto; max-width: 40vw; align-items: flex-end; }
+  #ui.touch .hud-objective { max-width: calc(100vw - 2 * 200px); }
+  .joy-base { width: 104px; height: 104px; }
+  .joy-knob { left: 27px; top: 27px; }
+}
+/* desktop: the right column (pause · map · phone) is ~240px wide now; keep the centered objective clear of it */
+.hud-objective { max-width: calc(100vw - 520px); }
+@media (max-width: 700px) { #ui:not(.touch) .hud-objective { top: calc(108px + var(--safe-t)); max-width: calc(100vw - 24px); } }
+/* the walk chip moves out of the objective's way */
+#ui:has(.hud-objective:not(.hidden)) .walk-chip { top: calc(118px + var(--safe-t)); }
+#ui.touch:has(.hud-objective:not(.hidden)) .walk-chip { top: calc(150px + var(--safe-t)); }
+#ui.touch:has(.hud-objective:not(.hidden)):has(.walk-chip) .toasts { top: calc(190px + var(--safe-t)); }
+
+/* short screens (phones held sideways): compact modals so the main button stays on screen */
+@media (max-height: 500px) {
+  .modal-card { padding: 12px 16px; border-radius: 16px; }
+  .intro h1 { font-size: 26px; margin: 4px 0; }
+  .intro p { margin: 6px 0; font-size: 14px; }
+  .intro-list { line-height: 1.4; font-size: 14px; margin: 6px 0; columns: 2; column-gap: 18px; }
+  .intro-list li { break-inside: avoid; margin-bottom: 4px; }
+  .big-btn { padding: 10px !important; margin-top: 4px; }
+}
+
+/* map open: hide movement controls */
+#ui.map-mode .joy-base, #ui.map-mode .sprint-btn, #ui.map-mode .action-btn, #ui.map-mode .hud-prompt, #ui.map-mode .controls-card { display: none; }

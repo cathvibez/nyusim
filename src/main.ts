@@ -17,6 +17,17 @@ const game = new Phaser.Game({
 });
 (window as unknown as { __game: Phaser.Game }).__game = game;
 
+// Phaser's RESIZE mode misses rotations on phones (and some browser-bar changes), leaving a blank strip.
+// Resize to the container explicitly whenever the window, the visual viewport or the orientation changes.
+const fitGame = () => requestAnimationFrame(() => {
+  const host = document.getElementById('game')!;
+  const w = host.clientWidth, h = host.clientHeight;
+  if (w && h && (w !== game.scale.width || h !== game.scale.height)) game.scale.resize(w, h);
+});
+window.addEventListener('resize', fitGame);
+window.addEventListener('orientationchange', fitGame);
+window.visualViewport?.addEventListener('resize', fitGame);
+
 document.getElementById('ui')!.append(el('div', { className: 'attribution', text: `${ATTRIBUTION} · fan-made, not affiliated with NYU` }));
 
 function intro() {
