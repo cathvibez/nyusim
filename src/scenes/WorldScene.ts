@@ -75,6 +75,8 @@ export class WorldScene extends Phaser.Scene {
   private traveling = false;
   private zoomLevel = 1;
   private arrow!: Phaser.GameObjects.Graphics;
+  private locator!: Phaser.GameObjects.Graphics;
+  private locatorRing!: Phaser.GameObjects.Graphics;
   private flash!: Phaser.GameObjects.Rectangle;
   hooks!: GameHooks;
 
@@ -142,6 +144,8 @@ export class WorldScene extends Phaser.Scene {
     });
 
     this.arrow = this.add.graphics().setDepth(1e7);
+    this.locator = this.add.graphics();
+    this.locatorRing = this.add.graphics();
     this.flash = this.add.rectangle(0, 0, 10, 10, 0xff0000, 0).setScrollFactor(0).setOrigin(0).setDepth(1e8);
 
     this.hud = new Hud({
@@ -165,7 +169,10 @@ export class WorldScene extends Phaser.Scene {
     kb.on('keydown-ESC', () => (this.overview ? this.toggleOverview() : this.pause()));
     kb.on('keydown-PLUS', () => this.zoom(1));
     kb.on('keydown-MINUS', () => this.zoom(-1));
-    this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => this.zoom(dy < 0 ? 1 : -1, 0.08));
+    // wheel / trackpad: proportional to how far it scrolled, so a trackpad's stream of tiny events glides
+    // instead of each one jumping 8%; one mouse-wheel notch (~100) is about 11%
+    this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) =>
+      this.zoomBy(Math.exp(-Phaser.Math.Clamp(dy, -60, 60) * 0.002)));
     // don't let Phaser swallow keys while typing in DOM inputs
     kb.disableGlobalCapture();
     this.setupPointer();
@@ -198,7 +205,7 @@ export class WorldScene extends Phaser.Scene {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       const ps = down();
       if (ps.length >= 2 && !this.overview && !session.busy) {
-        this.pinch = { d0: Math.max(10, Phaser.Math.Distance.Between(ps[0].x, ps[0].y, ps[1].x, ps[1].y)), z0: this.zoomLevel };
+        this.pinch = { d0: Math.max(60, Phaser.Math.Distance.Between(ps[0].x, ps[0].y, ps[1].x, ps[1].y)), z0: this.zoomLevel };
         this.tapStart = null;
         return;
       }
@@ -215,8 +222,8 @@ export class WorldScene extends Phaser.Scene {
       const ps = down();
       if (ps.length < 2) return;
       const d = Phaser.Math.Distance.Between(ps[0].x, ps[0].y, ps[1].x, ps[1].y);
-      this.zoomLevel = Phaser.Math.Clamp(this.pinch.z0 * (d / this.pinch.d0), 0.4, 2.2);
-      this.cameras.main.setZoom(this.zoomLevel);
+      // a little gentler than 1:1 with the fingers (spread them 2x → 1.7x zoom), and eased toward in update()
+      this.zoomLevel = Phaser.Math.Clamp(this.pinch.z0 * Math.pow(Math.max(d, 1) / this.pinch.d0, 0.75), 0.4, 2.2);
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
       if (this.pinch) {
@@ -525,6 +532,8 @@ export class WorldScene extends Phaser.Scene {
     if (!session.busy) this.heist.update(dt);
     this.updateBadges();
     this.drawArrow();
+    this.smoothZoom(dms);
+    this.drawLocator();
     this.hud.tick();
   }
 
@@ -751,11 +760,75 @@ export class WorldScene extends Phaser.Scene {
   }
 
   // ---------------------------------------------------------------- camera + misc
-  zoom(dir: 1 | -1, step = 0.15) {
+  /** + / − buttons and keys: one even step (in = 1.15x, out = 1/1.15x, so in-then-out lands back). */
+  zoom(dir: 1 | -1) {
+    this.zoomBy(dir > 0 ? 1.15 : 1 / 1.15);
+  }
+
+  /** Multiply the target zoom; the camera eases there in smoothZoom(). */
+  zoomBy(factor: number) {
     if (this.overview) return;
-    this.zoomLevel = Phaser.Math.Clamp(this.zoomLevel * (1 + dir * step), 0.4, 2.2);
+    this.zoomLevel = Phaser.Math.Clamp(this.zoomLevel * factor, 0.4, 2.2);
     save.settings.zoom = Phaser.Math.Clamp(this.zoomLevel / this.defaultZoom(), 0.6, 1.6);
-    this.cameras.main.zoomTo(this.zoomLevel, 120);
+  }
+
+  /** Ease the camera toward zoomLevel in log space, so every step feels the same size at any zoom. */
+  private smoothZoom(dms: number) {
+    const cam = this.cameras.main;
+    if (this.overview || cam.zoomEffect.isRunning) return; // the map's own zoom tween is in charge
+    const z = cam.zoom, target = this.zoomLevel;
+    if (Math.abs(z - target) < 0.0005) { if (z !== target) cam.setZoom(target); return; }
+    const t = 1 - Math.exp(-Math.min(dms, 100) / 1000 * 14); // ~90% of the way in 160 ms
+    cam.setZoom(z * Math.pow(target / z, t));
+  }
+
+  /** A bouncing marker over the player's head and a soft pulse at their feet, so you can spot yourself
+   *  in a crowd or behind a building; an edge arrow if the camera ever loses them. */
+  private drawLocator() {
+    const g = this.locator, ring = this.locatorRing;
+    g.clear();
+    ring.clear();
+    if (this.overview || !this.player.sprite.visible) return;
+    const cam = this.cameras.main;
+    const k = Phaser.Math.Clamp(1 / cam.zoom, 0.7, 2.5); // roughly constant size on screen
+    const still = save.settings.reduceFlashing;
+    const now = this.time.now / 1000;
+    const px = this.player.x * S, py = this.player.y * S;
+    const view = cam.worldView;
+    const margin = 6 * k;
+
+    if (px < view.x + margin || px > view.right - margin || py - this.player.height < view.y || py > view.bottom) {
+      // off screen: arrow on the edge, pointing at them
+      const cx = view.centerX, cy = view.centerY;
+      const ang = Math.atan2(py - cy, px - cx);
+      const inset = 22 * k;
+      const sx = (view.width / 2 - inset) / Math.max(Math.abs(Math.cos(ang)), 1e-6);
+      const sy = (view.height / 2 - inset) / Math.max(Math.abs(Math.sin(ang)), 1e-6);
+      const r = Math.min(sx, sy);
+      const ax = cx + Math.cos(ang) * r, ay = cy + Math.sin(ang) * r;
+      g.setDepth(1e7);
+      g.fillStyle(0x2e2a3a, 0.9).fillCircle(ax, ay, 15 * k);
+      g.fillStyle(0xffd166, 1).fillTriangle(
+        ax + Math.cos(ang) * 10 * k, ay + Math.sin(ang) * 10 * k,
+        ax + Math.cos(ang + 2.4) * 8 * k, ay + Math.sin(ang + 2.4) * 8 * k,
+        ax + Math.cos(ang - 2.4) * 8 * k, ay + Math.sin(ang - 2.4) * 8 * k,
+      );
+      return;
+    }
+
+    // above everything in the world (shows through a building you're behind), below the DOM HUD
+    g.setDepth(1e6 + 10);
+    // feet: a ring that grows and fades every 1.6 s
+    const ph = still ? 0.35 : (now % 1.6) / 1.6;
+    const rw = (0.55 + 0.45 * ph) * CHAR_SCALE * S, rh = rw * 0.36;
+    ring.setDepth(py - 0.6); // on the ground, under the player's shadow and anyone standing in front
+    ring.lineStyle(2.5 * Math.min(k, 1.4), 0xffd166, 0.75 * (1 - ph)).strokeEllipse(px, py, rw * 2, rh * 2);
+    // head: a small chevron with a dark outline, bobbing 3 px
+    const bob = still ? 0 : Math.sin(now * 4) * 3 * k;
+    const tipY = py - this.player.height - 8 * k + bob;
+    const w = 8 * k, h = 9 * k;
+    g.fillStyle(0x2e2a3a, 0.95).fillTriangle(px - w - 2.5 * k, tipY - h - 2 * k, px + w + 2.5 * k, tipY - h - 2 * k, px, tipY + 2.5 * k);
+    g.fillStyle(0xffd166, 1).fillTriangle(px - w, tipY - h, px + w, tipY - h, px, tipY);
   }
 
   toggleOverview() {
