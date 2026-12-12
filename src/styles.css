@@ -633,3 +633,26 @@ kbd { font-family: var(--font); font-size: 12.5px; font-weight: 600; background:
 
 /* map open: hide movement controls */
 #ui.map-mode .joy-base, #ui.map-mode .sprint-btn, #ui.map-mode .action-btn, #ui.map-mode .hud-prompt, #ui.map-mode .controls-card { display: none; }
+
+/* ---------------- Rhapsody side quest: locked card, checklist, Piano 101 + practice drills */
+.jz-song.locked { filter: grayscale(1); opacity: .62; border-style: dashed; }
+.jz-song.locked:hover { opacity: .8; }
+.quest-steps { margin: 6px 0 12px; padding-left: 22px; line-height: 1.7; font-size: 14px; }
+.quest-steps li.done { text-decoration: line-through; opacity: .55; }
+.quest-steps li.done::marker { content: '✅ '; }
+.quest-steps li.cur { font-weight: 600; color: var(--violet); }
+button[disabled] { opacity: .5; cursor: not-allowed; }
+.class-head h2 { margin: 4px 0 2px; color: var(--violet); }
+.class-code { display: inline-block; background: var(--violet-soft); color: var(--violet); font-family: var(--font); font-weight: 700; font-size: 12px; padding: 2px 8px; border-radius: 6px; }
+.drill { display: flex; flex-direction: column; gap: 10px; }
+.drill-steps { font-family: var(--font); font-weight: 600; font-size: 13px; color: var(--violet); }
+.drill-say { background: #fff; border: 2px solid var(--ink); border-radius: 14px; padding: 10px 12px; font-size: 15px; min-height: 64px; }
+.drill-say kbd, .drill-guide kbd { background: var(--ink); color: #fff; border-radius: 5px; padding: 1px 6px; font-family: var(--font); font-size: 13px; }
+.drill-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.drill-guide { font-family: var(--font); font-size: 16px; }
+.drill-tag { display: inline-block; margin-right: 8px; font-size: 12px; background: var(--violet-soft); color: var(--violet); padding: 2px 8px; border-radius: 99px; }
+.drill-progress { display: flex; gap: 4px; flex-wrap: wrap; }
+.drill-progress span { font-family: var(--font); font-size: 12px; padding: 2px 6px; border-radius: 6px; background: #eee6d8; color: #8a8170; }
+.drill-progress span.ok { background: var(--green); color: #fff; }
+.drill-progress span.cur { background: var(--violet); color: #fff; }
+.drill .bo-piano { margin-top: 4px; }

@@ -24,6 +24,9 @@ const METRICS = {
   lunch: () => save.lunch.runs,
   squirrel: () => save.squirrel.dex.length,
   lookalike: () => save.lookalike.runs,
+  pianoClass: () => (save.piano.prereq?.classDone ? 1 : 0),
+  pianoPractice: () => (save.piano.prereq?.practiceDone ? 1 : 0),
+  rhapsody: () => (save.piano.prereq?.unlocked ? 1 : 0),
 };
 export type AutoKey = keyof typeof METRICS;
 
