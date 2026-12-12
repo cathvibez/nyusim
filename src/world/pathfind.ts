@@ -16,6 +16,9 @@ export function findPath(a: Pt, b: Pt, free: (x: number, y: number) => boolean, 
   };
   const sx = Math.floor(a[0] / CELL), sy = Math.floor(a[1] / CELL);
   const tx = Math.floor(b[0] / CELL), ty = Math.floor(b[1] / CELL);
+  if (tx < 0 || ty < 0 || tx >= gw || ty >= gh) return null;
+  // judge the goal's cell by the goal point itself: the cell's center can clip something the goal clears
+  cache[ty * gw + tx] = free(b[0], b[1]) ? 1 : 2;
   if (!ok(tx, ty)) return null;
   const start = sy * gw + sx, goal = ty * gw + tx;
   if (start === goal) return [b];
