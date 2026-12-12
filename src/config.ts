@@ -9,8 +9,11 @@ export const CHAR_SCALE = 2.0;
 
 export const WALK_SPEED = 7.5; // m/s: way faster than real life, so crossing the park is quick
 export const SPRINT_SPEED = 15; // m/s
-/** Citi Bike fast travel speed in real m/s (sets how much clock time a trip costs). */
-export const BIKE_SPEED = 5;
+/** Real-world speeds in m/s. They set how much clock time a map trip costs (not how fast
+ *  anything moves on screen), so the same distance costs more on foot than on a bike. */
+export const REAL_WALK_SPEED = 1.4;
+export const REAL_RUN_SPEED = 3;
+export const BIKE_SPEED = 5; // Citi Bike, about 18 km/h
 export const PLAYER_RADIUS = 0.38; // m
 
 /** Game seconds per real second. Walking 4.2 m/s on screen ~= a real 1.4 m/s walk. */
