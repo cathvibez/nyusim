@@ -262,8 +262,18 @@ export class WorldScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- auto-walk
   walkTo(dest: Pt, label: string, npc?: Npc, retries = 0) {
-    const goal = this.freeSpotNear(dest);
-    const path = findPath([this.player.x, this.player.y], goal, (x, y) => !collision.hitsCircle(x, y, PLAYER_RADIUS + 0.05), MAP_W, MAP_H);
+    const from: Pt = [this.player.x, this.player.y];
+    // aim for a spot clear of people too (map pins sit right by the ALBERT kiosk, the Silver guard...)
+    const free = this.pathFree(npc), wallsOnly = this.pathFree(npc, false);
+    let goal = this.freeSpotNear(dest, free);
+    // route around people standing still; if they box you in completely, ignore them (you can still squeeze away)
+    let path = findPath(from, goal, free, MAP_W, MAP_H);
+    if (!path) {
+      // the spot may be tucked in by whoever the pin points at (Officer Reggie at Silver's door): avoid people
+      // on the way, but not the ones standing right at the destination
+      goal = this.freeSpotNear(dest);
+      path = findPath(from, goal, this.pathFree(npc, true, goal), MAP_W, MAP_H) ?? findPath(from, goal, wallsOnly, MAP_W, MAP_H);
+    }
     if (!path) { this.stopWalk(); toast('Can’t find a way there from here.', 'bad'); return; }
     // total route length, for the progress bar (keep the original total when re-aiming at a moving NPC)
     const total = Math.max(retries > 0 ? this.walk?.total ?? 0 : 0, this.routeLeft(path));
@@ -271,7 +281,20 @@ export class WorldScene extends Phaser.Scene {
     const wasWalking = !!this.walk;
     this.walk = { path, label, dest: goal, npc, stuck: 0, retries, total, ff };
     if (!ff || !wasWalking) this.hud.setWalking(label, () => this.stopWalk(), ff ? () => this.skipWalk() : undefined);
-    this.hud.setWalkProgress(0, total / this.walkSpeed() / (ff?.mult ?? 1));
+    const left = this.routeLeft(path);
+    this.hud.setWalkProgress(1 - left / Math.max(total, 0.01), left / this.walkSpeed() / (ff?.mult ?? 1));
+  }
+
+  /** Walkable test for auto-walk routes: walls and objects, plus people who stand their ground
+   *  (the same ones movePlayer can't pass), so a route never runs straight through, say, Piano Guy.
+   *  Skips the person being walked to, and anyone within 3 m of `except`. people = false: walls and objects only. */
+  private pathFree(target?: Npc, people = true, except?: Pt) {
+    const solid = !people ? [] : this.npcs
+      .filter((n) => n !== target && !(n.def.behavior === 'wander' && !n.temp))
+      .filter((n) => !except || Math.hypot(n.ch.x - except[0], n.ch.y - except[1]) > 3)
+      .map((n) => ({ x: n.ch.x, y: n.ch.y, r: (n.def.behavior === 'tourist' ? 0.75 : 0.45) + PLAYER_RADIUS + 0.1 }));
+    return (x: number, y: number) =>
+      !collision.hitsCircle(x, y, PLAYER_RADIUS + 0.05) && !solid.some((c) => (c.x - x) ** 2 + (c.y - y) ** 2 < c.r ** 2);
   }
 
   stopWalk() {
@@ -862,12 +885,12 @@ export class WorldScene extends Phaser.Scene {
     ];
   }
 
-  /** Nearest walkable point to p (searches outward in rings). */
-  private freeSpotNear(p: Pt): Pt {
+  /** Nearest walkable point to p (searches outward in rings). `ok` adds a test, e.g. clear of people. */
+  private freeSpotNear(p: Pt, ok: (x: number, y: number) => boolean = () => true): Pt {
     for (let r = 0; r <= 6; r += 0.5) {
       for (let i = 0; i < 12; i++) {
         const q: Pt = [p[0] + Math.cos((i / 12) * Math.PI * 2) * r, p[1] + Math.sin((i / 12) * Math.PI * 2) * r];
-        if (!collision.hitsCircle(q[0], q[1], PLAYER_RADIUS + 0.1)) return q;
+        if (!collision.hitsCircle(q[0], q[1], PLAYER_RADIUS + 0.1) && ok(q[0], q[1])) return q;
       }
     }
     return p;
