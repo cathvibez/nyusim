@@ -131,18 +131,26 @@ export class Hud {
   private walkFill: HTMLElement | null = null;
   private walkEta: HTMLElement | null = null;
 
-  /** "Walking to X" chip with a cancel button; pass null to hide. */
-  setWalking(label: string | null, onCancel?: () => void) {
+  /** "Walking to X" chip with a cancel button; pass null to hide.
+   *  With onSkip (fast-forward walks) the chip reads "⏩ X" and tapping it, not the ✕, skips ahead. */
+  setWalking(label: string | null, onCancel?: () => void, onSkip?: () => void) {
     this.walkChip?.remove();
     this.walkChip = this.walkFill = this.walkEta = null;
     if (!label) return;
-    const x = el('button', { text: '✕', attrs: { 'aria-label': 'Stop walking' }, onClick: () => onCancel?.() });
+    const x = el('button', {
+      text: '✕', attrs: { 'aria-label': 'Stop walking' },
+      onClick: (e: Event) => { e.stopPropagation(); onCancel?.(); },
+    });
     this.walkFill = el('div', { className: 'walk-fill' });
     this.walkEta = el('span', { className: 'walk-eta' });
-    this.walkChip = el('div', { className: 'walk-chip' }, [
-      el('span', { text: `🚶 ${label}` }), this.walkEta, x,
+    this.walkChip = el('div', { className: onSkip ? 'walk-chip ff' : 'walk-chip' }, [
+      el('span', { text: `${onSkip ? '⏩' : '🚶'} ${label}` }), this.walkEta, x,
       el('div', { className: 'walk-bar' }, [this.walkFill]),
     ]);
+    if (onSkip) {
+      this.walkChip.title = 'Tap to skip ahead';
+      this.walkChip.addEventListener('click', () => onSkip());
+    }
     uiRoot.append(this.walkChip);
   }
 
