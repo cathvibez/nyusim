@@ -42,6 +42,20 @@ interface Npc {
 
 const PLAYER_LOOK: Look = { skin: 0xf1c27d, hair: 0x3b2314, top: COLORS.violet, bottom: 0x2c3e50, extra: 'hoodie' };
 
+
+/** A map "Walk there" playing at fast-forward. */
+type FastForward = {
+  mult: number; // speed-up over normal walking
+  secs: number; // the walk's length at normal speed, in seconds
+  minutes: number; // game minutes the whole walk costs (secs at the game's time scale)
+  charged: number; // game minutes already added to the clock
+  started: number; // performance.now() when it began
+  holdUntil: number; // stand still until then, while the camera zooms back in from the map
+};
+
+/** Fast-forward factor: 4x, raised for long walks so none takes more than ~4 s of real time. */
+const ffMult = (normalSecs: number) => Math.max(4, normalSecs / 4);
+
 export class WorldScene extends Phaser.Scene {
   map!: MapRenderer;
   player!: Character;
@@ -61,7 +75,7 @@ export class WorldScene extends Phaser.Scene {
 
   private ambient!: Ambient;
   /** Auto-walk (tap an NPC, or pick "Walk" on the map): waypoints in meters. */
-  private walk: { path: Pt[]; label: string; dest: Pt; npc?: Npc; stuck: number; retries: number; total: number } | null = null;
+  private walk: { path: Pt[]; label: string; dest: Pt; npc?: Npc; stuck: number; retries: number; total: number; ff?: FastForward } | null = null;
   private pinch: { d0: number; z0: number } | null = null;
   private tapStart: { x: number; y: number; t: number; id: number } | null = null;
 
@@ -183,6 +197,12 @@ export class WorldScene extends Phaser.Scene {
         this.tapStart = null;
         return;
       }
+      // tapping the screen during a fast-forward walk skips to the end (not the tap that started it)
+      if (this.walk?.ff && !this.overview && !session.busy && performance.now() - this.walk.ff.started > 250) {
+        this.tapStart = null;
+        this.skipWalk();
+        return;
+      }
       this.tapStart = this.overview || session.busy ? null : { x: p.x, y: p.y, t: performance.now(), id: p.id };
     });
     this.input.on('pointermove', () => {
@@ -242,15 +262,64 @@ export class WorldScene extends Phaser.Scene {
     if (!path) { this.stopWalk(); toast('Can’t find a way there from here.', 'bad'); return; }
     // total route length, for the progress bar (keep the original total when re-aiming at a moving NPC)
     const total = Math.max(retries > 0 ? this.walk?.total ?? 0 : 0, this.routeLeft(path));
-    this.walk = { path, label, dest: goal, npc, stuck: 0, retries, total };
-    this.hud.setWalking(label, () => this.stopWalk());
-    this.hud.setWalkProgress(0, total / (session.autoRun ? SPRINT_SPEED : WALK_SPEED));
+    const ff = retries > 0 ? this.walk?.ff : undefined; // a re-route keeps fast-forwarding
+    const wasWalking = !!this.walk;
+    this.walk = { path, label, dest: goal, npc, stuck: 0, retries, total, ff };
+    if (!ff || !wasWalking) this.hud.setWalking(label, () => this.stopWalk(), ff ? () => this.skipWalk() : undefined);
+    this.hud.setWalkProgress(0, total / this.walkSpeed() / (ff?.mult ?? 1));
   }
 
   stopWalk() {
     if (!this.walk) return;
+    this.chargeFastForward(); // cancelled mid-way: the clock pays for the part actually walked
     this.walk = null;
     this.hud.setWalking(null);
+    this.cameras.main.setLerp(0.12, 0.12);
+  }
+
+  private walkSpeed() {
+    return session.autoRun ? SPRINT_SPEED : WALK_SPEED;
+  }
+
+  /** How far along the current walk is, 0..1. */
+  private walkFrac() {
+    const w = this.walk;
+    return w ? Phaser.Math.Clamp(1 - this.routeLeft(w.path) / Math.max(w.total, 0.01), 0, 1) : 0;
+  }
+
+  /** Fast-forward walks don't tick the clock in real time: it's charged by distance covered,
+   *  so the whole walk costs exactly what walking it at normal speed would. */
+  private chargeFastForward(frac = this.walkFrac()) {
+    const ff = this.walk?.ff;
+    if (!ff) return;
+    const due = ff.minutes * Phaser.Math.Clamp(frac, 0, 1);
+    if (due > ff.charged) { session.clock += due - ff.charged; ff.charged = due; }
+  }
+
+  /** "Walk there" from the map: walk the real route at fast-forward (about 4x, never more than
+   *  ~4 s of real time), camera following. The clock advances as if walked at normal speed. */
+  fastForwardWalk(to: Pt, label: string) {
+    const fromMap = this.overview;
+    if (this.overview) this.toggleOverview();
+    this.stopWalk();
+    this.walkTo(to, label);
+    const w = this.walk;
+    if (!w) return; // no route
+    const secs = w.total / this.walkSpeed(); // normal-speed walking time, as the instant walk charges
+    w.ff = { mult: ffMult(secs), minutes: (secs * TIME_SCALE) / 60, charged: 0, secs, started: performance.now(), holdUntil: performance.now() + (fromMap ? 300 : 0) };
+    this.hud.setWalking(label, () => this.stopWalk(), () => this.skipWalk());
+    this.hud.setWalkProgress(0, secs / w.ff.mult);
+    this.cameras.main.setLerp(0.35, 0.35); // keep up with the faster walker
+  }
+
+  /** Tapped the chip or the screen during a fast-forward walk: arrive now, same clock result. */
+  skipWalk() {
+    const w = this.walk;
+    if (!w?.ff || this.traveling) return;
+    const ff = w.ff;
+    this.walk = null;
+    this.hud.setWalking(null);
+    this.arriveAt(w.dest, Math.max(0, ff.minutes - ff.charged), `🚶 Walked to ${w.label} · ${Math.max(1, Math.round(ff.secs))}s skipped`, 120);
   }
 
   /** Meters still to walk along a path, from where the player stands. */
@@ -276,11 +345,16 @@ export class WorldScene extends Phaser.Scene {
     const arrivedNpc = cur.npc && Math.hypot(cur.npc.ch.x - p.x, cur.npc.ch.y - p.y) < INTERACT_RANGE * 0.8;
     if (!cur.path.length || arrivedNpc) {
       if (cur.npc) p.face(cur.npc.ch.x - p.x, cur.npc.ch.y - p.y);
+      if (cur.ff) {
+        this.chargeFastForward(1); // arrived: the rest of the walk's time
+        this.rememberSpot();
+        toast(`🚶 Walked to ${cur.label} · ${Math.max(1, Math.round(cur.ff.secs))}s`, 'good');
+      }
       this.stopWalk();
       return null;
     }
     const left = this.routeLeft(cur.path);
-    this.hud.setWalkProgress(1 - left / Math.max(cur.total, 0.01), left / (session.autoRun ? SPRINT_SPEED : WALK_SPEED));
+    this.hud.setWalkProgress(1 - left / Math.max(cur.total, 0.01), left / this.walkSpeed() / (cur.ff?.mult ?? 1));
     return [cur.path[0][0] - p.x, cur.path[0][1] - p.y];
   }
 
@@ -405,13 +479,15 @@ export class WorldScene extends Phaser.Scene {
   update(_t: number, dms: number) {
     const dt = Math.min(dms / 1000, 0.05);
     if (!session.busy) {
-      session.clock += (dt * TIME_SCALE) / 60;
+      const ff = this.walk?.ff;
+      if (!ff) session.clock += (dt * TIME_SCALE) / 60;
       checkReminders();
-      this.movePlayer(dt);
+      if (ff) this.fastForwardStep(dt, ff);
+      else this.movePlayer(dt);
     } else {
       this.player.moving = false;
     }
-    this.player.update(dt);
+    this.player.update(this.walk?.ff ? dt * 2 : dt); // fast-forward: legs move faster too
     this.updateNpcs(dt);
     this.ambient.update(dt, this.player);
     this.updateOcclusion();
@@ -421,6 +497,18 @@ export class WorldScene extends Phaser.Scene {
     this.updateBadges();
     this.drawArrow();
     this.hud.tick();
+  }
+
+  /** One frame of a fast-forward walk: the normal walk run several times over in sub-steps no bigger
+   *  than a regular frame, so waypoints and collisions behave exactly as at normal speed. */
+  private fastForwardStep(dt: number, ff: FastForward) {
+    if (performance.now() < ff.holdUntil) { this.player.moving = false; return; }
+    const simDt = dt * ff.mult;
+    const n = Math.max(1, Math.ceil(simDt / (1 / 60)));
+    const stamina = session.stamina; // the fast-forward doesn't tire you out any quicker
+    for (let i = 0; i < n && this.walk?.ff === ff; i++) this.movePlayer(simDt / n);
+    session.stamina = stamina;
+    if (this.walk?.ff === ff) this.chargeFastForward();
   }
 
   private movePlayer(dt: number) {
@@ -443,7 +531,8 @@ export class WorldScene extends Phaser.Scene {
     const mag = Math.hypot(dx, dy);
     const buff = performance.now() < session.halalBuffUntil;
     const wantSprint = (k.SHIFT.isDown || this.hud.stick.sprint || session.autoRun) && mag > 0.1;
-    const sprinting = wantSprint && session.stamina > 0.02;
+    // a fast-forward walk keeps the pace it was priced at (run toggle on = running all the way)
+    const sprinting = this.walk?.ff && auto ? session.autoRun : wantSprint && session.stamina > 0.02;
     session.stamina = Phaser.Math.Clamp(session.stamina + (sprinting ? -(buff ? 0.04 : 0.12) : buff ? 0.4 : 0.2) * dt, 0, 1);
     if (mag < 0.1) { this.player.moving = false; return; }
     const sp = (sprinting ? SPRINT_SPEED : WALK_SPEED) * Math.min(1, mag);
@@ -457,7 +546,10 @@ export class WorldScene extends Phaser.Scene {
       // someone's in the way: wait a beat, then re-route; give up after a few tries
       const w = this.walk;
       w.stuck = Math.hypot(p.x - ox, p.y - oy) < sp * dt * 0.3 ? w.stuck + dt : 0;
-      if (w.stuck > 0.8) {
+      if (w.stuck > 0.8 && w.ff && Math.hypot(w.dest[0] - p.x, w.dest[1] - p.y) < 1.5) {
+        // a map pin's spot can sit right by someone standing there (the ALBERT kiosk, the Silver guard): close enough
+        w.path.length = 0;
+      } else if (w.stuck > 0.8) {
         if (w.retries >= 6) { this.stopWalk(); toast('Path blocked. Try walking around.', 'info'); }
         else this.walkTo(w.npc ? this.approachPoint(w.npc) : w.dest, w.label, w.npc, w.retries + 1);
       }
@@ -668,7 +760,8 @@ export class WorldScene extends Phaser.Scene {
       cam.pan(this.player.sprite.x, this.player.sprite.y, 300, 'Sine.easeInOut', true, (_c, prog) => {
         if (prog === 1) {
           cam.setBounds(0, 0, MAP_W * S, MAP_H * S);
-          cam.startFollow(this.player.sprite, true, 0.12, 0.12, 0, 20);
+          const lerp = this.walk?.ff ? 0.35 : 0.12; // keep up with a fast-forward walk
+          cam.startFollow(this.player.sprite, true, lerp, lerp, 0, 20);
         }
       });
     }
@@ -689,7 +782,8 @@ export class WorldScene extends Phaser.Scene {
   private chooseTravel(to: Pt, label: string) {
     const dist = Math.hypot(to[0] - this.player.x, to[1] - this.player.y);
     const minutes = Math.max(1, Math.round(dist / BIKE_SPEED / 60));
-    const secs = Math.max(1, Math.round(dist / (session.autoRun ? SPRINT_SPEED : WALK_SPEED)));
+    const walkSecs = dist / this.walkSpeed();
+    const secs = Math.max(1, Math.round(walkSecs / ffMult(walkSecs))); // real seconds at fast-forward
     this.choosing = true;
     const m = modal('travel-pick');
     const go = (fn: () => void) => { this.choosing = false; m.close(); fn(); };
@@ -697,7 +791,7 @@ export class WorldScene extends Phaser.Scene {
       el('h3', { text: label }),
       el('p', { className: 'fine', text: `${Math.round(dist)} m away` }),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', text: `🚶 Walk there · ~${secs}s`, onClick: () => go(() => this.instantWalk(to, label)) }),
+        el('button', { className: 'primary', text: `🚶 Walk there · ~${secs}s`, onClick: () => go(() => this.fastForwardWalk(to, label)) }),
         el('button', { text: `🚲 Citi Bike · ${minutes} min`, onClick: () => go(() => this.fastTravel(to, label)) }),
       ]),
       el('div', { className: 'btn-row' }, [el('button', { text: 'Back to map', onClick: () => go(() => this.armOverviewTap()) })]),
@@ -834,16 +928,6 @@ export class WorldScene extends Phaser.Scene {
     const dist = Math.hypot(dest[0] - this.player.x, dest[1] - this.player.y);
     const minutes = Math.max(1, Math.round(dist / BIKE_SPEED / 60)); // real meters at real bike speed
     this.arriveAt(dest, minutes, `🚲 Biked to ${label} · ${minutes} min`, 220);
-  }
-
-  /** "Walk there" from the map: arrive right away; the clock jumps ahead by exactly what the walk
-   *  would have cost (the real route at walking or running speed, at the game's time scale). */
-  instantWalk(to: Pt, label: string) {
-    const dest = this.freeSpotNear(to);
-    const path = findPath([this.player.x, this.player.y], dest, (x, y) => !collision.hitsCircle(x, y, PLAYER_RADIUS + 0.05), MAP_W, MAP_H);
-    if (!path) { toast('Can’t find a way there from here.', 'bad'); return; }
-    const secs = this.routeLeft(path) / (session.autoRun ? SPRINT_SPEED : WALK_SPEED);
-    this.arriveAt(dest, (secs * TIME_SCALE) / 60, `🚶 Walked to ${label} · ${Math.max(1, Math.round(secs))}s skipped`, 140);
   }
 
   /** Fade out, put the player at dest, advance the clock, fade back in. */

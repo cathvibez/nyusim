@@ -734,3 +734,7 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
 .walk-eta { font-variant-numeric: tabular-nums; background: rgba(255,255,255,.2); border-radius: 99px; padding: 1px 8px; font-size: 13px; min-width: 34px; text-align: center; }
 .walk-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: rgba(255,255,255,.18); }
 .walk-fill { height: 100%; width: 0; background: #ffd166; transition: width .15s linear; }
+
+/* fast-forward walk from the map: tap the chip to skip ahead */
+.walk-chip.ff { cursor: pointer; pointer-events: auto; }
+.walk-chip.ff .walk-fill { background: linear-gradient(90deg, #ffd166, #ffe9a8); }
