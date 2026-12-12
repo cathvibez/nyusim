@@ -6,6 +6,7 @@
 import { save, addMoney, persist, bumpFriend } from '../../game/state';
 import { el, isTouch } from '../../ui/dom';
 import { Band } from './jazzHands';
+import { KEY_OF, NAME, WHITE, isBlack, buildPiano, midiFromKey } from './keyboard';
 
 /** The real record: Paul Whiteman's Concert Orchestra with George Gershwin at the piano, Victor, June 10 1924.
  *  Public domain (US sound recording published 1924). Digitized by the Library of Congress National Jukebox.
@@ -16,22 +17,12 @@ const RATE = Math.pow(2, -81 / 1200);
 const FALL = 2.2; // seconds a note takes to fall onto its key
 const PERFECT = 0.1, GOOD = 0.24; // forgiving: it's a live 1924 performance, full of rubato
 
-/** Computer-piano layout. C5..C6: bottom row = white keys, top row = black keys. Hold Shift: everything an octave lower. */
-const KEYMAP: Record<string, number> = { a: 72, w: 73, s: 74, e: 75, d: 76, f: 77, t: 78, g: 79, y: 80, h: 81, u: 82, j: 83, k: 84 };
-const LETTER: Record<number, string> = Object.fromEntries(Object.entries(KEYMAP).map(([k, v]) => [v, k.toUpperCase()]));
-const KEY_OF = (m: number) => (m >= 72 ? LETTER[m] : `⇧${LETTER[m + 12]}`);
-const PC = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
-const NAME = (m: number) => PC[m % 12];
-const WHITE = [60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79, 81, 83, 84];
-const BLACK: [number, number][] = [[61, 1], [63, 2], [66, 4], [68, 5], [70, 6], [73, 8], [75, 9], [78, 11], [80, 12], [82, 13]]; // [midi, white index it sits before]
-const isBlack = (m: number) => BLACK.some(([b]) => b === m);
-
 // ---------------------------------------------------------------- the line, from the sheet (bars 1-4)
 //   ① the run   Eb F G A -> Bb      ② the wobble Ab Gb Ab Gb Ab Gb
 //   ③ the fall  F Eb D Db  D Eb E F  ④ the drop  D C Bb A Ab Gb -> F (low)
-const LINE = [75, 77, 79, 81, 82, 80, 78, 80, 78, 80, 78, 77, 75, 74, 73, 74, 75, 76, 77, 74, 72, 70, 69, 68, 66, 65];
-const PART_OF = [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3];
-const PARTS = ['① The run', '② The wobble', '③ The fall', '④ The drop'];
+export const LINE = [75, 77, 79, 81, 82, 80, 78, 80, 78, 80, 78, 77, 75, 74, 73, 74, 75, 76, 77, 74, 72, 70, 69, 68, 66, 65];
+export const PART_OF = [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3];
+export const PARTS = ['① The run', '② The wobble', '③ The fall', '④ The drop'];
 /** Where the line happens in the record (seconds, record time), measured note by note against the sheet:
  *  1) the clarinet, in B-flat  2) Gershwin's piano answers a step lower, in A-flat  3) and again, in G-flat. */
 const STATEMENTS: { shift: number; onsets: number[] }[] = [
@@ -82,21 +73,8 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
 
   // ------------------------------------------------------------ view
   function piano() {
-    const wrap = el('div', { className: 'bo-piano' });
-    const label = (midi: number) => `${isTouch() ? '' : `<kbd class="bo-cap${midi < 72 ? ' low' : ''}">${KEY_OF(midi)}</kbd>`}<span class="bo-name">${NAME(midi)}</span>`;
-    WHITE.forEach((midi) => {
-      const k = el('button', { className: 'bo-key white', html: label(midi) });
-      k.addEventListener('pointerdown', (e) => { e.preventDefault(); press(midi); });
-      keyEls.set(midi, k); wrap.append(k);
-    });
-    BLACK.forEach(([midi, after]) => {
-      const k = el('button', { className: 'bo-key black', html: label(midi) });
-      const bw = (100 / WHITE.length) * 0.64;
-      k.style.width = `${bw}%`;
-      k.style.left = `${(after / WHITE.length) * 100 - bw / 2}%`;
-      k.addEventListener('pointerdown', (e) => { e.preventDefault(); press(midi); });
-      keyEls.set(midi, k); wrap.append(k);
-    });
+    const { wrap, keys } = buildPiano(press);
+    keys.forEach((k, m) => keyEls.set(m, k));
     return wrap;
   }
 
@@ -338,9 +316,8 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
   const stat = (k: string, v: string) => el('div', { className: 'lr-stat' }, [el('b', { text: v }), el('span', { text: k })]);
 
   function onKey(e: KeyboardEvent) {
-    if (e.repeat || e.metaKey || e.ctrlKey) return;
-    const m = KEYMAP[e.key.toLowerCase()];
-    if (m) { e.preventDefault(); press(e.shiftKey ? m - 12 : m); }
+    const m = midiFromKey(e);
+    if (m !== null) { e.preventDefault(); press(m); }
   }
 
   function intro() {

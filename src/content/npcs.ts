@@ -5,6 +5,7 @@ import type { Pt } from '../world/geometry';
 import { say, endTalk, Speaker } from '../ui/dialogue';
 import { save, session, addMoney, bumpFriend, persist } from '../game/state';
 import { toast } from '../ui/dom';
+import { questStep } from '../game/pianoQuest';
 
 /** Hooks the scripts can call back into the game. */
 export interface GameHooks {
@@ -12,6 +13,7 @@ export interface GameHooks {
   openAlbert(): void;
   openLunchRush(): void;
   openJazzHands(): void;
+  openPianoClass(): void;
   openLookalike(): void;
   openSquirrelWhisperer(): void;
   startHeist(): void;
@@ -56,6 +58,7 @@ export const SPEAKERS = {
   teddy: { name: 'Teddy "Two Clocks"', color: '#2d6a4f', emoji: '♞', portrait: 'sprites/portrait_teddy.png' },
   vee: { name: 'Miss Vee', color: '#7b2cbf', emoji: '♛', portrait: 'sprites/portrait_vee.png' },
   prof: { name: 'The Professor', color: '#3d405b', emoji: '♚', portrait: 'sprites/portrait_professor.png' },
+  ivory: { name: 'Prof. Ivory', color: '#6a4c93', emoji: '🎓' },
   piano: { name: 'The Piano Guy', color: '#d4a373', emoji: '🎹', portrait: 'sprites/portrait_piano_guy.png' },
   tiktok: { name: 'Brayden (iced coffee, phone out)', color: '#ff006e', emoji: '📱', portrait: 'sprites/portrait_brayden.png' },
   tourist: { name: 'Tourist Dad', color: '#e76f51', emoji: '📸', portrait: 'sprites/portrait_tourist_dad.png' },
@@ -299,7 +302,33 @@ async function hostTalk(h: GameHooks) {
   if (c === 0) h.openLookalike();
 }
 
+async function ivoryTalk(h: GameHooks) {
+  if (save.piano.prereq?.classDone) {
+    await say(SPEAKERS.ivory, pick([
+      'Office hours are by appointment. The appointment is never. Go practice.',
+      'You passed. Don\'t make it weird. Go find a piano.',
+      'If Piano Guy gives you a hard time, tell him I still have his midterm.',
+    ]));
+    endTalk();
+    return;
+  }
+  const c = await say(SPEAKERS.ivory, questStep() === 'class'
+    ? 'Ah. Sent by the gentleman with the piano by the fountain? He sends me all his strays. MPAP-UE 1601 starts now. Coming?'
+    : 'MPAP-UE 1601, Keyboard for the Terrified. We have one seat left. We always have one seat left.', ['🎹 Take Piano 101 (50 min)', 'Not today']);
+  endTalk();
+  if (c === 0) h.openPianoClass();
+}
+
 async function pianoTalk(h: GameHooks) {
+  const q = questStep();
+  if (q === 'class') {
+    await say(SPEAKERS.piano, pick([
+      '♪ You again. Did you go to Piano 101? Pless Hall, east side. I can see from here you didn\'t.',
+      '♪ Steinhardt is that way. Gershwin is this way. Order matters.',
+    ]));
+  } else if (q === 'practice') {
+    await say(SPEAKERS.piano, '♪ Ivory signed off on you? Okay, okay. Pull up the setlist, tap Rhapsody, and let\'s practice.');
+  }
   await say(SPEAKERS.piano, pick([
     '♪ ...Take requests? Sure. As long as it\'s Clair de Lune or the Interstellar theme. That\'s what everyone asks for anyway.',
     '♪ I rolled this piano here myself. Every day. Uphill both ways. There are no hills in Manhattan, but still.',
@@ -435,7 +464,7 @@ export const STUDENT_LOOKS: Look[] = [
 
 // ---------------------------------------------------------------- definitions
 export function npcDefs(anchors: {
-  silverGuard: Pt; halalCart: Pt; chess: Pt[]; piano: Pt; arch: Pt; kimmel: Pt; bobst: Pt; fountain: Pt;
+  silverGuard: Pt; halalCart: Pt; chess: Pt[]; piano: Pt; arch: Pt; kimmel: Pt; bobst: Pt; fountain: Pt; pless: Pt;
 }): NpcDef[] {
   return [
     {
@@ -473,6 +502,11 @@ export function npcDefs(anchors: {
       art: { kind: 'image', key: 'npc_piano_guy', scale: 1.3 },
       look: { skin: 0xffdbac, hair: 0x6b4423, top: 0x222222, bottom: 0x444444, hairStyle: 'long' },
       barks: ['♪ ♫ ♪', '♫ Clair de Lune again ♫', '♪ ♪'],
+    },
+    {
+      id: 'ivory', name: 'Prof. Ivory', game: '🎓 Piano 101', behavior: 'static', at: () => anchors.pless, speaker: SPEAKERS.ivory, talk: ivoryTalk,
+      look: { skin: 0xc68642, hair: 0xd9d9d9, top: 0x6a4c93, bottom: 0x2e2a3a, hairStyle: 'long' },
+      barks: ['Posture!', 'Curved fingers, people.', 'C is not a suggestion.'],
     },
     {
       id: 'tiktok', name: 'Brayden', behavior: 'chaser', at: () => [anchors.fountain[0] + 18, anchors.fountain[1] - 6], speaker: SPEAKERS.tiktok, talk: tiktokTalk,

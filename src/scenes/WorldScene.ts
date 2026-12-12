@@ -21,6 +21,8 @@ import { openChess } from '../minigames/chess/chessGame';
 import { openAlbert } from '../minigames/albert/albert';
 import { openLunchRush } from '../minigames/lunch/lunchRush';
 import { openJazzHands } from '../minigames/piano/jazzHands';
+import { openPianoClass } from '../minigames/piano/pianoClass';
+import { questStep } from '../game/pianoQuest';
 import { openLookalike } from '../minigames/lookalike/lookalike';
 import { openSquirrelWhisperer } from '../minigames/squirrel/whisperer';
 import { SquirrelHeist } from '../minigames/squirrel/heist';
@@ -81,6 +83,7 @@ export class WorldScene extends Phaser.Scene {
       openAlbert: () => this.runModal((done) => openAlbert(done)),
       openLunchRush: () => this.runModal((done) => openLunchRush(done)),
       openJazzHands: () => this.runModal((done) => openJazzHands(done)),
+      openPianoClass: () => this.runModal((done) => openPianoClass(done)),
       openLookalike: () => this.runModal((done) => openLookalike(done)),
       openSquirrelWhisperer: () => this.runModal((done) => openSquirrelWhisperer(done)),
       startHeist: () => this.heist.start([this.player.x, this.player.y]),
@@ -281,6 +284,7 @@ export class WorldScene extends Phaser.Scene {
     const silver = findBuilding('Silver Center for Arts and Science');
     const kimmel = findBuilding('Helen and Martin Kimmel Center for University Life');
     const bobst = findBuilding('Elmer Holmes Bobst Library');
+    const pless = findBuilding('Joseph and Violet Pless Building');
     const tablesSorted = [...chessTables].sort((a, b) => a[1] - b[1] || a[0] - b[0]);
     const chessSeat = (i: number): Pt => {
       const t = tablesSorted[Math.min(i, tablesSorted.length - 1)] ?? [parkBounds.minX + 25, parkBounds.maxY - 25];
@@ -295,6 +299,7 @@ export class WorldScene extends Phaser.Scene {
       arch: [ac[0], ac[1]] as Pt,
       kimmel: [this.doorOutside(kimmel, 2)[0], parkBounds.maxY - 1.6] as Pt, // park-side curb across from Kimmel
       bobst: this.doorOutside(bobst, 1.3),
+      pless: this.doorOutside(pless, 1.6),
       fountain,
     };
   }
@@ -583,9 +588,20 @@ export class WorldScene extends Phaser.Scene {
     n.def.talk(this.hooks);
   }
 
+  private anchorCache?: ReturnType<WorldScene['anchors']>;
+  /** Side quest guidance: Piano 101 at Pless, then back to the piano to practice. */
+  private questTarget(): Pt | null {
+    if (session.busy || this.overview) return null;
+    const step = questStep();
+    if (step !== 'class' && step !== 'practice') return null;
+    const a = (this.anchorCache ??= this.anchors());
+    return step === 'class' ? a.pless : a.piano;
+  }
+
   private drawArrow() {
     this.arrow.clear();
-    const t = this.race.targetPoint() ?? this.heist.targetPoint();
+    const urgent = this.race.targetPoint() ?? this.heist.targetPoint();
+    const t = urgent ?? this.questTarget();
     if (!t) return;
     const px = this.player.x * S, py = this.player.y * S - this.player.height / 2;
     const ang = Math.atan2(t[1] * S - py, t[0] * S - px);
@@ -593,7 +609,7 @@ export class WorldScene extends Phaser.Scene {
     if (d < 60) return;
     const r = 1.6 * CHAR_SCALE * S;
     const ax = px + Math.cos(ang) * r, ay = py + Math.sin(ang) * r;
-    this.arrow.fillStyle(0xe63946, 0.95);
+    this.arrow.fillStyle(urgent ? 0xe63946 : 0x8900e1, urgent ? 0.95 : 0.8); // red = timed, violet = side quest
     this.arrow.fillTriangle(
       ax + Math.cos(ang) * 14, ay + Math.sin(ang) * 14,
       ax + Math.cos(ang + 2.4) * 10, ay + Math.sin(ang + 2.4) * 10,

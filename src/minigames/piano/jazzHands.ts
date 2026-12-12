@@ -7,8 +7,9 @@
 //   Hard   "Rhapsody in Blue" slow theme (George Gershwin, 1924; from Gershwin's solo-piano version)
 import { save, addMoney, persist, bumpFriend } from '../../game/state';
 import { el, modal, isTouch } from '../../ui/dom';
-import { openBigOpening } from './bigOpening';
-import { Orchestra } from './orchestra';
+import { openBigOpening, LINE, PART_OF, PARTS } from './bigOpening';
+import { runDrill } from './drill';
+import { questStep, startQuest, finishPractice, unlockRhapsody, rhapsodyUnlocked } from '../../game/pianoQuest';
 
 let BEAT = 60 / 126; // set per song
 let SWING = 2 / 3; // where offbeat eighths land (0.5 = straight)
@@ -34,7 +35,9 @@ interface Song {
   level: 'Easy' | 'Medium' | 'Hard';
   bpm: number;
   swing: boolean;
-  backing: 'stride' | 'swing' | 'orchestra';
+  backing: 'stride' | 'swing' | 'orchestra' | 'record';
+  /** Play along with a real recording instead of the synth band. Times are record seconds. */
+  recording?: { url: string; cents: number; length: number; notes: [t: number, midi: number, dur: number][] };
   /** Lanes are assigned by pitch rank within blocks of this many beats. */
   laneBlock: number;
   /** One chord per 4-beat bar, for the whole performance. */
@@ -126,15 +129,30 @@ export const SONGS: Song[] = [
     blurb: 'Syncopated and sneaky: lots of notes land just before the beat.',
   },
   {
-    id: 'rhapsody', title: 'Rhapsody in Blue (slow theme)', credit: 'George Gershwin, 1924', level: 'Hard', bpm: 80, swing: false, backing: 'orchestra', laneBlock: 32,
+    id: 'rhapsody', title: 'Rhapsody in Blue (slow theme)', credit: 'George Gershwin, 1924', level: 'Hard', bpm: 80, swing: false, backing: 'record', laneBlock: 32,
     chords: [...RHAP_CH, ...RHAP_CH], melody: RHAP_MEL,
-    blurb: 'You play the piano, the orchestra swells behind you. Watch for two notes at once.',
+    blurb: 'The big romantic theme, played along with the real 1924 record. Watch for two notes at once.',
+    // Part 2 of the June 1924 Victor record (Whiteman's orchestra, Gershwin at the piano), public domain,
+    // Library of Congress National Jukebox. The disc runs 71 cents sharp; we play it that much slower.
+    // Notes were measured against the record, which differs a little from the published score.
+    recording: { url: 'audio/rhapsody1924_slow.m4a', cents: 71, length: 42.0, notes: [[3.80, 68, 0.58], [4.38, 69, 0.52], [4.90, 64, 0.53], [5.43, 66, 0.52], [5.95, 71, 0.19], [6.14, 75, 0.90], [7.86, 71, 0.50], [8.36, 61, 0.45], [8.81, 63, 0.48], [9.29, 62, 0.43], [9.72, 61, 0.22], [9.94, 63, 0.26], [10.20, 62, 0.49], [10.69, 61, 0.41], [11.10, 63, 0.47], [11.57, 62, 0.24], [11.81, 61, 0.25], [12.06, 63, 0.43], [12.49, 62, 0.47], [12.96, 61, 0.43], [13.39, 63, 0.12], [13.51, 62, 0.34], [13.85, 61, 0.51], [14.36, 63, 0.43], [14.79, 62, 0.45], [15.24, 61, 0.26], [15.50, 56, 1.90], [17.54, 63, 0.50], [18.04, 62, 0.38], [18.42, 61, 0.50], [19.06, 68, 0.36], [19.42, 69, 0.60], [20.02, 64, 0.41], [20.43, 71, 0.45], [20.88, 75, 0.56], [21.44, 56, 1.10], [22.79, 69, 0.55], [23.29, 64, 0.43], [23.72, 66, 0.49], [24.21, 65, 0.44], [24.65, 64, 0.23], [24.88, 66, 0.24], [25.12, 65, 0.48], [25.60, 64, 0.46], [26.06, 66, 0.42], [26.48, 65, 0.24], [26.72, 64, 0.28], [27.00, 66, 0.44], [27.44, 65, 0.44], [27.88, 64, 0.71], [28.59, 65, 0.21], [28.80, 64, 0.46], [29.26, 66, 0.56], [29.82, 65, 0.43], [30.25, 64, 1.20]] },
   },
 ];
+
+const recRate = (song: Song) => Math.pow(2, -(song.recording?.cents ?? 0) / 1200);
 
 function buildChart(song: Song): { notes: Note[]; length: number } {
   BEAT = 60 / song.bpm;
   SWING = song.swing ? 2 / 3 : 0.5;
+  if (song.recording) {
+    // lanes by pitch rank over the whole piece; times converted from record seconds to game seconds
+    const r = song.recording, rate = recRate(song);
+    const pitches = [...new Set(r.notes.map(([, m]) => m))].sort((a, b) => a - b);
+    const lane = (m: number) => Math.min(3, Math.floor((pitches.indexOf(m) * 4) / pitches.length));
+    const notes = r.notes.map(([t, m, d]) => ({ t: t / rate, midi: m, dur: d / rate / BEAT, lane: lane(m) }));
+    notes.sort((a, b) => a.t - b.t || a.lane - b.lane);
+    return { notes, length: r.length / rate + 0.5 };
+  }
   const swung = (b: number) => {
     const whole = Math.floor(b), frac = b - whole;
     return whole + (Math.abs(frac - 0.5) < 1e-6 ? SWING : frac);
@@ -174,14 +192,8 @@ export function chord(name: string) {
 export class Band {
   ctx = new AudioContext();
   master = this.ctx.createGain();
-  /** Real instrument samples; when loaded, strings/horn/bass/clarinet use them instead of the synth. */
-  orch = new Orchestra(this.ctx, this.master);
-  async loadOrchestra() {
-    try { await this.orch.load(); } catch (e) { console.warn('orchestra samples unavailable, using synth', e); }
-  }
-  /** Clarinet line (sampled, or a soft triangle if samples are missing). */
+  /** Clarinet-ish line: a soft triangle. */
   clarinet(midi: number, at: number, dur: number, vel = 0.06) {
-    if (this.orch.ready) { this.orch.play('cl', midi, at, dur, vel * 3.2, 0.02, 0.12); return; }
     const o = this.ctx.createOscillator();
     o.type = 'triangle';
     o.frequency.value = midiHz(midi);
@@ -235,7 +247,6 @@ export class Band {
   }
   /** Bowed strings: detuned saws, slow attack, soft lowpass. */
   strings(midi: number, at: number, dur: number, vel = 0.05) {
-    if (this.orch.ready) { this.orch.play(midi < 55 ? 'vc' : 'vln', midi, at, dur, vel * 3.2, Math.min(0.35, dur * 0.25), 0.5); return; }
     const f = midiHz(midi);
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0, at);
@@ -264,7 +275,6 @@ export class Band {
   }
   /** Warm horn swell (filtered square), for big moments. */
   horn(midi: number, at: number, dur: number, vel = 0.035) {
-    if (this.orch.ready) { this.orch.play('hn', midi, at, dur, vel * 4.5, Math.min(0.4, dur * 0.4), 0.4); return; }
     const o = this.ctx.createOscillator();
     o.type = 'square';
     o.frequency.value = midiHz(midi);
@@ -282,11 +292,7 @@ export class Band {
     o.stop(at + dur + 0.4);
   }
   /** Upright/orchestral bass: a round sine with a little bite. */
-  bass(midi: number, at: number, dur: number, vel = 0.32, sampled = true) {
-    if (sampled && this.orch.ready) {
-      this.orch.play('vc', midi, at, dur, vel * 0.6, 0.04, 0.3);
-      vel *= 0.4; // keep a little synth weight under the cellos
-    }
+  bass(midi: number, at: number, dur: number, vel = 0.32) {
     const f = midiHz(midi);
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0, at);
@@ -398,12 +404,15 @@ export class Band {
 }
 
 // ---------------------------------------------------------------- game
+const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+
 export function openJazzHands(onDone: () => void) {
   let band: Band | null = null;
   let raf = 0;
   let t0 = 0;
   let song = SONGS[0];
   let stopOpening: (() => void) | null = null;
+  let stopDrill: (() => void) | null = null;
   let chart = buildChart(song);
   let next = 0; // index of first note not yet judged
   let score = 0, combo = 0, maxCombo = 0, perfect = 0, good = 0, miss = 0;
@@ -415,8 +424,9 @@ export function openJazzHands(onDone: () => void) {
     document.removeEventListener('keydown', onKey);
     band?.close();
     stopOpening?.();
+    stopDrill?.();
     onDone();
-  }, { inPlay: () => running || stopOpening !== null });
+  }, { inPlay: () => running || stopOpening !== null || stopDrill !== null });
   card.classList.add('jazz-card');
 
   const intro = () => {
@@ -434,12 +444,13 @@ export function openJazzHands(onDone: () => void) {
       ]),
       el('div', { className: 'jz-songs' }, SONGS.map((sg) => {
         const best = save.piano.songs?.[sg.id];
-        return el('button', { className: `jz-song lvl-${sg.level.toLowerCase()}`, onClick: () => { song = sg; if (sg.id === 'rhapsody') rhapsodyModes(); else start(); } }, [
-          el('span', { className: 'jz-lvl', text: sg.level }),
+        const locked = sg.id === 'rhapsody' && !rhapsodyUnlocked();
+        return el('button', { className: `jz-song lvl-${sg.level.toLowerCase()}${locked ? ' locked' : ''}`, onClick: () => { song = sg; if (sg.id === 'rhapsody') (locked ? rhapsodyLocked() : rhapsodyModes()); else start(); } }, [
+          el('span', { className: 'jz-lvl', text: locked ? '🔒 Locked' : sg.level }),
           el('b', { text: sg.title }),
           el('small', { text: sg.credit }),
-          el('span', { className: 'jz-blurb', text: sg.blurb }),
-          el('span', { className: 'jz-best', text: best ? `Best: ${best}` : 'Not played yet' }),
+          el('span', { className: 'jz-blurb', text: locked ? 'Piano Guy has concerns about you and Gershwin.' : sg.blurb }),
+          el('span', { className: 'jz-best', text: locked ? '🎓 Prereq: Piano 101' : best ? `Best: ${best}` : 'Not played yet' }),
         ]);
       })),
       el('p', { className: 'fine', text: '🔊 Sound on! Played live by your browser. All three tunes are public domain.' }),
@@ -447,6 +458,91 @@ export function openJazzHands(onDone: () => void) {
         el('button', { text: 'Maybe later', onClick: close }),
       ]),
     );
+  };
+
+  /** Rhapsody is locked until the side quest is done: Piano 101, then practice. */
+  const rhapsodyLocked = () => {
+    const step = questStep();
+    const pg = (html: string) => el('p', { html: `<b>Piano Guy:</b> ${html}` });
+    const back = el('button', { text: 'Back', onClick: intro });
+    const head = el('div', { className: 'jz-brief' }, [
+      el('img', { className: 'jz-pg', attrs: { src: 'sprites/portrait_piano_guy.png', alt: 'Piano Guy' } }),
+      el('h2', { text: 'Rhapsody in Blue 🔒' }),
+    ]);
+    const steps = el('ol', { className: 'quest-steps' }, [
+      el('li', { className: save.piano.prereq?.classDone ? 'done' : 'cur', html: '🎓 Take <b>Piano 101</b> at Steinhardt (Pless Hall, east side of the park)' }),
+      el('li', { className: save.piano.prereq?.practiceDone ? 'done' : save.piano.prereq?.classDone ? 'cur' : '', html: '🎼 Practice the opening line here, at your own pace' }),
+      el('li', { html: '🎆 Play Gershwin with Piano Guy' }),
+    ]);
+    if (step === 'not-started') {
+      card.replaceChildren(head,
+        pg('"Whoa, whoa, whoa. <i>Rhapsody in Blue?</i> You? Gershwin wrote that in three weeks. It took you three weeks to return a library book."'),
+        pg('"That piece has a prereq, my friend. Go take <b>Piano 101</b> at Steinhardt. Learn where C lives. Then come back and practice. <i>Then</i> we talk."'),
+        el('p', { className: 'fine', text: '📌 New side quest: Prereq: Piano 101. Added to your phone’s Reminders.' }),
+        steps,
+        el('div', { className: 'btn-row' }, [
+          el('button', { className: 'primary', text: 'Fine. Where’s Steinhardt?', onClick: () => { startQuest(); rhapsodyLocked(); } }),
+          back,
+        ]),
+      );
+      return;
+    }
+    if (step === 'class') {
+      card.replaceChildren(head,
+        pg(pick([
+          '"Pless Hall. East side of the park, past Silver. Piano 101. Go. I’ll be here. I’m always here."',
+          '"Did you take the class? No? I can tell. You’re holding the bench like it owes you money."',
+          '"Steinhardt first. I’m not letting you Gershwin without a license."',
+        ])),
+        steps,
+        el('div', { className: 'btn-row' }, [el('button', { className: 'primary', attrs: { disabled: '' }, text: '🎼 Practice (take Piano 101 first)' }), back]),
+      );
+      return;
+    }
+    if (step === 'return') { unlockRhapsody(); rhapsodyModes(); return; }
+    // step === 'practice'
+    card.replaceChildren(head,
+      pg('"Ivory sent you? Ha. She still makes everyone do E♭ F G A B♭, huh. Okay. That’s the start of it. Let’s learn the whole line, one note at a time. No band, no pressure. Well, some pressure. Tourists are watching."'),
+      steps,
+      el('div', { className: 'btn-row' }, [el('button', { className: 'primary', text: '🎼 Practice the opening ▶', onClick: practice }), back]),
+    );
+  };
+
+  /** The practice room: the whole Big Opening line, part by part, at your own pace. */
+  const practice = () => {
+    const host = el('div', { className: 'drill' });
+    card.replaceChildren(el('h2', { text: '🎼 Practice: The Big Opening' }), host);
+    const part = (p: number) => LINE.map((m, i) => [m, i] as const).filter(([, i]) => PART_OF[i] === p).map(([m]) => m);
+    const say = [
+      '"The run. You know this one, Ivory taught you. E♭ F G A, up to B♭."',
+      '"The wobble. A♭, G♭, back and forth, like the subway platform at rush hour."',
+      '"The fall, then a little bounce back up. F E♭ D D♭, then D E♭ E F."',
+      '"The drop. All the way down to low F. Hold Shift for the low keys."',
+    ];
+    stopDrill = runDrill(host, {
+      speaker: 'Piano Guy',
+      oops: ['That’s jazz. Not the right jazz, but jazz.', 'Gershwin felt that one. In his grave.', 'Closer! No. Farther. Hm.'],
+      steps: [0, 1, 2, 3].map((p) => ({ say: say[p], notes: part(p), tags: part(p).map(() => PARTS[p]) })),
+      onDone: () => {
+        stopDrill?.(); stopDrill = null;
+        finishPractice();
+        unlockRhapsody();
+        card.replaceChildren(
+          el('div', { className: 'jz-brief' }, [
+            el('img', { className: 'jz-pg', attrs: { src: 'sprites/portrait_piano_guy.png', alt: 'Piano Guy' } }),
+            el('div', {}, [
+              el('h2', { text: '🎆 Rhapsody unlocked' }),
+              el('p', { html: '<b>Piano Guy:</b> "Look at you. Steinhardt-certified. Okay, maestro, the bench is yours. And the real thing? That’s Gershwin himself on the record, 1924. Try to keep up."' }),
+            ]),
+          ]),
+          el('p', { className: 'fine', text: '✅ Side quest complete: Prereq: Piano 101' }),
+          el('div', { className: 'btn-row' }, [
+            el('button', { className: 'primary', text: 'Play Rhapsody in Blue ▶', onClick: rhapsodyModes }),
+            el('button', { text: 'Back to the setlist', onClick: intro }),
+          ]),
+        );
+      },
+    });
   };
 
   /** Rhapsody has two ways to play it. */
@@ -459,7 +555,7 @@ export function openJazzHands(onDone: () => void) {
         el('button', { className: 'jz-song lvl-hard', onClick: start }, [
           el('span', { className: 'jz-lvl', text: 'Lanes' }),
           el('b', { text: '🌙 The Slow Theme' }),
-          el('span', { className: 'jz-blurb', text: 'The big romantic melody. Falling notes, you play the piano, the orchestra swells.' }),
+          el('span', { className: 'jz-blurb', text: 'The big romantic melody, on the real 1924 record. Falling notes, Whiteman’s orchestra swells.' }),
           el('span', { className: 'jz-best', text: best.rhapsody ? `Best: ${best.rhapsody}` : 'Not played yet' }),
         ]),
         el('button', { className: 'jz-song lvl-hard', onClick: () => { stopOpening = openBigOpening(card, () => { stopOpening = null; intro(); }); } }, [
@@ -503,9 +599,26 @@ export function openJazzHands(onDone: () => void) {
     ctx2d.scale(dpr, dpr);
     band?.close();
     band = new Band();
-    if (song.backing === 'orchestra') {
-      const b = band;
-      void b.loadOrchestra().then(() => { if (band !== b) return; t0 = b.ctx.currentTime + 0.25; b.scheduleBacking(song, t0); running = true; raf = requestAnimationFrame(frame); });
+    if (song.recording) {
+      const b = band, rec = song.recording;
+      judgeEl.textContent = '📻 Dropping the needle...';
+      judgeEl.className = 'jz-judge show';
+      fetch(rec.url)
+        .then((r) => { if (!r.ok) throw new Error(`recording: ${r.status}`); return r.arrayBuffer(); })
+        .then((raw) => b.ctx.decodeAudioData(raw))
+        .then((buf) => {
+          if (band !== b) return; // closed while loading
+          judgeEl.className = 'jz-judge';
+          const src = b.ctx.createBufferSource();
+          src.buffer = buf;
+          src.playbackRate.value = recRate(song);
+          src.connect(b.ctx.destination);
+          t0 = b.ctx.currentTime + 0.3;
+          src.start(t0);
+          running = true;
+          raf = requestAnimationFrame(frame);
+        })
+        .catch((e) => { console.warn(e); judgeEl.textContent = '📻 Couldn’t load the record. Try again.'; });
       return;
     }
     t0 = band.ctx.currentTime + 0.25;
@@ -584,7 +697,7 @@ export function openJazzHands(onDone: () => void) {
     }
     // beat lines (swing grid feel)
     const beatNow = now / BEAT;
-    for (let b = Math.floor(beatNow) - 1; b < beatNow + FALL / BEAT + 1; b++) {
+    for (let b = Math.floor(beatNow) - 1; !song.recording && b < beatNow + FALL / BEAT + 1; b++) {
       const y = hitY - ((b * BEAT - now) / FALL) * hitY;
       if (y < 0 || y > h) continue;
       c.fillStyle = b % 4 === 0 ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.07)';
