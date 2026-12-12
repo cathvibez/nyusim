@@ -656,3 +656,81 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
 .drill-progress span.ok { background: var(--green); color: #fff; }
 .drill-progress span.cur { background: var(--violet); color: #fff; }
 .drill .bo-piano { margin-top: 4px; }
+
+/* ================================================================ phone polish
+   Phones and tablets (coarse pointer): mini-games go full screen, the smallest text gets bigger,
+   and the run toggle is unmistakable. Kept at the end so it wins over the rules above. */
+
+/* Run toggle: OFF is dark and greyed, ON is bright orange with a ring. */
+.run-btn:not(.on), .sprint-btn:not(.on) { color: #8a8496; }
+.run-btn:not(.on) { background: #ece7f1; }
+.controls-card .run-btn:not(.on) { background: #ece7f1; }
+.run-btn.on, .controls-card .run-btn.on { background: #f4a261; border-color: #c4501f; box-shadow: 0 0 0 3px rgba(231,111,81,.35); }
+.sprint-btn:not(.on) { background: rgba(46,42,58,.72) !important; box-shadow: 0 0 0 2px rgba(255,255,255,.5); }
+.sprint-btn:not(.on) .rb-icon { filter: grayscale(1); opacity: .7; }
+.sprint-btn:not(.on) .rb-label { color: #fff; }
+.sprint-btn.on .rb-label { color: #2e2346; }
+
+@media (pointer: coarse) {
+  /* mini-games fill the screen; the Quit button keeps its corner */
+  .modal-backdrop.has-quit, .modal-backdrop.jazz, .modal-backdrop.piano-class { padding: 0; place-items: stretch; }
+  .modal-backdrop.has-quit .modal-card, .modal-backdrop.jazz .modal-card, .modal-backdrop.piano-class .modal-card {
+    width: 100% !important; max-width: 100% !important; height: 100vh; height: 100dvh; max-height: none !important;
+    border: none; border-radius: 0; box-shadow: none; transform: none;
+    padding: calc(58px + var(--safe-t)) calc(10px + var(--safe-r)) calc(10px + var(--safe-b)) calc(10px + var(--safe-l));
+  }
+  .modal-backdrop.has-quit .quit-btn { top: calc(10px + var(--safe-t)); right: calc(10px + var(--safe-r)); }
+
+  /* The Big Opening while playing: the falling notes take whatever room the piano leaves */
+  .modal-card.bo-playing { display: flex; flex-direction: column; }
+  .bo-playing .bo-head { flex: none; }
+  .bo-playing .bo-stage { flex: 1 1 auto; height: auto; min-height: 110px; }
+  .bo-playing .bo-parts { flex: none; }
+  .bo-playing .bo-piano { flex: none; height: min(190px, 30dvh); }
+
+  /* bigger small print */
+  .fine, .pause-card .fine, .dash-notif .fine, .set-hint, .lr-keys, .lr-stat span, .jz-song small, .jz-blurb,
+  .bo-chunk span, .rem-widget small, .rem-chip, .alb-day, .phone-status, .app-label { font-size: 14px; }
+  .lr-lbl, .jz-best, .jz-lvl, .bo-parts span, .bo-banner small, .rem-text small, .rem-widget-k, .class-code,
+  .drill-tag, .drill-progress span, .alb-msg b, .pause-badge, .dash-zone.mid, .la-from, .alb-logo span { font-size: 13px; }
+  .bo-key .bo-name { font-size: 14px; }
+  .sprint-btn .rb-label { font-size: 11px; }
+  .attribution { font-size: 10px; }
+  .bo-banner { font-size: 15px; }
+  .bo-guide, .bo-head { font-size: 16px; }
+}
+
+/* phone held sideways: little height, so trim the chrome */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .modal-backdrop.has-quit .modal-card, .modal-backdrop.jazz .modal-card, .modal-backdrop.piano-class .modal-card { padding-top: calc(8px + var(--safe-t)); }
+  .modal-backdrop.has-quit .modal-card > :first-child { padding-right: 96px; } /* clear of the Quit button */
+  .bo-playing .bo-head { margin-bottom: 4px; }
+  .bo-playing .bo-piano { height: min(150px, 38dvh); }
+}
+@media (pointer: coarse) and (max-width: 500px) { .bo-key.black .bo-name { font-size: 10px; letter-spacing: -.04em; } }
+
+/* Piano screens on an upright phone: show the game rotated 90° so the player turns the phone.
+   (Web pages can't lock orientation on iPhone.) If the phone auto-rotates, the viewport goes
+   landscape and the normal sideways layout above takes over. The Big Opening measures with
+   offsets, not getBoundingClientRect, so falling notes still land on the keys. */
+@media (pointer: coarse) and (orientation: portrait) {
+  .modal-backdrop.piano-class, .modal-backdrop:has(.bo-piano), .modal-backdrop:has(.bo-results) {
+    inset: auto; top: 0; left: 0; width: 100vh; width: 100dvh; height: 100vw;
+    transform-origin: 0 0; transform: rotate(90deg) translateY(-100%);
+  }
+  .modal-backdrop.piano-class .modal-card, .modal-backdrop:has(.bo-piano) .modal-card, .modal-backdrop:has(.bo-results) .modal-card {
+    height: 100%; /* the notch is now on the left edge, the home bar on the right */
+    padding: 8px calc(10px + var(--safe-b)) 10px calc(10px + var(--safe-t));
+  }
+  .modal-backdrop.piano-class .quit-btn, .modal-backdrop:has(.bo-piano) .quit-btn, .modal-backdrop:has(.bo-results) .quit-btn { top: 8px; right: calc(10px + var(--safe-b)); }
+  .modal-backdrop.piano-class .modal-card > :first-child, .modal-backdrop:has(.bo-piano) .modal-card > :first-child, .modal-backdrop:has(.bo-results) .modal-card > :first-child { padding-right: 96px; }
+  .modal-backdrop:has(.bo-piano) .bo-playing .bo-head { margin-bottom: 4px; }
+  .modal-backdrop:has(.bo-piano) .bo-playing .bo-piano { height: min(150px, 38vw); }
+  .modal-backdrop:has(.bo-piano) .bo-key.black .bo-name { font-size: 13px; letter-spacing: 0; }
+}
+
+/* walking chip: progress bar along the bottom + seconds left */
+.walk-chip { position: absolute; overflow: hidden; padding-bottom: 9px; }
+.walk-eta { font-variant-numeric: tabular-nums; background: rgba(255,255,255,.2); border-radius: 99px; padding: 1px 8px; font-size: 13px; min-width: 34px; text-align: center; }
+.walk-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: rgba(255,255,255,.18); }
+.walk-fill { height: 100%; width: 0; background: #ffd166; transition: width .15s linear; }

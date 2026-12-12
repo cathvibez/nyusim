@@ -59,7 +59,7 @@ export class Hud {
     if (!this.runBtn) return;
     this.runBtn.classList.toggle('on', session.autoRun);
     this.runBtn.innerHTML = isTouch()
-      ? `<span class="rb-icon">🏃</span><span class="rb-label">${session.autoRun ? 'RUNNING' : 'RUN'}</span>`
+      ? `<span class="rb-icon">🏃</span><span class="rb-label">${session.autoRun ? 'RUNNING' : 'RUN OFF'}</span>`
       : `🏃 <b>${session.autoRun ? 'Running: ON' : 'Run: OFF'}</b>`;
   }
 
@@ -128,15 +128,29 @@ export class Hud {
   }
 
   private walkChip: HTMLElement | null = null;
+  private walkFill: HTMLElement | null = null;
+  private walkEta: HTMLElement | null = null;
 
   /** "Walking to X" chip with a cancel button; pass null to hide. */
   setWalking(label: string | null, onCancel?: () => void) {
     this.walkChip?.remove();
-    this.walkChip = null;
+    this.walkChip = this.walkFill = this.walkEta = null;
     if (!label) return;
     const x = el('button', { text: '✕', attrs: { 'aria-label': 'Stop walking' }, onClick: () => onCancel?.() });
-    this.walkChip = el('div', { className: 'walk-chip' }, [el('span', { text: `🚶 ${label}` }), x]);
+    this.walkFill = el('div', { className: 'walk-fill' });
+    this.walkEta = el('span', { className: 'walk-eta' });
+    this.walkChip = el('div', { className: 'walk-chip' }, [
+      el('span', { text: `🚶 ${label}` }), this.walkEta, x,
+      el('div', { className: 'walk-bar' }, [this.walkFill]),
+    ]);
     uiRoot.append(this.walkChip);
+  }
+
+  /** Fills the walking chip's bar (0..1) and shows the seconds left. */
+  setWalkProgress(frac: number, secsLeft: number) {
+    if (!this.walkFill || !this.walkEta) return;
+    this.walkFill.style.width = `${Math.round(Math.min(1, Math.max(0, frac)) * 100)}%`;
+    this.walkEta.textContent = `${Math.max(0, Math.ceil(secsLeft))}s`;
   }
 
   setVisible(v: boolean) {
