@@ -1,3 +1,4 @@
+import { COLLECTIBLES, foundCount, isFound, SET_TITLE } from '../content/collectibles';
 // The in-game phone: hub for mini-games, stats and help.
 import { el, modal } from './dom';
 import { save, session, resetSave, fmtClock } from '../game/state';
@@ -46,6 +47,7 @@ export function openPhone(apps: PhoneApps) {
     app('🗺️', 'Map & Bike', '#2a9d8f', () => { close(); apps.map(); });
     const late = overdueCount();
     app('🔔', 'Reminders', '#ffb703', remindersPage, late ? String(late) : undefined);
+    app('🧳', 'Lost & Found', '#8d6e63', lostFound, foundCount() ? `${foundCount()}/${COLLECTIBLES.length}` : undefined);
     app('📊', 'Stats', '#f4a261', stats);
     app('❓', 'How to play', '#457b9d', help);
     app('⚙️', 'Settings', '#6c757d', settings);
@@ -130,6 +132,24 @@ export function openPhone(apps: PhoneApps) {
     ` }));
   };
 
+  const lostFound = () => {
+    const n = foundCount(), total = COLLECTIBLES.length;
+    const body = el('div', { className: 'phone-body lost' });
+    body.append(el('p', { className: 'lost-head', text: n === total ? `🏅 ${total} / ${total} · ${SET_TITLE}` : `Found ${n} / ${total}` }));
+    if (!n) body.append(el('p', { className: 'fine', text: 'Things people lost around the Square. Some glint, some really don’t. Walk over one to pick it up.' }));
+    for (const c of COLLECTIBLES) {
+      const got = isFound(c.id);
+      body.append(el('div', { className: `lost-item${got ? ' got' : ''}` }, [
+        el('div', { className: 'lost-emoji', text: got ? c.emoji : '❔' }),
+        el('div', {}, [
+          el('b', { text: got ? c.name : `??? ${c.tier === 'hard' ? '· hard' : ''}` }),
+          el('small', { text: got ? c.fact : c.hint }),
+        ]),
+      ]));
+    }
+    page('Lost & Found', body);
+  };
+
   const help = () => {
     page('How to play', el('div', { className: 'phone-body', html: `
       <p><b>Move:</b> WASD / arrows, or the joystick on mobile. <b>Shift</b> or 🏃 to sprint (uses stamina).</p>
@@ -137,6 +157,7 @@ export function openPhone(apps: PhoneApps) {
       <p><b>♟️ Chess:</b> the hustlers in the southwest corner of the park play for money.</p>
       <p><b>⏱️ Next Class:</b> race across the Square before the clock hits :00. Dodge tourists and TikTokers. Sami's halal boosts your sprint.</p>
       <p><b>🗓️ Albert:</b> log in at Bobst (or from here) and survive registration day.</p>
+      <p><b>🧳 Lost &amp; Found:</b> 8 things are hidden around the Square, some behind buildings. Walk over one to grab it.</p>
       <p><b>🔔 Reminders:</b> jot to-dos with an in-game time and your phone pings you when it's due. Suggested tasks check themselves off.</p>
       <p class="fine">Fan-made and unofficial. Not affiliated with New York University. Map data © OpenStreetMap contributors (ODbL). Pixel sprites: custom Nano Banana set · Rhapsody in Blue recording: Paul Whiteman Concert Orchestra with George Gershwin, 1924 (public domain, Library of Congress National Jukebox). All characters are fictional.</p>
     ` }));

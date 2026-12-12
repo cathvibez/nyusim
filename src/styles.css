@@ -738,3 +738,11 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
 /* fast-forward walk from the map: tap the chip to skip ahead */
 .walk-chip.ff { cursor: pointer; pointer-events: auto; }
 .walk-chip.ff .walk-fill { background: linear-gradient(90deg, #ffd166, #ffe9a8); }
+
+/* ---- Lost & Found (phone app) */
+.lost .lost-head { font-weight: 700; font-size: 16px; margin: 0 0 8px; }
+.lost-item { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid rgba(0,0,0,0.08); }
+.lost-item .lost-emoji { font-size: 24px; width: 32px; text-align: center; flex: none; filter: grayscale(1); opacity: 0.6; }
+.lost-item.got .lost-emoji { filter: none; opacity: 1; }
+.lost-item b { display: block; font-size: 14px; }
+.lost-item small { display: block; font-size: 13px; opacity: 0.75; line-height: 1.35; }

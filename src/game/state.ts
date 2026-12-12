@@ -21,6 +21,8 @@ export interface SaveData {
   flags: Record<string, boolean>;
   /** Phone Reminders app to-dos. */
   reminders?: Reminder[];
+  /** Lost & Found collectibles: id -> timestamp first found. */
+  collectibles?: Record<string, number>;
   settings: Settings;
   /** Where the player was standing and what time it was, so a reload resumes in place. */
   spot?: { x: number; y: number; clock: number };
