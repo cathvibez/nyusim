@@ -59,7 +59,7 @@ export class Hud {
     if (!this.runBtn) return;
     this.runBtn.classList.toggle('on', session.autoRun);
     this.runBtn.innerHTML = isTouch()
-      ? `<span class="rb-icon">🏃</span><span class="rb-label">${session.autoRun ? 'RUNNING' : 'RUN'}</span>`
+      ? `<span class="rb-icon">🏃</span><span class="rb-label">${session.autoRun ? 'RUNNING' : 'RUN OFF'}</span>`
       : `🏃 <b>${session.autoRun ? 'Running: ON' : 'Run: OFF'}</b>`;
   }
 

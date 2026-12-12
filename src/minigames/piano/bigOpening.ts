@@ -64,7 +64,22 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
     try { src?.stop(); } catch { /* already stopped */ }
     src = null;
     band?.close(); band = null;
+    resizeObs.disconnect();
+    card.classList.remove('bo-playing');
   };
+
+  /** Size the canvas's backing store to its box, and again whenever the box changes
+   *  (the stage flexes on phones, and the phone can rotate mid-song). */
+  const resizeObs = new ResizeObserver(() => fitCanvas());
+  function fitCanvas() {
+    if (!canvas.isConnected) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const r = canvas.getBoundingClientRect();
+    canvas.width = r.width * dpr;
+    canvas.height = r.height * dpr;
+    ctx2d = canvas.getContext('2d')!;
+    ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
 
   /** What the player hears right now (audio clock minus output latency). */
   const heard = () => (band ? band.ctx.currentTime - (band.ctx.outputLatency || band.ctx.baseLatency || 0) : 0);
@@ -103,12 +118,9 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
       parts,
       pianoEl = piano(),
     );
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const r = canvas.getBoundingClientRect();
-    canvas.width = r.width * dpr;
-    canvas.height = r.height * dpr;
-    ctx2d = canvas.getContext('2d')!;
-    ctx2d.scale(dpr, dpr);
+    card.classList.add('bo-playing'); // phones: the falling-notes stage fills the screen
+    fitCanvas();
+    resizeObs.observe(canvas);
     head.innerHTML = '<b>🎆 The Big Opening</b><span></span>';
     band = new Band();
     const b = band;
@@ -331,6 +343,7 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
         el('li', { html: 'It’s a live performance from 1924, so the tempo breathes. Follow the falling notes, not a beat. Misses never stop the music.' }),
       ]),
       el('div', { className: 'bo-preview' }, [piano()]),
+      el('p', { className: 'bo-rotate', text: '📱↔️ Turn your phone sideways for bigger keys.' }),
       el('p', { className: 'fine', text: 'Recording: Paul Whiteman Concert Orchestra with George Gershwin, Victor 55225, 1924. Public domain; digitized by the Library of Congress National Jukebox.' }),
       el('div', { className: 'btn-row' }, [
         el('button', { className: 'primary', text: 'Start the show ▶', onClick: () => { void fetchRecord().catch(() => {}); begin(); } }),
