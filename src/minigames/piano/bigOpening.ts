@@ -74,9 +74,9 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
   function fitCanvas() {
     if (!canvas.isConnected) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const r = canvas.getBoundingClientRect();
-    canvas.width = r.width * dpr;
-    canvas.height = r.height * dpr;
+    // layout sizes, not getBoundingClientRect: on an upright phone the whole game is rotated 90°
+    canvas.width = canvas.clientWidth * dpr;
+    canvas.height = canvas.clientHeight * dpr;
     ctx2d = canvas.getContext('2d')!;
     ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
@@ -93,11 +93,18 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
     return wrap;
   }
 
+  /** Distance from the page's left edge in layout pixels. Ignores CSS transforms (unlike
+   *  getBoundingClientRect), so it stays right when the game is shown rotated on an upright phone. */
+  function layoutLeft(e: HTMLElement) {
+    let x = 0;
+    for (let n: HTMLElement | null = e; n; n = n.offsetParent as HTMLElement | null) x += n.offsetLeft;
+    return x;
+  }
+
   /** Key center/width in canvas pixels, read from the DOM so notes land exactly on the key. */
   function keyGeom(midi: number) {
-    const k = keyEls.get(midi)!.getBoundingClientRect();
-    const c = canvas.getBoundingClientRect();
-    return { x: k.left - c.left + k.width / 2, w: k.width };
+    const k = keyEls.get(midi)!;
+    return { x: layoutLeft(k) - layoutLeft(canvas) + k.offsetWidth / 2, w: k.offsetWidth };
   }
 
   // ------------------------------------------------------------ the record
@@ -309,7 +316,7 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
     }[grade];
     stopAll();
     card.replaceChildren(
-      el('div', { className: 'jz-brief' }, [
+      el('div', { className: 'jz-brief bo-results' }, [
         el('img', { className: 'jz-pg', attrs: { src: 'sprites/portrait_piano_guy.png', alt: 'Piano Guy' } }),
         el('div', {}, [el('h2', { html: perfectCombos === 3 ? '🎆 RHAPSODY!' : `Grade <span class="jz-grade g-${grade}">${grade}</span>` }), el('p', { html: `<b>Piano Guy:</b> "${line}"` })]),
       ]),
@@ -343,7 +350,6 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
         el('li', { html: 'It’s a live performance from 1924, so the tempo breathes. Follow the falling notes, not a beat. Misses never stop the music.' }),
       ]),
       el('div', { className: 'bo-preview' }, [piano()]),
-      el('p', { className: 'bo-rotate', text: '📱↔️ Turn your phone sideways for bigger keys.' }),
       el('p', { className: 'fine', text: 'Recording: Paul Whiteman Concert Orchestra with George Gershwin, Victor 55225, 1924. Public domain; digitized by the Library of Congress National Jukebox.' }),
       el('div', { className: 'btn-row' }, [
         el('button', { className: 'primary', text: 'Start the show ▶', onClick: () => { void fetchRecord().catch(() => {}); begin(); } }),

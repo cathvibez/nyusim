@@ -61,7 +61,7 @@ export class WorldScene extends Phaser.Scene {
 
   private ambient!: Ambient;
   /** Auto-walk (tap an NPC, or pick "Walk" on the map): waypoints in meters. */
-  private walk: { path: Pt[]; label: string; dest: Pt; npc?: Npc; stuck: number; retries: number } | null = null;
+  private walk: { path: Pt[]; label: string; dest: Pt; npc?: Npc; stuck: number; retries: number; total: number } | null = null;
   private pinch: { d0: number; z0: number } | null = null;
   private tapStart: { x: number; y: number; t: number; id: number } | null = null;
 
@@ -240,14 +240,24 @@ export class WorldScene extends Phaser.Scene {
     const goal = this.freeSpotNear(dest);
     const path = findPath([this.player.x, this.player.y], goal, (x, y) => !collision.hitsCircle(x, y, PLAYER_RADIUS + 0.05), MAP_W, MAP_H);
     if (!path) { this.stopWalk(); toast('Can’t find a way there from here.', 'bad'); return; }
-    this.walk = { path, label, dest: goal, npc, stuck: 0, retries };
+    // total route length, for the progress bar (keep the original total when re-aiming at a moving NPC)
+    const total = Math.max(retries > 0 ? this.walk?.total ?? 0 : 0, this.routeLeft(path));
+    this.walk = { path, label, dest: goal, npc, stuck: 0, retries, total };
     this.hud.setWalking(label, () => this.stopWalk());
+    this.hud.setWalkProgress(0, total / (session.autoRun ? SPRINT_SPEED : WALK_SPEED));
   }
 
   stopWalk() {
     if (!this.walk) return;
     this.walk = null;
     this.hud.setWalking(null);
+  }
+
+  /** Meters still to walk along a path, from where the player stands. */
+  private routeLeft(path: Pt[]) {
+    let d = 0, x = this.player.x, y = this.player.y;
+    for (const [px, py] of path) { d += Math.hypot(px - x, py - y); x = px; y = py; }
+    return d;
   }
 
   /** Direction to the next waypoint, or null when there's nothing to follow. */
@@ -269,6 +279,8 @@ export class WorldScene extends Phaser.Scene {
       this.stopWalk();
       return null;
     }
+    const left = this.routeLeft(cur.path);
+    this.hud.setWalkProgress(1 - left / Math.max(cur.total, 0.01), left / (session.autoRun ? SPRINT_SPEED : WALK_SPEED));
     return [cur.path[0][0] - p.x, cur.path[0][1] - p.y];
   }
 
