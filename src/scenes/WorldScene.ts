@@ -26,6 +26,7 @@ import { questStep } from '../game/pianoQuest';
 import { openLookalike } from '../minigames/lookalike/lookalike';
 import { openSquirrelWhisperer } from '../minigames/squirrel/whisperer';
 import { SquirrelHeist } from '../minigames/squirrel/heist';
+import { Collectibles } from '../world/collectibles';
 
 interface Npc {
   def: NpcDef;
@@ -79,6 +80,7 @@ export class WorldScene extends Phaser.Scene {
   hooks!: GameHooks;
 
   private ambient!: Ambient;
+  private lost!: Collectibles;
   /** Auto-walk (tap an NPC, or pick "Walk" on the map): waypoints in meters. */
   private walk: { path: Pt[]; label: string; dest: Pt; npc?: Npc; stuck: number; retries: number; total: number; ff?: FastForward } | null = null;
   private pinch: { d0: number; z0: number } | null = null;
@@ -128,6 +130,7 @@ export class WorldScene extends Phaser.Scene {
     }
     this.player = new Character(this, 'player', PLAYER_LOOK, start[0], start[1], undefined, { kind: 'sheet', key: 'student' });
     this.ambient = new Ambient(this);
+    this.lost = new Collectibles(this);
 
     const cam = this.cameras.main;
     cam.setBounds(0, 0, MAP_W * S, MAP_H * S);
@@ -513,6 +516,7 @@ export class WorldScene extends Phaser.Scene {
       checkReminders();
       if (ff) this.fastForwardStep(dt, ff);
       else this.movePlayer(dt);
+      this.lost.update(this.player.x, this.player.y);
     } else {
       this.player.moving = false;
     }
