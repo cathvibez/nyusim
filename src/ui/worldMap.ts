@@ -280,7 +280,7 @@ function openNyc(host: HTMLElement) {
       <path d="M118 394 L104 370 L108 330 L122 280 L140 230 L160 180 L182 130 L204 80 L222 40 L236 14 L250 20 L248 50 L238 90 L226 140 L212 190 L196 240 L178 290 L164 330 L152 366 L136 394 Z" fill="#f3e3bb" stroke="#4a3524" stroke-width="2.5"/>
       <path d="M190 146 L206 106 L218 112 L203 152 Z" fill="#8fca6a" stroke="#4a3524" stroke-width="1.5"/>
       <text x="40" y="200" class="nyc-water">Hudson</text>
-      <text x="236" y="250" class="nyc-water" transform="rotate(-62 236 250)">East River</text>
+      <text x="214" y="249" class="nyc-water" text-anchor="middle" transform="rotate(-75 214 245)">East River</text>
       <text x="160" y="250" class="nyc-land" transform="rotate(-64 160 250)">MANHATTAN</text>
       <text x="236" y="400" class="nyc-land">BROOKLYN</text>
       <text x="262" y="150" class="nyc-land">QUEENS</text>
