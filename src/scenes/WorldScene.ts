@@ -174,8 +174,10 @@ export class WorldScene extends Phaser.Scene {
     kb.on('keydown-MINUS', () => this.zoom(-1));
     // wheel / trackpad: proportional to how far it scrolled, so a trackpad's stream of tiny events glides
     // instead of each one jumping 8%; one mouse-wheel notch (~100) is about 11%
-    this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) =>
-      this.zoomBy(Math.exp(-Phaser.Math.Clamp(dy, -60, 60) * 0.002)));
+    // a trackpad pinch arrives as ctrl+wheel with small deltas, so it gets a stronger factor
+    this.input.on('wheel', (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) =>
+      this.zoomBy(Math.exp(-Phaser.Math.Clamp(dy, -60, 60) * ((p.event as WheelEvent | undefined)?.ctrlKey ? 0.012 : 0.002))));
+    this.keepUiSize();
     // don't let Phaser swallow keys while typing in DOM inputs
     kb.disableGlobalCapture();
     this.setupPointer();
@@ -767,6 +769,27 @@ export class WorldScene extends Phaser.Scene {
   /** + / − buttons and keys: one even step (in = 1.15x, out = 1/1.15x, so in-then-out lands back). */
   zoom(dir: 1 | -1) {
     this.zoomBy(dir > 0 ? 1.15 : 1 / 1.15);
+  }
+
+  /** Browser zoom (Cmd/Ctrl + − / = / 0, trackpad pinch) would shrink the HUD and joystick along with
+   *  the map. Take those over so only the map zooms and the controls stay the same size. */
+  private keepUiSize() {
+    window.addEventListener('keydown', (e) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+      const k = e.key, c = e.code;
+      const out = k === '-' || k === '_' || c === 'Minus' || c === 'NumpadSubtract';
+      const inn = k === '=' || k === '+' || c === 'Equal' || c === 'NumpadAdd';
+      const reset = k === '0' || c === 'Digit0' || c === 'Numpad0';
+      if (!out && !inn && !reset) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (reset) { if (!this.overview) { this.zoomLevel = this.defaultZoom(); save.settings.zoom = 1; } }
+      else this.zoom(inn ? 1 : -1);
+    }, { capture: true });
+    // pinch-to-zoom on a Mac trackpad: ctrl+wheel (Chrome/Firefox) or gesture events (Safari).
+    // Phaser's own wheel handler (canvas only) does the map zoom; this just stops the page zooming.
+    window.addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+    for (const g of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(g, (e) => e.preventDefault(), { passive: false });
   }
 
   /** Multiply the target zoom; the camera eases there in smoothZoom(). */
