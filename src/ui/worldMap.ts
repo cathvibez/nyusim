@@ -29,7 +29,12 @@ export function openWorldMap(o: WorldMapOpts) {
   const layer = el('div', { className: 'wm-pins' });
   const close = el('button', { className: 'wm-close', text: '✕ Close', onClick: () => o.onClose() });
   const title = el('div', { className: 'wm-title' }, [el('b', { text: 'Washington Square' }), el('small', { text: o.locked ?? 'Tap a place to see how long it takes' })]);
-  root.append(canvas, layer, title, close);
+  const zoomBtns = el('div', { className: 'wm-zoom' }, [
+    el('button', { text: '+', attrs: { 'aria-label': 'Zoom in' }, onClick: () => zoomAt(1.35, root.clientWidth / 2, root.clientHeight / 2) }),
+    el('button', { text: '−', attrs: { 'aria-label': 'Zoom out' }, onClick: () => zoomAt(1 / 1.35, root.clientWidth / 2, root.clientHeight / 2) }),
+  ]);
+  const nycBtn = el('button', { className: 'wm-nyc-btn', text: '🗽 NYC', onClick: () => openNyc(root) });
+  root.append(canvas, layer, title, close, zoomBtns, nycBtn);
   uiRoot.append(root);
   requestAnimationFrame(() => root.classList.add('in'));
 
@@ -39,21 +44,107 @@ export function openWorldMap(o: WorldMapOpts) {
   const bx0 = Math.max(0, Math.min(...pts.map((p) => p[0])) - pad), bx1 = Math.min(MAP_W, Math.max(...pts.map((p) => p[0])) + pad);
   const by0 = Math.max(0, Math.min(...pts.map((p) => p[1])) - pad), by1 = Math.min(MAP_H, Math.max(...pts.map((p) => p[1])) + pad);
 
-  let k = 1, ox = 0, oy = 0;
+  // view: screen = offset + meters * k. Starts fitted to the places; drag to pan, pinch / wheel / +− to zoom.
+  let k = 1, ox = 0, oy = 0, kMin = 1, kMax = 8, fitted = false;
   const toScreen = (p: Pt): [number, number] => [ox + p[0] * k, oy + p[1] * k];
+  const TOP = 64;
 
+  const fit = () => {
+    const w = root.clientWidth, h = root.clientHeight;
+    const contain = Math.min((w - 16) / (bx1 - bx0), (h - TOP - 12) / (by1 - by0));
+    kMin = contain * 0.9;
+    kMax = Math.max(contain * 5, 7);
+    // an upright phone would leave the map a thin strip: start bigger, centered on you, and let you drag
+    k = w < h ? Math.min(contain * 1.9, (h - TOP - 12) / (by1 - by0)) : contain;
+    const cx = w < h ? o.player[0] : (bx0 + bx1) / 2, cy = w < h ? o.player[1] : (by0 + by1) / 2;
+    ox = w / 2 - cx * k;
+    oy = TOP + (h - TOP) / 2 - cy * k;
+    clampView();
+  };
+
+  /** Keep some of the map on screen: you can't fling it away. */
+  const clampView = () => {
+    const w = root.clientWidth, h = root.clientHeight, m = 60;
+    ox = Math.min(w - m - bx0 * k, Math.max(m - bx1 * k, ox));
+    oy = Math.min(h - m - by0 * k, Math.max(TOP + m - by1 * k, oy));
+  };
+
+  const zoomAt = (f: number, sx: number, sy: number) => {
+    const nk = Math.min(kMax, Math.max(kMin, k * f));
+    ox = sx - ((sx - ox) / k) * nk;
+    oy = sy - ((sy - oy) / k) * nk;
+    k = nk;
+    clampView();
+    schedule();
+  };
+
+  let size = '';
   const draw = () => {
     const w = root.clientWidth, h = root.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
-    const top = 64, bottom = 12;
-    k = Math.min((w - 16) / (bx1 - bx0), (h - top - bottom) / (by1 - by0));
-    ox = (w - (bx1 - bx0) * k) / 2 - bx0 * k;
-    oy = top + (h - top - bottom - (by1 - by0) * k) / 2 - by0 * k;
-    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    if (`${w}x${h}` !== size) {
+      size = `${w}x${h}`;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      if (!fitted) { fit(); fitted = true; } else clampView();
+    }
     const g = canvas.getContext('2d')!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     paint(g, w, h);
     placePins();
   };
+  let queued = false;
+  const schedule = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; draw(); }); };
+
+  // ---- drag to pan, two fingers to pinch, wheel / trackpad to zoom
+  const ptrs = new Map<number, { x: number; y: number }>();
+  let pinch: { d: number; mx: number; my: number } | null = null;
+  let moved = 0;
+  root.addEventListener('pointerdown', (e) => {
+    if ((e.target as HTMLElement).closest('.wm-close, .wm-zoom, .wm-nyc-btn, .wm-nyc')) return;
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size === 1) moved = 0;
+    if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+    }
+  });
+  root.addEventListener('pointermove', (e) => {
+    const prev = ptrs.get(e.pointerId);
+    if (!prev) return;
+    const cur = { x: e.clientX, y: e.clientY };
+    ptrs.set(e.pointerId, cur);
+    const rect = root.getBoundingClientRect();
+    if (ptrs.size >= 2 && pinch) {
+      const [a, b] = [...ptrs.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      ox += mx - pinch.mx; oy += my - pinch.my;
+      zoomAt(d / Math.max(1, pinch.d), mx - rect.left, my - rect.top);
+      pinch = { d, mx, my };
+      moved += 99;
+      return;
+    }
+    if (ptrs.size !== 1) return;
+    const dx = cur.x - prev.x, dy = cur.y - prev.y;
+    moved += Math.abs(dx) + Math.abs(dy);
+    if (moved < 6) return; // still a tap
+    root.classList.add('dragging');
+    ox += dx; oy += dy;
+    clampView();
+    schedule();
+  });
+  const up = (e: PointerEvent) => {
+    ptrs.delete(e.pointerId);
+    if (ptrs.size < 2) pinch = null;
+    if (!ptrs.size) root.classList.remove('dragging');
+  };
+  root.addEventListener('pointerup', up);
+  root.addEventListener('pointercancel', up);
+  // a drag that ends on a pin isn't a tap on it
+  root.addEventListener('click', (e) => { if (moved >= 6 && (e.target as HTMLElement).closest('.wm-pin')) { e.stopPropagation(); e.preventDefault(); } }, true);
+  root.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const rect = root.getBoundingClientRect();
+    zoomAt(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * (e.ctrlKey ? 0.012 : 0.003)), e.clientX - rect.left, e.clientY - rect.top);
+  }, { passive: false });
 
   const poly = (g: CanvasRenderingContext2D, ps: Pt[], dx = 0, dy = 0) => {
     g.beginPath();
@@ -143,8 +234,11 @@ export function openWorldMap(o: WorldMapOpts) {
           b.classList.add('below');
           r = lab.getBoundingClientRect();
         }
-        // keep labels inside the screen
-        const vw = root.clientWidth;
+        // keep labels inside the screen, but only for pins that are on screen (dragged-away ones go with the map)
+        const vw = root.clientWidth, dot = b.getBoundingClientRect();
+        const onScreen = dot.left + dot.width / 2 > 0 && dot.left + dot.width / 2 < vw;
+        lab.style.transform = '';
+        if (!onScreen) { placed.push(r); continue; }
         if (r.left < 14) lab.style.transform = `translateX(${14 - r.left}px)`;
         else if (r.right > vw - 14) lab.style.transform = `translateX(${vw - 14 - r.right}px)`;
         placed.push(lab.getBoundingClientRect());
@@ -152,7 +246,7 @@ export function openWorldMap(o: WorldMapOpts) {
     });
   };
 
-  const ro = new ResizeObserver(() => draw());
+  const ro = new ResizeObserver(() => schedule());
   ro.observe(root);
   draw();
 
@@ -163,4 +257,61 @@ export function openWorldMap(o: WorldMapOpts) {
       setTimeout(() => root.remove(), 200);
     },
   };
+}
+
+// ---------------------------------------------------------------- the NYC teaser
+// A simple drawn Manhattan + Brooklyn. Washington Square is the only area for now; the rest are "coming soon".
+const NYC_SPOTS: { name: string; x: number; y: number; here?: boolean }[] = [
+  { name: 'Washington Square', x: 150, y: 322, here: true },
+  { name: 'Union Square', x: 168, y: 298 },
+  { name: 'Chinatown', x: 140, y: 352 },
+  { name: 'DUMBO', x: 196, y: 372 },
+  { name: 'Central Park', x: 204, y: 129 },
+];
+
+function openNyc(host: HTMLElement) {
+  if (host.querySelector('.wm-nyc')) return;
+  const svg = `
+    <svg viewBox="0 0 320 420" class="nyc-svg" aria-hidden="true">
+      <rect width="320" height="420" fill="#7cc8e8"/>
+      <path d="M0 0 H92 L108 120 L94 260 L86 420 H0 Z" fill="#e7d3a2" stroke="#4a3524" stroke-width="2"/>
+      <path d="M258 36 L320 26 V298 L242 318 L224 326 L234 250 L250 170 L262 100 Z" fill="#e7d3a2" stroke="#4a3524" stroke-width="2"/>
+      <path d="M176 420 L182 372 L198 346 L216 332 L242 322 L320 302 V420 Z" fill="#e7d3a2" stroke="#4a3524" stroke-width="2"/>
+      <path d="M118 394 L104 370 L108 330 L122 280 L140 230 L160 180 L182 130 L204 80 L222 40 L236 14 L250 20 L248 50 L238 90 L226 140 L212 190 L196 240 L178 290 L164 330 L152 366 L136 394 Z" fill="#f3e3bb" stroke="#4a3524" stroke-width="2.5"/>
+      <path d="M190 146 L206 106 L218 112 L203 152 Z" fill="#8fca6a" stroke="#4a3524" stroke-width="1.5"/>
+      <text x="40" y="200" class="nyc-water">Hudson</text>
+      <text x="236" y="250" class="nyc-water" transform="rotate(-62 236 250)">East River</text>
+      <text x="160" y="250" class="nyc-land" transform="rotate(-64 160 250)">MANHATTAN</text>
+      <text x="236" y="400" class="nyc-land">BROOKLYN</text>
+      <text x="262" y="150" class="nyc-land">QUEENS</text>
+      <text x="22" y="380" class="nyc-land">NJ</text>
+    </svg>`;
+  const panel = el('div', { className: 'wm-nyc' });
+  const mapBox = el('div', { className: 'nyc-map', html: svg });
+  const stage = el('div', { className: 'nyc-stage' }, [mapBox]);
+  // keep the drawing's exact proportions so the pins sit on the right spots
+  const fitBox = () => {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    const s = Math.min(w / 320, h / 420);
+    mapBox.style.width = `${320 * s}px`; mapBox.style.height = `${420 * s}px`;
+  };
+  const ro = new ResizeObserver(fitBox);
+  ro.observe(stage);
+  for (const sp of NYC_SPOTS) {
+    const b = el('button', { className: `nyc-pin${sp.here ? ' here' : ''}`, onClick: () => {
+      if (sp.here) { ro.disconnect(); panel.remove(); return; }
+      note.textContent = `🚧 ${sp.name} is coming soon. For now, the Square is the whole world.`;
+    } }, [el('i'), sp.here ? el('span', {}, [el('b', { text: sp.name }), el('small', { text: 'you are here' })]) : el('span', { text: sp.name })]);
+    b.style.left = `${(sp.x / 320) * 100}%`; b.style.top = `${(sp.y / 420) * 100}%`;
+    mapBox.append(b);
+  }
+  const note = el('p', { className: 'nyc-note', text: 'More of the city is on the way. Tap a pin.' });
+  panel.append(
+    el('div', { className: 'nyc-head' }, [
+      el('b', { text: 'New York City' }),
+      el('button', { className: 'wm-close nyc-back', text: '← Washington Square', onClick: () => { ro.disconnect(); panel.remove(); } }),
+    ]),
+    stage, note,
+  );
+  host.append(panel);
 }
