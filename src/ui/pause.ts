@@ -120,7 +120,7 @@ export function openPause(cb: PauseCallbacks) {
       return b;
     };
 
-    const zoom = el('input', { attrs: { type: 'range', min: '0.6', max: '1.6', step: '0.05', 'aria-label': 'Camera zoom' } });
+    const zoom = el('input', { attrs: { type: 'range', min: '0.7', max: '1', step: '0.05', 'aria-label': 'Camera zoom' } });
     zoom.value = String(s.zoom);
     const zoomVal = el('span', { className: 'set-val', text: `${Math.round(s.zoom * 100)}%` });
     zoom.addEventListener('input', () => { s.zoom = parseFloat(zoom.value); zoomVal.textContent = `${Math.round(s.zoom * 100)}%`; changed(); });
@@ -134,7 +134,7 @@ export function openPause(cb: PauseCallbacks) {
       row('Name tags', 'Labels above NPCs', toggle('nameTags')),
       row('Control hints', 'Key reminder bar at the bottom', toggle('hints')),
       row('Reduce flashing', 'Softer screen flashes (late, caught, etc.)', toggle('reduceFlashing')),
-      row('Camera zoom', 'Default distance from your character', el('div', { className: 'set-zoom' }, [zoom, zoomVal])),
+      row('Camera zoom', 'Pull back up to 30%. Open the map for the big picture', el('div', { className: 'set-zoom' }, [zoom, zoomVal])),
       el('div', { className: 'set-danger' }, [
         el('div', {}, [el('div', { className: 'set-label', text: 'Reset save' }), el('div', { className: 'set-hint', text: 'Erase money, friendships, records and settings' })]),
         el('button', { className: 'danger', text: 'Reset', onClick: () => { if (confirm('Erase all progress? This reloads the game.')) resetSave(); } }),
