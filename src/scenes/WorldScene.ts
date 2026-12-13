@@ -15,6 +15,7 @@ import { Hud } from '../ui/hud';
 import { openPhone } from '../ui/phone';
 import { checkReminders } from '../game/reminders';
 import { toast, uiRoot, isTouch, modal, el } from '../ui/dom';
+import { openWorldMap } from '../ui/worldMap';
 import { findPath } from '../world/pathfind';
 import { RaceController } from '../game/race';
 import { openChess } from '../minigames/chess/chessGame';
@@ -27,6 +28,9 @@ import { openLookalike } from '../minigames/lookalike/lookalike';
 import { openSquirrelWhisperer } from '../minigames/squirrel/whisperer';
 import { SquirrelHeist } from '../minigames/squirrel/heist';
 import { Collectibles } from '../world/collectibles';
+
+/** How far you can pull the camera back from the (close) default: 30%. */
+const MIN_ZOOM_REL = 0.7;
 
 interface Npc {
   def: NpcDef;
@@ -72,7 +76,6 @@ export class WorldScene extends Phaser.Scene {
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private nearest: Npc | null = null;
   private overview = false;
-  private travelPins: Phaser.GameObjects.GameObject[] = [];
   private traveling = false;
   private zoomLevel = 1;
   private arrow!: Phaser.GameObjects.Graphics;
@@ -138,11 +141,11 @@ export class WorldScene extends Phaser.Scene {
     cam.setBounds(0, 0, MAP_W * S, MAP_H * S);
     cam.setBackgroundColor('#d9d2c3');
     cam.startFollow(this.player.sprite, true, 0.12, 0.12, 0, 20);
-    this.zoomLevel = this.defaultZoom() * save.settings.zoom;
+    this.zoomLevel = this.clampZoom(this.defaultZoom() * save.settings.zoom);
     cam.setZoom(this.zoomLevel);
     this.scale.on('resize', () => {
       // phones rotate: re-derive the zoom for the new shape, keeping the player's zoom preference
-      this.zoomLevel = Phaser.Math.Clamp(this.defaultZoom() * save.settings.zoom, 0.4, 2.2);
+      this.zoomLevel = this.clampZoom(this.defaultZoom() * save.settings.zoom);
       if (!this.overview) cam.setZoom(this.zoomLevel);
     });
 
@@ -194,11 +197,20 @@ export class WorldScene extends Phaser.Scene {
   defaultZoom() {
     const w = this.scale.width, h = this.scale.height;
     if (isTouch() && Math.min(w, h) < 600) {
-      // phones: upright shows ~27 m across, sideways ~25 m top to bottom, so characters stay readable
-      const span = w < h ? 27 : 25;
-      return Phaser.Math.Clamp(Math.min(w, h) / (span * S), 0.7, 1.8);
+      // phones: upright shows ~20 m across, sideways ~18 m top to bottom: close in on your character
+      const span = w < h ? 20 : 18;
+      return Phaser.Math.Clamp(Math.min(w, h) / (span * S), 0.9, 2.4);
     }
-    return Phaser.Math.Clamp(Math.min(w / 1100, h / 700), 0.55, 1.25);
+    return Phaser.Math.Clamp(Math.min(w / 800, h / 520), 0.75, 1.7);
+  }
+
+  /** The camera starts close; you can pull back at most 30%. For the big picture, open the map. */
+  clampZoom(z: number) {
+    const d = this.defaultZoom();
+    return Phaser.Math.Clamp(z, d * MIN_ZOOM_REL, d);
+  }
+  private rememberZoom() {
+    save.settings.zoom = Phaser.Math.Clamp(this.zoomLevel / this.defaultZoom(), MIN_ZOOM_REL, 1);
   }
 
   // ---------------------------------------------------------------- touch: pinch to zoom, tap an NPC to walk over
@@ -228,13 +240,13 @@ export class WorldScene extends Phaser.Scene {
       if (ps.length < 2) return;
       const d = Phaser.Math.Distance.Between(ps[0].x, ps[0].y, ps[1].x, ps[1].y);
       // a little gentler than 1:1 with the fingers (spread them 2x → 1.7x zoom), and eased toward in update()
-      this.zoomLevel = Phaser.Math.Clamp(this.pinch.z0 * Math.pow(Math.max(d, 1) / this.pinch.d0, 0.75), 0.4, 2.2);
+      this.zoomLevel = this.clampZoom(this.pinch.z0 * Math.pow(Math.max(d, 1) / this.pinch.d0, 0.75));
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
       if (this.pinch) {
         if (down().length < 2) {
           this.pinch = null;
-          save.settings.zoom = Phaser.Math.Clamp(this.zoomLevel / this.defaultZoom(), 0.6, 1.6);
+          this.rememberZoom();
           persist();
         }
         return;
@@ -338,7 +350,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** "Walk there" from the map: walk the real route at fast-forward (about 4x, never more than
    *  ~4 s of real time), camera following. The clock advances as if walked at normal speed. */
-  fastForwardWalk(to: Pt, label: string) {
+  fastForwardWalk(to: Pt, label: string, mode: 'walk' | 'run' = session.autoRun ? 'run' : 'walk') {
     const fromMap = this.overview;
     if (this.overview) this.toggleOverview();
     this.stopWalk();
@@ -346,7 +358,7 @@ export class WorldScene extends Phaser.Scene {
     const w = this.walk;
     if (!w) return; // no route
     const secs = w.total / this.walkSpeed(); // on-screen walking time; fast-forward plays it ~4x
-    const minutes = tripMinutes(w.total, session.autoRun ? 'run' : 'walk'); // clock cost at real speed
+    const minutes = tripMinutes(w.total, mode); // clock cost at real speed
     w.ff = { mult: ffMult(secs), minutes, charged: 0, secs, started: performance.now(), holdUntil: performance.now() + (fromMap ? 300 : 0) };
     this.hud.setWalking(label, () => this.stopWalk(), () => this.skipWalk());
     this.hud.setWalkProgress(0, secs / w.ff.mult);
@@ -795,8 +807,8 @@ export class WorldScene extends Phaser.Scene {
   /** Multiply the target zoom; the camera eases there in smoothZoom(). */
   zoomBy(factor: number) {
     if (this.overview) return;
-    this.zoomLevel = Phaser.Math.Clamp(this.zoomLevel * factor, 0.4, 2.2);
-    save.settings.zoom = Phaser.Math.Clamp(this.zoomLevel / this.defaultZoom(), 0.6, 1.6);
+    this.zoomLevel = this.clampZoom(this.zoomLevel * factor);
+    this.rememberZoom();
   }
 
   /** Ease the camera toward zoomLevel in log space, so every step feels the same size at any zoom. */
@@ -860,69 +872,50 @@ export class WorldScene extends Phaser.Scene {
 
   toggleOverview() {
     if (session.busy && !this.overview) return;
-    if (this.choosing) return; // the walk/bike chooser is open
-    const cam = this.cameras.main;
+    if (this.choosing) return; // the walk/run/bike chooser is open
     this.overview = !this.overview;
     if (this.overview) {
-      cam.stopFollow();
-      // Fit the area around the destinations (plus the player) into the screen below the HUD.
-      // The edge clamp is lifted while the map is open, so a tall phone can center it.
-      const pts = this.destinations().map((d) => d.p);
-      const pad = 30; // m
-      const minX = Math.max(0, Math.min(...pts.map((q) => q[0])) - pad), maxX = Math.min(MAP_W, Math.max(...pts.map((q) => q[0])) + pad);
-      const minY = Math.max(0, Math.min(...pts.map((q) => q[1])) - pad), maxY = Math.min(MAP_H, Math.max(...pts.map((q) => q[1])) + pad);
-      const top = 70, bottom = 16; // px kept clear for the HUD row and the credit line
-      const fit = Math.min(this.scale.width / ((maxX - minX) * S), (this.scale.height - top - bottom) / ((maxY - minY) * S));
-      cam.removeBounds();
-      cam.zoomTo(fit, 400, 'Sine.easeInOut', true);
-      cam.pan(((minX + maxX) / 2) * S, ((minY + maxY) / 2) * S - (top - bottom) / 2 / fit, 400, 'Sine.easeInOut', true);
-      const cx = ((minX + maxX) / 2) * S, half = this.scale.width / 2 / fit;
-      this.showTravelPins(fit, [cx - half, cx + half]);
       this.stopWalk();
       uiRoot.classList.add('map-mode');
-      toast(this.race.active ? 'No travel mid-race. Tap or press M to go back.' : isTouch() ? '🗺️ Tap a place to go there' : '🗺️ Click a place to walk or bike there · M / Esc to go back', 'info', 3200);
-      this.armOverviewTap();
-    } else {
-      this.clearTravelPins();
-      uiRoot.classList.remove('map-mode');
-      cam.zoomTo(this.zoomLevel, 300, 'Sine.easeInOut', true);
-      cam.pan(this.player.sprite.x, this.player.sprite.y, 300, 'Sine.easeInOut', true, (_c, prog) => {
-        if (prog === 1) {
-          cam.setBounds(0, 0, MAP_W * S, MAP_H * S);
-          const lerp = this.walk?.ff ? 0.35 : 0.12; // keep up with a fast-forward walk
-          cam.startFollow(this.player.sprite, true, lerp, lerp, 0, 20);
-        }
+      this.mapUi = openWorldMap({
+        pins: this.destinations(),
+        player: [this.player.x, this.player.y],
+        locked: this.race.active ? 'No travel mid-race. Close the map to keep running.' : undefined,
+        onPick: (d) => this.chooseTravel(d.p, d.label),
+        onClose: () => this.overview && this.toggleOverview(),
       });
+    } else {
+      this.mapUi?.close();
+      this.mapUi = null;
+      uiRoot.classList.remove('map-mode');
     }
   }
 
-  private armOverviewTap() {
-    this.input.once('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (!this.overview || this.choosing) return;
-      const pin = over.find((o) => o.getData('travelTo'));
-      if (pin && !this.race.active) this.chooseTravel(pin.getData('travelTo') as Pt, pin.getData('label') as string);
-      else this.toggleOverview();
-    });
-  }
-
+  private mapUi: { close(): void } | null = null;
   private choosing = false;
 
-  /** Picked a place on the map: walk there (free, more clock time) or Citi Bike (less clock time). */
+  /** Picked a place on the map: how long it takes on foot, running, or by Citi Bike (all on the game clock). */
   private chooseTravel(to: Pt, label: string) {
     const dist = Math.hypot(to[0] - this.player.x, to[1] - this.player.y);
-    const bikeMin = tripMinutes(dist, 'bike');
-    const walkMin = tripMinutes(dist * 1.15, session.autoRun ? 'run' : 'walk'); // paths aren't straight lines
+    const route = dist * 1.15; // paths aren't straight lines
+    const opt = (icon: string, name: string, min: number, note: string, fn: () => void, primary = false) =>
+      el('button', { className: `travel-opt${primary ? ' primary' : ''}`, onClick: () => go(fn) }, [
+        el('span', { className: 'travel-ico', text: icon }),
+        el('span', { className: 'travel-name' }, [el('b', { text: name }), el('small', { text: note })]),
+        el('span', { className: 'travel-time', text: `~${fmtGameTime(min)}` }),
+      ]);
     this.choosing = true;
     const m = modal('travel-pick');
     const go = (fn: () => void) => { this.choosing = false; m.close(); fn(); };
     m.card.append(
       el('h3', { text: label }),
-      el('p', { className: 'fine', text: `${Math.round(dist)} m away` }),
-      el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', text: `${session.autoRun ? '🏃 Run' : '🚶 Walk'} there · ~${fmtGameTime(walkMin)}`, onClick: () => go(() => this.fastForwardWalk(to, label)) }),
-        el('button', { text: `🚲 Citi Bike · ~${fmtGameTime(bikeMin)}`, onClick: () => go(() => this.fastTravel(to, label)) }),
+      el('p', { className: 'fine', text: `${Math.round(dist)} m away · time on the game clock` }),
+      el('div', { className: 'travel-opts' }, [
+        opt('🚶', 'Walk', tripMinutes(route, 'walk'), 'Free', () => this.fastForwardWalk(to, label, 'walk'), true),
+        opt('🏃', 'Run', tripMinutes(route, 'run'), 'Free, faster', () => this.fastForwardWalk(to, label, 'run')),
+        opt('🚲', 'Citi Bike', tripMinutes(dist, 'bike'), 'Fastest', () => this.fastTravel(to, label)),
       ]),
-      el('div', { className: 'btn-row' }, [el('button', { text: 'Back to map', onClick: () => go(() => this.armOverviewTap()) })]),
+      el('div', { className: 'btn-row' }, [el('button', { text: 'Back to map', onClick: () => go(() => {}) })]),
     );
   }
 
@@ -962,7 +955,7 @@ export class WorldScene extends Phaser.Scene {
   applySettings(s: Settings) {
     Character.showTags = s.nameTags;
     uiRoot.classList.toggle('no-hints', !s.hints);
-    const z = Phaser.Math.Clamp(this.defaultZoom() * s.zoom, 0.4, 2.2);
+    const z = this.clampZoom(this.defaultZoom() * s.zoom);
     if (Math.abs(z - this.zoomLevel) > 0.001) {
       this.zoomLevel = z;
       if (!this.overview) this.cameras.main.setZoom(z);
@@ -996,61 +989,6 @@ export class WorldScene extends Phaser.Scene {
     return p;
   }
 
-  private showTravelPins(zoom: number, xRange?: [number, number]) {
-    this.clearTravelPins();
-    if (this.race.active) return;
-    const k = 1 / zoom;
-    for (const d of this.destinations()) {
-      const pin = this.add.text(d.p[0] * S, d.p[1] * S + (d.below ? 18 : -18) * k, d.label, {
-        fontFamily: 'Fredoka Variable, system-ui, sans-serif', fontSize: '15px', fontStyle: '600', color: '#ffffff',
-        backgroundColor: '#57068c', padding: { x: 8, y: 5 },
-      }).setOrigin(0.5, d.below ? 0 : 1).setScale(k).setDepth(1e9).setInteractive({ useHandCursor: true });
-      // if the label would cover another one, try the other side of the dot, then step further out
-      const clear = () => !this.travelPins.some((o) => o instanceof Phaser.GameObjects.Text && Phaser.Geom.Intersects.RectangleToRectangle(pin.getBounds(), o.getBounds()));
-      const py = d.p[1] * S, gap = 12 * k, ph = pin.getBounds().height;
-      const px = d.p[0] * S;
-      const spots: [number, number, number, number][] = []; // [x, y, originX, originY]
-      for (let i = 0; i < 4; i++) {
-        const step = i * (ph + 3 * k);
-        const above: [number, number, number, number] = [px, py - gap - step, 0.5, 1];
-        const below: [number, number, number, number] = [px, py + gap + step, 0.5, 0];
-        spots.push(...(d.below ? [below, above] : [above, below]));
-        if (i === 0) spots.push([px + gap, py, 0, 0.5], [px - gap, py, 1, 0.5]); // beside the dot
-      }
-      for (const [x, y, ox, oy] of spots) {
-        pin.setOrigin(ox, oy).setPosition(x, y);
-        if (clear()) break;
-      }
-      // keep the label on screen (narrow phones)
-      if (xRange) {
-        const b = pin.getBounds(), m = 6 * k;
-        if (b.left < xRange[0] + m) pin.x += xRange[0] + m - b.left;
-        else if (b.right > xRange[1] - m) pin.x -= b.right - (xRange[1] - m);
-      }
-      pin.setData('travelTo', d.p).setData('label', d.label);
-      pin.on('pointerover', () => pin.setBackgroundColor('#8900e1'));
-      pin.on('pointerout', () => pin.setBackgroundColor('#57068c'));
-      const dot = this.add.image(d.p[0] * S, d.p[1] * S, d.pin).setScale(k).setDepth(1e9).setInteractive({ useHandCursor: true });
-      dot.setData('travelTo', d.p).setData('label', d.label);
-      // if the label had to move away from its spot, connect them with a leader line
-      const pb = pin.getBounds();
-      const ly = pb.centerY > d.p[1] * S ? pb.top : pb.bottom;
-      if (Math.abs(ly - d.p[1] * S) > 34 * k) {
-        const line = this.add.line(0, 0, d.p[0] * S, d.p[1] * S, pb.centerX, ly, 0x57068c).setOrigin(0).setLineWidth(2.5 * k).setDepth(1e9 - 1);
-        this.travelPins.push(line);
-      }
-      this.travelPins.push(pin, dot);
-    }
-    const me = this.add.circle(this.player.sprite.x, this.player.sprite.y, 7 * k, 0xffd166).setStrokeStyle(3 * k, 0x2e2a3a).setDepth(1e9);
-    this.tweens.add({ targets: me, scale: 1.4, yoyo: true, repeat: -1, duration: 500 });
-    this.travelPins.push(me);
-  }
-
-  private clearTravelPins() {
-    for (const o of this.travelPins) o.destroy();
-    this.travelPins = [];
-  }
-
   fastTravel(to: Pt, label: string) {
     const dest = this.freeSpotNear(to);
     const dist = Math.hypot(dest[0] - this.player.x, dest[1] - this.player.y);
@@ -1064,7 +1002,8 @@ export class WorldScene extends Phaser.Scene {
     this.stopWalk();
     this.traveling = true;
     session.busy = true;
-    this.clearTravelPins();
+    this.mapUi?.close();
+    this.mapUi = null;
     const cam = this.cameras.main;
     cam.fadeOut(fadeMs, 46, 42, 58);
     cam.once('camerafadeoutcomplete', () => {
