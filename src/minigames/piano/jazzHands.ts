@@ -11,6 +11,9 @@ import { openBigOpening, LINE, PART_OF, PARTS } from './bigOpening';
 import { runDrill } from './drill';
 import { questStep, startQuest, finishPractice, unlockRhapsody, rhapsodyUnlocked } from '../../game/pianoQuest';
 
+/** Lets testers skip the Rhapsody side quest. */
+const TESTER_CODE = '1234';
+
 let BEAT = 60 / 126; // set per song
 let SWING = 2 / 3; // where offbeat eighths land (0.5 = straight)
 const FALL = 1.7; // seconds a note takes to fall to the line
@@ -474,6 +477,24 @@ export function openJazzHands(onDone: () => void) {
       el('li', { className: save.piano.prereq?.practiceDone ? 'done' : save.piano.prereq?.classDone ? 'cur' : '', html: '🎼 Practice the opening line here, at your own pace' }),
       el('li', { html: '🎆 Play Gershwin with Piano Guy' }),
     ]);
+    // Testers: skip the side quest with a code.
+    const codeRow = () => {
+      const wrap = el('div', { className: 'tester-code' });
+      const open = el('button', { className: 'link', text: '🔑 Have a tester code?', onClick: () => {
+        const input = el('input', { attrs: { type: 'text', inputmode: 'numeric', maxlength: '8', placeholder: 'Code', 'aria-label': 'Tester code', autocomplete: 'off' } }) as HTMLInputElement;
+        const msg = el('small', { text: '' });
+        const tryCode = () => {
+          if (input.value.trim() === TESTER_CODE) { unlockRhapsody(); rhapsodyModes(); return; }
+          msg.textContent = 'Nope. Piano Guy squints at you.';
+          input.select();
+        };
+        input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') tryCode(); });
+        wrap.replaceChildren(input, el('button', { text: 'Unlock', onClick: tryCode }), msg);
+        input.focus();
+      } });
+      wrap.append(open);
+      return wrap;
+    };
     if (step === 'not-started') {
       card.replaceChildren(head,
         pg('"Whoa, whoa, whoa. <i>Rhapsody in Blue?</i> You? Gershwin wrote that in three weeks. It took you three weeks to return a library book."'),
@@ -484,6 +505,7 @@ export function openJazzHands(onDone: () => void) {
           el('button', { className: 'primary', text: 'Fine. Where’s Steinhardt?', onClick: () => { startQuest(); rhapsodyLocked(); } }),
           back,
         ]),
+        codeRow(),
       );
       return;
     }
@@ -496,6 +518,7 @@ export function openJazzHands(onDone: () => void) {
         ])),
         steps,
         el('div', { className: 'btn-row' }, [el('button', { className: 'primary', attrs: { disabled: '' }, text: '🎼 Practice (take Piano 101 first)' }), back]),
+        codeRow(),
       );
       return;
     }
@@ -505,6 +528,7 @@ export function openJazzHands(onDone: () => void) {
       pg('"Ivory sent you? Ha. She still makes everyone do E♭ F G A B♭, huh. Okay. That’s the start of it. Let’s learn the whole line, one note at a time. No band, no pressure. Well, some pressure. Tourists are watching."'),
       steps,
       el('div', { className: 'btn-row' }, [el('button', { className: 'primary', text: '🎼 Practice the opening ▶', onClick: practice }), back]),
+      codeRow(),
     );
   };
 
