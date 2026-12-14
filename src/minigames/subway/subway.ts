@@ -220,5 +220,7 @@ export function openSubway(onDone: () => void) {
     back('walked back over the Manhattan Bridge (+50 min)', 50);
   };
 
-  gate(sub().unlocked ? undefined : 'Your first time in the subway. Deep breath. You need a way through the turnstile.');
+  const first = !sub().visited;
+  sub().visited = true; persist();
+  gate(first ? 'Your first time in the subway. Deep breath. You need a way through the turnstile.' : undefined);
 }

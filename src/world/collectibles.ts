@@ -139,7 +139,7 @@ export class Collectibles {
     setTimeout(() => toast(it.c.fact, 'info', 6000), 500);
     if (it.c.id === 'metrocard') {
       giveCard('found', FOUND_BALANCE);
-      setTimeout(() => subwayUnlockedModal(), 900);
+      setTimeout(() => subwayUnlockedModal(this.scene), 900);
     }
     if (r.complete) setTimeout(() => toast(`🏅 Full set! You're officially a ${SET_TITLE}. Check 🧳 Lost & Found on your phone.`, 'good', 6000), 1200);
   }
@@ -147,14 +147,28 @@ export class Collectibles {
   destroy() { this.sparkleTimer?.remove(); this.items.forEach((it) => it.img.destroy()); this.items = []; }
 }
 
-function subwayUnlockedModal() {
+function subwayUnlockedModal(scene: Phaser.Scene) {
   session.busy = true;
-  const m = modal('subway unlock', () => { session.busy = false; });
-  m.card.append(
-    el('div', { className: 'unlock-badge', text: '🚇' }),
-    el('h2', { text: 'Subway unlocked!' }),
-    el('p', { text: `This MetroCard still has $${FOUND_BALANCE.toFixed(2)} on it. You can use it to travel around the city.` }),
-    el('p', { className: 'fine', text: 'The station is W 4 St–Washington Sq, at the west end of W 4th St. It’s on your map now. First stop: DUMBO, for the Manhattan Bridge photo.' }),
-    el('div', { className: 'btn-row' }, [el('button', { className: 'primary', text: 'Let’s go', onClick: () => m.close() })]),
-  );
+  let goMap = false;
+  const m = modal('subway unlock', () => { session.busy = false; if (goMap) scene.events.emit('show-on-map', 'W 4 St station'); });
+  const cards: { icon: string; title: string; line: string; btn: string }[] = [
+    { icon: '🚇', title: 'Subway unlocked!', line: 'This old MetroCard still works.', btn: 'Nice →' },
+    { icon: '💳', title: `$${FOUND_BALANCE.toFixed(2)} left on it`, line: 'Enough for one ride. Maybe two, if you’re lucky.', btn: 'Where do I ride? →' },
+    { icon: '📍', title: 'W 4 St station', line: 'A short walk west of the park.', btn: 'Show me on the map' },
+  ];
+  const show = (i: number) => {
+    const c = cards[i];
+    m.card.replaceChildren(
+      el('div', { className: 'unlock-badge', text: c.icon }),
+      el('h2', { text: c.title }),
+      el('p', { text: c.line }),
+      el('div', { className: 'unlock-dots' }, cards.map((_, j) => el('i', { className: j === i ? 'on' : '' }))),
+      el('div', { className: 'btn-row' }, [el('button', { className: 'primary', text: c.btn, onClick: () => {
+        if (i < cards.length - 1) return show(i + 1);
+        goMap = true;
+        m.close();
+      } })]),
+    );
+  };
+  show(0);
 }

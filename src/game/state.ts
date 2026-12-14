@@ -24,12 +24,14 @@ export interface SaveData {
   /** Lost & Found collectibles: id -> timestamp first found. */
   collectibles?: Record<string, number>;
   /** Subway: unlocked once you have a way to pay (the MetroCard in the park, or any card at W 4 St). */
-  subway?: { unlocked?: boolean; card?: { from: 'found' | 'machine' | 'floor'; balance: number; unlimitedUntil?: number }; rides?: number; lang?: string };
+  subway?: { unlocked?: boolean; visited?: boolean; card?: { from: 'found' | 'machine' | 'floor'; balance: number; unlimitedUntil?: number }; rides?: number; lang?: string };
   /** Polaroid album: photo id -> timestamp taken. */
   photos?: Record<string, number>;
   settings: Settings;
   /** Where the player was standing and what time it was, so a reload resumes in place. */
   spot?: { x: number; y: number; clock: number };
+  /** Map version the saved spot is in (v2 widened the map west by 150 m). */
+  mapV?: number;
 }
 
 export interface Settings {
@@ -57,6 +59,7 @@ const fresh = (): SaveData => ({
   lookalike: { runs: 0, bestCorrect: 0, net: 0 },
   squirrel: { heistWins: 0, heistBest: 0, whisperRuns: 0, bestTamed: 0, dex: [] },
   seenIntro: false,
+  mapV: 2,
   flags: {},
   settings: { ...DEFAULT_SETTINGS },
 });
@@ -66,7 +69,9 @@ function load(): SaveData {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      return { ...fresh(), ...parsed, settings: { ...DEFAULT_SETTINGS, ...parsed.settings } };
+      const s: SaveData = { ...fresh(), ...parsed, settings: { ...DEFAULT_SETTINGS, ...parsed.settings } };
+      if ((parsed.mapV ?? 1) < 2) { if (s.spot) s.spot.x += 150; s.mapV = 2; } // spot is in meters
+      return s;
     }
   } catch {
     /* ignore corrupted saves */

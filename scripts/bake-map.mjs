@@ -1,13 +1,17 @@
 // Bakes raw OpenStreetMap XML into a compact, game-ready JSON map in real meters.
 // Usage: node scripts/bake-map.mjs [data/raw/wsp.osm] [src/data/wsp-map.json]
 // Re-download raw data with:
-//   curl "https://api.openstreetmap.org/api/0.6/map?bbox=-74.0012,40.7288,-73.9942,40.7327" -o data/raw/wsp.osm
+//   curl "https://api.openstreetmap.org/api/0.6/map?bbox=-74.0040,40.7280,-73.9942,40.7327" -o data/raw/wsp.osm
 // Map data © OpenStreetMap contributors, ODbL 1.0.
 import fs from 'node:fs';
 
 const [inPath = 'data/raw/wsp.osm', outPath = 'src/data/wsp-map.json'] = process.argv.slice(2);
 const xml = fs.readFileSync(inPath, 'utf8');
 const MARGIN = 58; // meters of city around the park
+// extra city to the west so the map reaches 6th Ave and the W 4 St–Washington Sq subway entrances
+const WEST_EXTRA = 150;
+// and a little to the south: the entrances are at 6th Ave & W 3rd St (extends the bottom only, nothing moves)
+const SOUTH_EXTRA = 40;
 
 const parseTags = (body) =>
   Object.fromEntries([...body.matchAll(/<tag k="([^"]+)" v="([^"]*)"\s*\/>/g)].map((m) => [m[1], decode(m[2])]));
@@ -63,16 +67,17 @@ for (let a = 0; a < 90; a++) {
 }
 let rotDeg = best + 0.5;
 if (rotDeg > 45) rotDeg -= 90; // rotate by the smallest angle
+rotDeg = 32.5; // pinned: re-baking with a different area must not rotate (and move) everything
 const rot = (-rotDeg * Math.PI) / 180;
 const cr = Math.cos(rot), sr = Math.sin(rot);
 const xf = (ll) => { const [x, y] = proj(ll); return [x * cr - y * sr, x * sr + y * cr]; };
 
 // ---- crop around the park
 const parkPts = park.ll.map(xf);
-const pminX = Math.min(...parkPts.map((p) => p[0])) - MARGIN;
+const pminX = Math.min(...parkPts.map((p) => p[0])) - MARGIN - WEST_EXTRA;
 const pmaxX = Math.max(...parkPts.map((p) => p[0])) + MARGIN;
 const pminY = Math.min(...parkPts.map((p) => p[1])) - MARGIN;
-const pmaxY = Math.max(...parkPts.map((p) => p[1])) + MARGIN;
+const pmaxY = Math.max(...parkPts.map((p) => p[1])) + MARGIN + SOUTH_EXTRA;
 const W = pmaxX - pminX, H = pmaxY - pminY;
 const finalize = (p) => [round(p[0] - pminX), round(p[1] - pminY)];
 const round = (v) => Math.round(v * 10) / 10;
@@ -136,6 +141,7 @@ for (const f of pointFeatures) {
   else if (t.amenity === 'bench') out.benches.push(p);
   else if (t.highway === 'street_lamp') out.lamps.push(p);
   else if (t.leisure === 'picnic_table') out.tables.push(p);
+  else if (t.railway === 'subway_entrance') out.pois.push({ name: t.name || 'Subway entrance', kind: 'subway_entrance', p });
   else if (t.name && (t.amenity || t.shop || t.tourism || t.historic)) out.pois.push({ name: t.name, kind: t.amenity || t.shop || t.tourism || t.historic, p });
 }
 // draw big areas first
@@ -146,6 +152,9 @@ out.meta = {
   width: round(W),
   height: round(H),
   rotationDeg: round(rotDeg),
+  // v2: WEST_EXTRA added, so every x is +150 m compared with v1 (saves are shifted on load)
+  version: 2,
+  shiftX: WEST_EXTRA,
   origin: { lat: lat0, lon: lon0 },
   attribution: '© OpenStreetMap contributors (ODbL)',
 };

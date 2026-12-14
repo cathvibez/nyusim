@@ -5,10 +5,12 @@ import { Pt } from '../world/geometry';
 import { el, uiRoot } from './dom';
 import { subwayUnlocked } from '../game/subway';
 
-export interface MapPin { label: string; pin: string; p: Pt }
+export interface MapPin { label: string; pin: string; p: Pt; pulse?: boolean }
 export interface WorldMapOpts {
   pins: MapPin[];
   player: Pt;
+  /** Open centered on this pin's label, with the pin pulsing. */
+  focus?: string;
   /** Pins can't be used (e.g. mid-race); shown as a note. */
   locked?: string;
   onPick: (pin: MapPin) => void;
@@ -57,7 +59,9 @@ export function openWorldMap(o: WorldMapOpts) {
     kMax = Math.max(contain * 5, 7);
     // an upright phone would leave the map a thin strip: start bigger, centered on you, and let you drag
     k = w < h ? Math.min(contain * 1.9, (h - TOP - 12) / (by1 - by0)) : contain;
-    const cx = w < h ? o.player[0] : (bx0 + bx1) / 2, cy = w < h ? o.player[1] : (by0 + by1) / 2;
+    const f = o.focus ? o.pins.find((p) => p.label === o.focus) : undefined;
+    if (f) k = Math.max(k, contain * 1.6);
+    const cx = f ? f.p[0] : w < h ? o.player[0] : (bx0 + bx1) / 2, cy = f ? f.p[1] : w < h ? o.player[1] : (by0 + by1) / 2;
     ox = w / 2 - cx * k;
     oy = TOP + (h - TOP) / 2 - cy * k;
     clampView();
@@ -217,6 +221,7 @@ export function openWorldMap(o: WorldMapOpts) {
         el('span', { text: p.label }),
       ]);
       if (o.locked) b.classList.add('off');
+      if (p.pulse || p.label === o.focus) b.classList.add('pulse');
       b.style.left = `${x}px`; b.style.top = `${y}px`;
       layer.append(b);
       pinEls.push(b);
