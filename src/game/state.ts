@@ -65,7 +65,10 @@ export interface SaveData {
   mapV?: number;
 }
 
+export type WorldView = 'classic' | 'perspective';
+
 export interface Settings {
+  view: WorldView;
   textSpeed: 'slow' | 'normal' | 'instant';
   nameTags: boolean;
   hints: boolean;
@@ -74,7 +77,7 @@ export interface Settings {
   zoom: number;
 }
 
-export const DEFAULT_SETTINGS: Settings = { textSpeed: 'normal', nameTags: true, hints: true, reduceFlashing: false, zoom: 1 };
+export const DEFAULT_SETTINGS: Settings = { view: 'classic', textSpeed: 'normal', nameTags: true, hints: true, reduceFlashing: false, zoom: 1 };
 
 const KEY = 'nyusim.save.v1';
 

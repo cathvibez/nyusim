@@ -27,6 +27,14 @@ export class Ambient {
   private busY: number;
   private beep?: Phaser.GameObjects.Text;
 
+  /** Pass ground position and altitude separately for the perspective camera. */
+  forEachSprite(draw: (image: Phaser.GameObjects.Image, x: number, z: number, lift: number) => void) {
+    for (const c of this.critters) draw(c.img, c.x, c.y, c.lift);
+    draw(this.bus, this.busX, this.busY, 0);
+  }
+
+  get busCallout() { return this.beep; }
+
   constructor(private scene: Phaser.Scene) {
     // pigeons gather on the fountain plaza
     for (let i = 0; i < 10; i++) {

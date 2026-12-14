@@ -91,6 +91,8 @@ interface Placed { c: Collectible; p: Pt; img: Phaser.GameObjects.Text; tween?: 
 
 export class Collectibles {
   private items: Placed[] = [];
+  // Includes glints and items still animating after pickup.
+  readonly artwork = new Set<Phaser.GameObjects.Text>();
   private sparkleTimer?: Phaser.Time.TimerEvent;
 
   private spots: Record<string, Pt>;
@@ -111,8 +113,14 @@ export class Collectibles {
       const hard = c.tier === 'hard';
       const img = this.scene.add.text(p[0] * S, p[1] * S + 4, c.emoji, { fontSize: hard ? '15px' : '19px', resolution: 2 })
         .setOrigin(0.5, 1).setDepth(p[1] * S).setAlpha(hard ? 0.92 : 1);
+      this.track(img);
       this.items.push({ c, p, img });
     }
+  }
+
+  private track(img: Phaser.GameObjects.Text) {
+    this.artwork.add(img);
+    img.once('destroy', () => this.artwork.delete(img));
   }
 
   private sparkle() {
@@ -121,6 +129,7 @@ export class Collectibles {
       if (it.c.tier === 'hard' || Math.random() < 0.35) continue;
       const star = this.scene.add.text(it.img.x + 6, it.img.y - 18, '✦', { fontSize: '13px', color: '#fff6a8', resolution: 2 })
         .setOrigin(0.5).setDepth(it.img.depth + 0.1).setScale(0.3);
+      this.track(star);
       this.scene.tweens.add({ targets: star, scale: 1.1, alpha: { from: 1, to: 0 }, angle: 90, duration: 700, ease: 'Sine.easeOut', onComplete: () => star.destroy() });
       this.scene.tweens.add({ targets: it.img, scale: 1.18, duration: 160, yoyo: true, ease: 'Sine.easeInOut' });
     }

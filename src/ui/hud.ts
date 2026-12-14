@@ -1,7 +1,7 @@
 // Heads-up display: clock, money, stamina, objective, action button, phone, joystick.
 import { el, uiRoot, isTouch } from './dom';
 import { todoLeft, daysOn } from '../game/days';
-import { save, session, on, fmtDayClock, syncClockDay, persist } from '../game/state';
+import { save, session, on, fmtDayClock, syncClockDay, persist, type WorldView } from '../game/state';
 
 export interface HudCallbacks {
   onAction(): void;
@@ -9,6 +9,7 @@ export interface HudCallbacks {
   onZoom(dir: 1 | -1): void;
   onPause(): void;
   onMap(): void;
+  onView(view: WorldView): void;
 }
 
 
@@ -21,6 +22,7 @@ export class Hud {
   private actionBtn: HTMLButtonElement;
   private prompt = el('div', { className: 'hud-prompt hidden' });
   readonly stick = { x: 0, y: 0 };
+  private viewSwitch = el('div', { className: 'view-switch', attrs: { role: 'group', 'aria-label': 'Park view' } });
 
   constructor(cb: HudCallbacks) {
     const top = el('div', { className: 'hud-top' }, [
@@ -32,11 +34,29 @@ export class Hud {
       el('button', { className: 'hud-btn small', text: '+', attrs: { 'aria-label': 'Zoom in' }, onClick: () => cb.onZoom(1) }),
       el('button', { className: 'hud-btn small', text: '−', attrs: { 'aria-label': 'Zoom out' }, onClick: () => cb.onZoom(-1) }),
     ]);
+    const viewButton = (key: WorldView, label: string, title: string, path: string) => el('button', {
+      attrs: { 'data-view': key, title, 'aria-pressed': String(key === 'classic') },
+      html: `<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>${label}`,
+      onClick: (e) => {
+        if (e.detail) (e.currentTarget as HTMLElement).blur();
+        cb.onView(key);
+      },
+    });
+    this.viewSwitch.append(
+      viewButton('classic', 'Classic', 'Illustrated park', 'M2 5l5-2 6 2 5-2v12l-5 2-6-2-5 2z M7 3v12 M13 5v12'),
+      viewButton('perspective', '2.5D', 'Fixed-angle 3D park', 'M10 1l8 4.5v9L10 19l-8-4.5v-9z M2 5.5l8 4.5 8-4.5 M10 10v9'),
+    );
+    this.viewSwitch.addEventListener('keydown', (e) => {
+      if (e.key === ' ' || e.key === 'Enter') e.stopPropagation();
+    });
     this.actionBtn = el('button', { className: 'action-btn hidden', text: 'E', onClick: cb.onAction });
     const pauseBtn = el('button', { className: 'hud-btn small pause-btn', html: '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><rect x="4" y="3" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="12" y="3" width="4" height="14" rx="1.2" fill="currentColor"/></svg>', attrs: { 'aria-label': 'Pause (Esc)', title: 'Pause (Esc)' }, onClick: cb.onPause });
     const mapBtn = el('button', { className: 'hud-btn map-btn', html: '<i class="hud-ico" aria-hidden="true">🗺️</i><span>Map</span>', attrs: { 'aria-label': 'Map and travel (M)', title: 'Map and travel (M)' }, onClick: cb.onMap });
     uiRoot.classList.toggle('touch', isTouch());
-    uiRoot.append(top, el('div', { className: 'hud-right' }, [el('div', { className: 'hud-row' }, [pauseBtn, mapBtn, phoneBtn]), zoom]), this.objective, this.prompt, this.actionBtn);
+    uiRoot.append(top, el('div', { className: 'hud-right' }, [
+      el('div', { className: 'hud-row' }, [pauseBtn, mapBtn, phoneBtn]),
+      el('div', { className: 'hud-row' }, [this.viewSwitch, zoom]),
+    ]), this.objective, this.prompt, this.actionBtn);
     if (isTouch()) this.buildJoystick();
     this.buildHint();
     on('state', () => this.refresh());
@@ -52,6 +72,13 @@ export class Hud {
   }
 
   private runBtn?: HTMLButtonElement;
+
+  setView(view: WorldView, loading = false) {
+    this.viewSwitch.setAttribute('aria-busy', String(loading));
+    for (const button of this.viewSwitch.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(button.dataset.view === view));
+    }
+  }
 
   toggleRun() {
     session.autoRun = !session.autoRun;
