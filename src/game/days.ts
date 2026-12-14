@@ -2,7 +2,7 @@
 // snapshot, Redo Day, 8:00 AM mornings). Only runs when the dayRetry feature is on (game/features.ts).
 // At midnight, or when you sleep at Goddard Hall: unfinished must-dos replay the day from its
 // start (redoDay + back to where you stood); otherwise the next day starts (advanceToNextDay).
-import { save, session, persist, currentDay, redoDay, advanceToNextDay, snapshotDayStart, setMidnightGuard } from './state';
+import { save, session, persist, emit, currentDay, redoDay, advanceToNextDay, snapshotDayStart, setMidnightGuard } from './state';
 import { METRICS } from './reminders';
 import { TASKS, DayTask } from '../content/days';
 import { feature, featureMode } from './features';
@@ -13,14 +13,31 @@ const MIDNIGHT = 24 * 60;
 
 export const daysOn = () => feature('dayRetry');
 
-let demoDay = 0;
-function tasks(): DayTask[] {
-  if (!demoDay) return TASKS;
-  return TASKS.map((t) => (t.id === 'halal' ? { ...t, day: demoDay, required: true } : t));
-}
-export const isDone = (t: DayTask) => METRICS[t.check]() > 0;
-export const mustDos = (day: number) => tasks().filter((t) => t.day === day && t.required);
+export const taskById = (id: string) => TASKS.find((t) => t.id === id);
+export const isDone = (t: DayTask) => (typeof t.check === 'function' ? t.check() : METRICS[t.check]() > 0);
+/** The task this one is waiting on, if that one isn't done yet. */
+export const blockedBy = (t: DayTask) => {
+  const n = t.needs ? taskById(t.needs) : undefined;
+  return n && !isDone(n) ? n : undefined;
+};
+export const mustDos = (day: number) => TASKS.filter((t) => t.day === day && t.required);
 export const unfinishedToday = () => mustDos(currentDay()).filter((t) => !isDone(t));
+/** How many must-dos are left today, for the phone badges (0 when the feature is off or before the intro). */
+export const todoLeft = () => (daysOn() && save.flags.todoIntro ? unfinishedToday().length : 0);
+
+/** Mark a story flag (e.g. 'nyuId') and let the HUD/phone badges refresh. */
+export function setStoryFlag(k: string) {
+  if (save.flags[k]) return;
+  save.flags[k] = true;
+  persist();
+  emit('todo');
+}
+
+/** Day 1: Sami serves food but isn't hiring yet (no Lunch Rush until Day 2). */
+export const lunchRushLocked = () => daysOn() && currentDay() < 2;
+
+/** In-character lines for what's still undone, each naming the next step. */
+const missedLines = (left: DayTask[]) => left.map((t) => t.missed ?? `Dang it, I never got to: ${t.text}.`);
 
 let ending = false;
 let warnedDay = 0;
@@ -33,8 +50,7 @@ export function initDays(hooks: { teleport: (p: Pt) => void; rememberSpot: () =>
   teleport = hooks.teleport;
   rememberSpot = hooks.rememberSpot;
   if (featureMode('dayRetry') === 'demo') {
-    // test mode: "Get halal from Sami" is today's must-do, and it's 11:30 PM
-    demoDay = currentDay();
+    // test mode: it's 11:30 PM, so you can watch the day end within minutes
     session.clock = 23 * 60 + 30;
     rememberSpot();
     snapshotDayStart(session.clock);
@@ -44,7 +60,7 @@ export function initDays(hooks: { teleport: (p: Pt) => void; rememberSpot: () =>
     endDay();
     return true; // hold the rollover until the player picks an option
   });
-  if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__days = { end: () => { session.clock = MIDNIGHT; }, mustDos, save };
+  if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__days = { end: () => { session.clock = MIDNIGHT; }, mustDos, unfinishedToday, todoLeft, save, setStoryFlag };
 }
 
 /** Call every frame while the player is free to move. */
@@ -55,12 +71,19 @@ export function checkDay() {
   const left = unfinishedToday();
   if (!left.length) return;
   warnedDay = day;
-  toast(`⏰ One hour to midnight. Still to do: ${left.map((t) => t.text).join(', ')}`, 'info', 7000);
+  toast(`⏰ 11 PM. ${missedLines(left)[0]}`, 'info', 8000);
 }
 
 /** Sleep at your dorm (Goddard Hall): ends the day now. */
 export function goToSleep() {
   if (daysOn()) endDay();
+}
+
+/** What you say at Goddard if you try to sleep with must-dos left (null if nothing is left). */
+export function sleepWarning(): string | null {
+  const left = unfinishedToday();
+  if (!left.length) return null;
+  return `${missedLines(left)[0]} If I sleep now, I'll have to redo Day ${currentDay()}.`;
 }
 
 function endDay() {
@@ -75,14 +98,15 @@ function endDay() {
     m.close();
     session.busy = false;
     ending = false;
+    emit('todo');
     toast(msg, 'good', 3400);
   };
   m.card.append(el('div', { className: 'day-end-badge', text: '🌙' }));
   if (left.length) {
     m.card.append(
-      el('h2', { text: `Day ${day} isn't done yet` }),
-      el('p', { text: `You still had to: ${left.map((t) => t.text).join(', ')}.` }),
-      el('div', { className: 'btn-row' }, [el('button', { className: 'primary', text: `Try day ${day} again`, onClick: () => {
+      el('h2', { text: 'Not quite yet…' }),
+      ...missedLines(left).map((line) => el('p', { className: 'day-end-line', text: line })),
+      el('div', { className: 'btn-row' }, [el('button', { className: 'primary', text: `Redo Day ${day}`, onClick: () => {
         const snap = redoDay();
         if (snap.spot) teleport([snap.spot.x, snap.spot.y]);
         rememberSpot();
@@ -95,7 +119,7 @@ function endDay() {
     m.card.append(
       el('h2', { text: `Day ${day} done` }),
       el('p', { text: 'You crash in your Goddard Hall bunk.' }),
-      el('div', { className: 'btn-row' }, [el('button', { className: 'primary', text: `Start day ${day + 1} →`, onClick: () => {
+      el('div', { className: 'btn-row' }, [el('button', { className: 'primary', text: `Start Day ${day + 1} →`, onClick: () => {
         rememberSpot();
         const nd = advanceToNextDay();
         done(`☀️ Good morning! Day ${nd}`);

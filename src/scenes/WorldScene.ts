@@ -14,7 +14,7 @@ import { session, save, persist, emit, Settings } from '../game/state';
 import { Hud } from '../ui/hud';
 import { openPhone } from '../ui/phone';
 import { checkReminders } from '../game/reminders';
-import { initDays, checkDay, daysOn } from '../game/days';
+import { initDays, checkDay, daysOn, setStoryFlag, lunchRushLocked } from '../game/days';
 import { toast, uiRoot, isTouch, modal, el } from '../ui/dom';
 import { openWorldMap } from '../ui/worldMap';
 import { findPath } from '../world/pathfind';
@@ -453,6 +453,10 @@ export class WorldScene extends Phaser.Scene {
       bobst: this.doorOutside(bobst, 1.3),
       pless: this.doorOutside(pless, 1.6),
       goddard: this.doorOutside(findBuilding('Paulette Goddard Hall'), 1.3),
+      // NYU ID: the card desk at Kimmel, NYU's student center on Washington Sq South (building side of the street)
+      idDesk: this.doorOutside(kimmel, 1.3),
+      // Welcome Week orientation leader, a few steps from where new players start
+      leader: this.freeSpotNear([fountain[0] - 5, fountain[1] + 17.5]),
       fountain,
       // W 4 St–Washington Sq station: the real entrance at 6th Ave & W 3rd St (from OpenStreetMap)
       subway: this.freeSpotNear(subwayEntrance()),
@@ -495,11 +499,11 @@ export class WorldScene extends Phaser.Scene {
         this.add.text(X, Y - 36, 'ALBERT', { fontFamily: 'Fredoka Variable, sans-serif', fontSize: '12px', color: '#fff', backgroundColor: '#57068c', padding: { x: 4, y: 1 }, fontStyle: '700' })
           .setOrigin(0.5, 1).setDepth(1e6);
       }
-      if (def.prop === 'dorm') {
+      if (def.prop === 'desk') {
         ch.setVisible(false);
         const X = x * S, Y = y * S;
         this.add.ellipse(X, Y - 2, 40, 12, 0x57068c, 0.22).setDepth(Y - 1); // doormat
-        this.add.text(X, Y - 18, '🛏️ GODDARD', { fontFamily: 'Fredoka Variable, sans-serif', fontSize: '12px', color: '#fff', backgroundColor: '#57068c', padding: { x: 4, y: 1 }, fontStyle: '700' })
+        this.add.text(X, Y - 18, def.sign ?? '', { fontFamily: 'Fredoka Variable, sans-serif', fontSize: '12px', color: '#fff', backgroundColor: '#57068c', padding: { x: 4, y: 1 }, fontStyle: '700' })
           .setOrigin(0.5, 1).setDepth(1e6);
       }
       this.npcs.push(npc);
@@ -604,6 +608,7 @@ export class WorldScene extends Phaser.Scene {
       if (!ff) session.clock += (dt * TIME_SCALE) / 60;
       checkReminders();
       checkDay();
+      this.storyTriggers();
       if (ff) this.fastForwardStep(dt, ff);
       else this.movePlayer(dt);
       this.lost.update(this.player.x, this.player.y);
@@ -784,7 +789,7 @@ export class WorldScene extends Phaser.Scene {
     const bob = Math.sin(this.time.now / 260) * 3;
     for (const n of this.npcs) {
       if (!n.badge) continue;
-      const show = !session.busy && !this.overview && !(n.def.id === 'ari' && this.heist.active);
+      const show = !session.busy && !this.overview && !(n.def.id === 'ari' && this.heist.active) && !(n.def.id === 'halal' && lunchRushLocked());
       const near = Math.hypot(n.ch.x - this.player.x, n.ch.y - this.player.y) < INTERACT_RANGE;
       n.badge.setVisible(show)
         // sit above the name tag, or above the speech bubble while they're talking
@@ -806,6 +811,25 @@ export class WorldScene extends Phaser.Scene {
     const r = this.race.promptOverride();
     if (r) { this.hud.setPrompt(r); return; }
     this.hud.setPrompt(best ? (best.def.prop ? `${best.def.verb ?? 'Use'} ${best.def.name}` : `Talk to ${best.def.name}`) : null);
+  }
+
+  /** Orientation Week (behind ?dayretry): the orientation leader greets you; reaching Silver counts as finding it. */
+  private storyTriggers() {
+    if (!daysOn() || session.busy) return;
+    const a = (this.anchorCache ??= this.anchors());
+    const px = this.player.x, py = this.player.y;
+    if (!save.flags.todoIntro) {
+      const jess = this.npcs.find((n) => n.def.id === 'leader');
+      if (jess && Math.hypot(jess.ch.x - px, jess.ch.y - py) < 4) {
+        this.nearest = jess;
+        this.interact();
+        return;
+      }
+    }
+    if (!save.flags.foundSilver && Math.hypot(a.silverGuard[0] - px, a.silverGuard[1] - py) < 6) {
+      setStoryFlag('foundSilver');
+      toast('🏛️ Found Silver. So that\'s what "SILV" means.', 'good', 3600);
+    }
   }
 
   interact() {
@@ -1058,7 +1082,7 @@ export class WorldScene extends Phaser.Scene {
       { label: 'Bobst', pin: 'pin_bobst', p: a.bobst },
       { label: 'Kimmel', pin: 'pin_kimmel', p: a.kimmel, below: true },
       { label: 'W 4 St station', pin: 'emoji:🚇', p: [a.subway[0], a.subway[1] + 1.5], pulse: !sub().visited },
-      ...(daysOn() ? [{ label: 'Goddard (your dorm)', pin: 'emoji:🛏️', p: a.goddard }] : []),
+      ...(daysOn() ? [{ label: 'Goddard (your dorm)', pin: 'emoji:🛏️', p: a.goddard }, { label: 'NYU ID desk', pin: 'emoji:🪪', p: a.idDesk, below: true }] : []),
     ];
   }
 

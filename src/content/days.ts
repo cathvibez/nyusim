@@ -1,29 +1,71 @@
 // Orientation Week: which task belongs to which day.
 //
-// A task with no `day` is optional and can be done any time (that's every task right now).
-// Give a task `day: 2, required: true` and it becomes a must-do for day 2: if day 2 ends
-// without it, the player replays day 2 from its start (once the dayRetry feature is on).
-// A must-do finished early (say on day 1) counts. A day ends at midnight, or when you sleep at
-// Goddard Hall; the next day starts at 8:00 AM (see advanceToNextDay in game/state.ts).
+// Story: you're an international student starting at NYU's College of Arts and Science (CAS).
+// No classes during orientation week. Keep at most 3 must-dos per day.
+//
+// A task with `day` + `required: true` is a must-do for that day: if the day ends (midnight, or
+// sleeping at Goddard) without it, the player replays that day. A must-do finished early counts.
+// Tasks with no `day` are optional and can be done any time.
+//
+// `where` is the one line the phone's To-do app shows. `missed` is what your character says when the
+// day ends without it (in character, and it names the next step). `needs` blocks a task until another
+// is done; `blocked` is what you say if you try it too early.
 import type { AutoKey } from '../game/reminders';
+import { save } from '../game/state';
 
 export interface DayTask {
   id: string;
-  /** What the player sees, e.g. in the phone's Reminders. */
+  /** What the player sees in the To-do app. */
   text: string;
-  /** How the game knows it's done: one of the stats in game/reminders.ts METRICS. */
-  check: AutoKey;
+  /** How the game knows it's done: a stat from game/reminders.ts METRICS, or a check of its own. */
+  check: AutoKey | (() => boolean);
   day?: number;
   required?: boolean;
+  /** One short line: where to go. */
+  where?: string;
+  /** Said when the day ends without it. */
+  missed?: string;
+  /** Another task's id that has to be done first. */
+  needs?: string;
+  /** Said when you try this before `needs` is done. */
+  blocked?: string;
 }
 
+const flag = (k: string) => () => !!save.flags[k];
+
 export const TASKS: DayTask[] = [
-  { id: 'albert', text: '🗓️ Register on Albert', check: 'albert' },
-  { id: 'race', text: '⏱️ Make it to class on time', check: 'race' },
-  { id: 'halal', text: '🥙 Get halal from Sami', check: 'halal' },
+  // ---- Day 1: arrive with your luggage, get your ID, get into your dorm, eat
+  {
+    id: 'nyu_id', day: 1, required: true, text: '🪪 Get your NYU ID', check: flag('nyuId'),
+    where: 'ID desk at Kimmel, Washington Sq South',
+    missed: 'Dang it, I never got my NYU ID. First thing: the ID desk at Kimmel.',
+  },
+  {
+    id: 'checkin', day: 1, required: true, text: '🧳 Check in at Goddard Hall', check: flag('goddardCheckin'),
+    where: 'Goddard Hall, Washington Sq East', needs: 'nyu_id',
+    missed: "Dang it, I'm still dragging my luggage around. I need to check in at Goddard on Washington Sq East.",
+    blocked: 'Dang it, I guess I have to get my NYU ID first before I can check in to Goddard.',
+  },
+  {
+    id: 'lunch', day: 1, required: true, text: "🥙 Eat lunch at Sami's", check: 'halal',
+    where: "Sami's cart, Washington Sq South",
+    missed: "Dang it, I forgot to eat. Sami's cart is on Washington Sq South.",
+  },
+  // ---- Day 2: find your way around, register for classes
+  {
+    id: 'silver', day: 2, required: true, text: '🏛️ Find Silver', check: flag('foundSilver'),
+    where: "Silver Center, the park's northeast corner",
+    missed: "Dang it, I still couldn't tell you which building is Silver. It's at the park's northeast corner.",
+  },
+  {
+    id: 'albert', day: 2, required: true, text: '🗓️ Register on Albert', check: 'albert',
+    where: 'Bobst computer (no US SIM yet)',
+    missed: 'Dang it, I never registered. No US SIM yet, so it has to be the computer at Bobst.',
+  },
+  // ---- optional, any day
   { id: 'chess', text: '♟️ Beat a chess hustler', check: 'chess' },
   { id: 'piano', text: '🎹 Play a set at the piano', check: 'piano' },
-  { id: 'lunch', text: '🥡 Work a lunch rush shift', check: 'lunch' },
+  { id: 'lunchrush', text: '🥡 Work a lunch rush shift', check: 'lunch' },
   { id: 'squirrel', text: '🐿️ Meet a squirrel', check: 'squirrel' },
   { id: 'lookalike', text: '👀 Play Look-alike', check: 'lookalike' },
 ];

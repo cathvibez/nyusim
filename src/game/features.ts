@@ -1,6 +1,6 @@
 // Feature switches. Everything here is OFF for players until we flip it.
 // Try a feature on any preview by adding it to the link, e.g. …vercel.app/?dayretry
-// ?dayretry=demo also tags one task as today's must-do and jumps the clock to 11:30 PM, to see a day end fast.
+// ?dayretry=demo also jumps the clock to 11:30 PM, so you can watch a day end within minutes.
 const params = new URLSearchParams(location.search);
 
 export const FEATURES = {

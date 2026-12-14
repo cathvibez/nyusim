@@ -3,7 +3,7 @@ import { COLLECTIBLES, foundCount, isFound, SET_TITLE } from '../content/collect
 // The in-game phone: hub for mini-games, stats and help.
 import { el, modal, isTouch } from './dom';
 import { save, session, resetSave, fmtClock, fmtDayClock, currentDay } from '../game/state';
-import { daysOn, mustDos, isDone } from '../game/days';
+import { daysOn, mustDos, isDone, blockedBy, todoLeft, setStoryFlag } from '../game/days';
 import { reminders, addReminder, toggleReminder, deleteReminder, clearDone, overdueCount, isOverdue, dueLabel, SUGGESTIONS, type AutoKey } from '../game/reminders';
 
 export interface PhoneApps {
@@ -15,6 +15,7 @@ export interface PhoneApps {
 export function openPhone(apps: PhoneApps) {
   session.busy = true;
   const { card, close } = modal('phone', () => (session.busy = false));
+  if (daysOn() && save.flags.todoIntro) setStoryFlag('phoneSeen');
   card.classList.add('phone-card');
   const screen = el('div', { className: 'phone-screen' });
   card.append(el('div', { className: 'phone-notch' }), screen);
@@ -44,6 +45,7 @@ export function openPhone(apps: PhoneApps) {
       if (badge) b.append(el('span', { className: 'app-badge', text: badge }));
       grid.append(b);
     };
+    if (daysOn() && save.flags.todoIntro) app('✅', 'To-do', '#2a9d8f', todoPage, todoLeft() ? String(todoLeft()) : undefined);
     app('🗓️', 'Albert', '#57068c', () => { close(); apps.albert(); }, save.albert.runs ? undefined : '!');
     app('⏱️', 'Next Class', '#e63946', () => { close(); apps.race(); });
     app('🗺️', 'Map & Bike', '#2a9d8f', () => { close(); apps.map(); });
@@ -65,19 +67,32 @@ export function openPhone(apps: PhoneApps) {
     );
   };
 
+  /** Orientation Week checklist (behind ?dayretry): today's must-dos, where to go, and what's blocked. */
+  const todoPage = () => {
+    const day = currentDay();
+    const must = mustDos(day);
+    const body = el('div', { className: 'phone-body todo' });
+    body.append(el('p', { className: 'todo-day', text: `Day ${day} · Welcome Week` }));
+    const ul = el('ul', { className: 'todo-list' });
+    for (const t of must) {
+      const done = isDone(t);
+      const wait = !done ? blockedBy(t) : undefined;
+      ul.append(el('li', { className: `todo-item${done ? ' done' : ''}${wait ? ' wait' : ''}` }, [
+        el('span', { className: 'todo-check', text: done ? '✓' : '' }),
+        el('div', { className: 'todo-text' }, [
+          el('span', { text: t.text }),
+          el('small', { text: done ? 'Done' : wait ? `After: ${wait.text}` : (t.where ?? '') }),
+        ]),
+      ]));
+    }
+    body.append(ul, el('small', { className: 'todo-foot', text: must.every(isDone) ? 'All done! Sleep at Goddard whenever you like.' : 'Finish these, then sleep at Goddard Hall. Miss one by midnight and you redo the day.' }));
+    page('To-do', body);
+  };
+
   const remindersPage = () => {
     const body = el('div', { className: 'phone-body rem' });
     const draw = () => {
       body.innerHTML = '';
-      // ---- today's must-dos (Orientation Week days, behind ?dayretry)
-      const must = daysOn() ? mustDos(currentDay()) : [];
-      if (must.length) {
-        body.append(el('div', { className: 'rem-today' }, [
-          el('b', { text: `Day ${currentDay()} must-dos` }),
-          el('ul', {}, must.map((t) => el('li', { className: isDone(t) ? 'done' : '', text: `${isDone(t) ? '✓' : '○'} ${t.text}` }))),
-          el('small', { text: 'Finish these, then sleep at Goddard Hall (your dorm). Miss one by midnight and you replay the day.' }),
-        ]));
-      }
       // ---- add form
       const input = el('input', { className: 'rem-input', attrs: { type: 'text', maxlength: '80', placeholder: 'e.g. Return Bobst book', 'aria-label': 'New reminder' } }) as HTMLInputElement;
       const now = session.clock;
