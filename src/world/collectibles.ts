@@ -3,7 +3,9 @@ import Phaser from 'phaser';
 import { S, PLAYER_RADIUS } from '../config';
 import { COLLECTIBLES, Collectible, collect, isFound, SET_TITLE } from '../content/collectibles';
 import { save } from '../game/state';
-import { toast } from '../ui/dom';
+import { toast, modal, el } from '../ui/dom';
+import { session } from '../game/state';
+import { giveCard, FOUND_BALANCE } from '../game/subway';
 import { Pt, centroid } from './geometry';
 import { arch, areas, chessTables, collision, findBuilding, fountain, park, parkBounds, pois, trees } from './mapData';
 
@@ -135,8 +137,24 @@ export class Collectibles {
     chime(r.complete);
     toast(`${it.c.emoji} Found ${r.count} / ${COLLECTIBLES.length} · ${it.c.name}  +$${r.reward}`, 'good', 3600);
     setTimeout(() => toast(it.c.fact, 'info', 6000), 500);
+    if (it.c.id === 'metrocard') {
+      giveCard('found', FOUND_BALANCE);
+      setTimeout(() => subwayUnlockedModal(), 900);
+    }
     if (r.complete) setTimeout(() => toast(`🏅 Full set! You're officially a ${SET_TITLE}. Check 🧳 Lost & Found on your phone.`, 'good', 6000), 1200);
   }
 
   destroy() { this.sparkleTimer?.remove(); this.items.forEach((it) => it.img.destroy()); this.items = []; }
+}
+
+function subwayUnlockedModal() {
+  session.busy = true;
+  const m = modal('subway unlock', () => { session.busy = false; });
+  m.card.append(
+    el('div', { className: 'unlock-badge', text: '🚇' }),
+    el('h2', { text: 'Subway unlocked!' }),
+    el('p', { text: `This MetroCard still has $${FOUND_BALANCE.toFixed(2)} on it. You can use it to travel around the city.` }),
+    el('p', { className: 'fine', text: 'The station is W 4 St–Washington Sq, at the west end of W 4th St. It’s on your map now. First stop: DUMBO, for the Manhattan Bridge photo.' }),
+    el('div', { className: 'btn-row' }, [el('button', { className: 'primary', text: 'Let’s go', onClick: () => m.close() })]),
+  );
 }

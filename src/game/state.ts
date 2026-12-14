@@ -23,6 +23,10 @@ export interface SaveData {
   reminders?: Reminder[];
   /** Lost & Found collectibles: id -> timestamp first found. */
   collectibles?: Record<string, number>;
+  /** Subway: unlocked once you have a way to pay (the MetroCard in the park, or any card at W 4 St). */
+  subway?: { unlocked?: boolean; card?: { from: 'found' | 'machine' | 'floor'; balance: number; unlimitedUntil?: number }; rides?: number; lang?: string };
+  /** Polaroid album: photo id -> timestamp taken. */
+  photos?: Record<string, number>;
   settings: Settings;
   /** Where the player was standing and what time it was, so a reload resumes in place. */
   spot?: { x: number; y: number; clock: number };

@@ -1,3 +1,4 @@
+import { PHOTO_SPOTS, photoCount, hasPhoto, polaroidHtml } from '../content/photos';
 import { COLLECTIBLES, foundCount, isFound, SET_TITLE } from '../content/collectibles';
 // The in-game phone: hub for mini-games, stats and help.
 import { el, modal } from './dom';
@@ -47,6 +48,7 @@ export function openPhone(apps: PhoneApps) {
     app('🗺️', 'Map & Bike', '#2a9d8f', () => { close(); apps.map(); });
     const late = overdueCount();
     app('🔔', 'Reminders', '#ffb703', remindersPage, late ? String(late) : undefined);
+    app('📷', 'Polaroids', '#e76f51', album, photoCount() ? `${photoCount()}/${PHOTO_SPOTS.length}` : undefined);
     app('🧳', 'Lost & Found', '#8d6e63', lostFound, foundCount() ? `${foundCount()}/${COLLECTIBLES.length}` : undefined);
     app('📊', 'Stats', '#f4a261', stats);
     app('❓', 'How to play', '#457b9d', help);
@@ -130,6 +132,23 @@ export function openPhone(apps: PhoneApps) {
       <h4>🗓️ Albert</h4><p>Best schedule score: ${save.albert.bestScore}<br>${save.albert.bestSchedule.join('<br>')}</p>
       <h4>🤝 Friends</h4><p>${Object.entries(save.friendship).map(([k, v]) => `${k} ×${v}`).join(' · ') || 'Go say hi to people'}</p>
     ` }));
+  };
+
+  const album = () => {
+    const n = photoCount();
+    const body = el('div', { className: 'phone-body album' });
+    body.append(el('p', { className: 'lost-head', text: `Welcome Week album · ${n} / ${PHOTO_SPOTS.length}` }));
+    if (!n) body.append(el('p', { className: 'fine', text: 'Snap five famous NYC spots. Start at the 📸 sign by the Arch, then take the subway.' }));
+    const grid = el('div', { className: 'album-grid' });
+    for (const p of PHOTO_SPOTS) {
+      const got = hasPhoto(p.id);
+      grid.append(el('div', { className: `album-cell${got ? ' got' : ''}` }, [
+        el('div', { className: 'polaroid', html: polaroidHtml(p, got) }),
+        el('small', { text: got ? p.where : p.hint }),
+      ]));
+    }
+    body.append(grid);
+    page('Polaroids', body);
   };
 
   const lostFound = () => {

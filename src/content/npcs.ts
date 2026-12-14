@@ -24,6 +24,8 @@ export interface GameHooks {
   raceActive(): boolean;
   /** Cost of in-race interactions, in game seconds. */
   spendRaceTime(sec: number): void;
+  openSubway(): void;
+  snapPhoto(id: string): void;
 }
 
 export type Behavior = 'static' | 'wander' | 'chaser' | 'tourist';
@@ -42,7 +44,9 @@ export interface NpcDef {
   wanderRadius?: number;
   speed?: number;
   /** Draw as an object instead of a person. */
-  prop?: 'kiosk';
+  prop?: 'kiosk' | 'subway' | 'photo';
+  /** Prompt verb for props, e.g. 'Enter' → "Enter W 4 St station". Default 'Use'. */
+  verb?: string;
   /** Shows a bobbing "game here" badge above the NPC, e.g. '🥙 Lunch Rush'. */
   game?: string;
   /** Pixel-art sprite; falls back to the procedural look. */
@@ -464,7 +468,7 @@ export const STUDENT_LOOKS: Look[] = [
 
 // ---------------------------------------------------------------- definitions
 export function npcDefs(anchors: {
-  silverGuard: Pt; halalCart: Pt; chess: Pt[]; piano: Pt; arch: Pt; kimmel: Pt; bobst: Pt; fountain: Pt; pless: Pt;
+  silverGuard: Pt; halalCart: Pt; chess: Pt[]; piano: Pt; arch: Pt; kimmel: Pt; bobst: Pt; fountain: Pt; pless: Pt; subway: Pt; archPhoto: Pt;
 }): NpcDef[] {
   return [
     {
@@ -547,6 +551,19 @@ export function npcDefs(anchors: {
     {
       id: 'bobst', name: 'Bobst computer', behavior: 'static', at: () => anchors.bobst, speaker: SPEAKERS.bobst, talk: bobstTalk,
       look: { skin: 0, hair: 0, top: 0, bottom: 0 }, prop: 'kiosk',
+    },
+    {
+      id: 'subway', name: 'W 4 St station', behavior: 'static', at: () => anchors.subway, speaker: SPEAKERS.bobst, verb: 'Enter',
+      talk: async (h) => {
+        if (h.raceActive()) { await say(SPEAKERS.bobst, 'No time for the subway. You have a class to make.'); endTalk(); return; }
+        h.openSubway();
+      },
+      look: { skin: 0, hair: 0, top: 0, bottom: 0 }, prop: 'subway',
+    },
+    {
+      id: 'archphoto', name: 'the Arch photo', game: '📸 Photo spot', behavior: 'static', at: () => anchors.archPhoto, speaker: SPEAKERS.bobst, verb: 'Take',
+      talk: async (h) => { h.snapPhoto('arch'); },
+      look: { skin: 0, hair: 0, top: 0, bottom: 0 }, prop: 'photo',
     },
   ];
 }
