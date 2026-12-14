@@ -14,6 +14,9 @@ const game = new Phaser.Game({
   backgroundColor: '#d9d2c3',
   scale: { mode: Phaser.Scale.RESIZE, width: window.innerWidth, height: window.innerHeight },
   render: { antialias: true, roundPixels: false },
+  // No pre/post FX are used; skipping them saves shader compiles and render targets at startup
+  disablePreFX: true,
+  disablePostFX: true,
   input: { activePointers: 3 },
   scene: [WorldScene, SubwayScene, SubwayCutscene],
 });
