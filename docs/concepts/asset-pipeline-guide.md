@@ -1,6 +1,6 @@
 # Asset Creation Pipeline & Day-to-Night Architecture (Three.js)
 
-A practical guide to creating assets for **2D**, **2.5D (HD-2D)**, and **3D** in Three.js, and structuring materials so a single **`setTimeOfDay(hour)`** function renders every scene seamlessly from dawn to midnight.
+The first two sections propose art workflows for the [three park concepts](README.md). The full game's [2.5D renderer](../../src/world/three/ThreeWorld.ts) currently builds the park in code and reuses pixel sprites. The last section describes the lighting in the [fountain playground](../../compare.html).
 
 ---
 
@@ -16,7 +16,7 @@ A practical guide to creating assets for **2D**, **2.5D (HD-2D)**, and **3D** in
 
 ---
 
-## 2. Recommended Modern Indie Workflow (Fastest Solo/Small-Team Path)
+## 2. Proposed workflow for imported models
 
 ```mermaid
 flowchart LR
@@ -31,20 +31,16 @@ flowchart LR
 ### Key Rules to Keep Every Asset Clean
 1. **Real-world metric scale (`1 Three.js unit = 1 meter`):** Export every `.glb` model with its **origin at ground-center `(0, 0, 0)`**, facing `+Z`, scaled so characters are `~1.8–2.1` units tall, benches `~2.4` units wide, and the Arch `~13` units tall.
 2. **Share one palette texture atlas:** In stylized 3D (like *A Short Hike* or *Untitled Goose Game*), dozens of props can share a single tiny `256×256` color palette texture, cutting download size and draw calls dramatically.
-3. **Instancing for park density:** Washington Square Park has ~150+ benches, ~100 trees, and ~50 lampposts — render repeated props via `THREE.InstancedMesh` so mobile phones stay locked at 60 FPS.
+3. Group repeated benches, trees and lampposts by geometry and material with `THREE.InstancedMesh`. Check frame times on a phone before adding more detail.
 
 ---
 
-## 3. How `setTimeOfDay(hour)` Drives Day → Night Automatically
+## 3. How `setTimeOfDay(hour)` drives the playground
 
-The prototype's [dayNight.ts](file:///Users/kld/Projects/nyusim/src/compare/dayNight.ts) demonstrates the exact architecture you can reuse across your whole game (`WSP`, `DUMBO`, `Central Park`):
+Open `compare.html` on the dev server and move the time slider, or call `window.setTimeOfDay(17.5)` in the console for 5:30 PM. [The playground controls](../../src/compare/compareMain.ts) pass fractional hours to [DayNightController](../../src/compare/dayNight.ts). The full game's 2.5D view takes the hour from its own game clock.
 
-1. **Keyframe Table (`0:00 → 24:00`):** Define lighting stops for **Midnight, Dawn, Morning, Noon, Golden Hour, Twilight, and Night** (`skyColor`, `fogColor`, `sunColor`, `sunIntensity`, `hemiSky`, `hemiGround`, `nightGlow`). Calling `setTimeOfDay(hour)` smoothly interpolates between neighboring stops.
-2. **Sun/Moon Orbit Arc:** Map `6:00 → 19:00` to an east-to-west semicircular arc for the primary `DirectionalLight` (moving shadows naturally across the plaza throughout the day), then switch to a soft cool-blue moonlight angle after sunset.
-3. **Separate Albedo + Emissive Maps (the secret to cozy NYC nights!):**
-   - Author every building facade with **two tiny textures**:
-     - **Albedo map** (brick, limestone, dark daytime window glass)
-     - **Emissive mask** (pure black everywhere except warm golden rectangles on ~65% of apartment windows — see `makeFacadeTextures` in [textures.ts](file:///Users/kld/Projects/nyusim/src/compare/textures.ts))
-   - At runtime, `setTimeOfDay(hour)` simply scales `material.emissiveIntensity = nightGlow * 1.45` — zero texture swaps, zero frame drops, and the entire Greenwich Village skyline glows to life at dusk!
-4. **Night-Only Point Lights:** Lampposts, Washington Square Arch vault uplights, and Sami's Halal Cart bulb are registered with `DayNightController` and stay at `intensity = 0` during daylight, then ramp up smoothly between `5:30 PM` and `7:30 PM`.
-5. **Works Across 2D, 2.5D, and 3D:** Even 2D pixel sprites rendered on `MeshStandardMaterial` (instead of `MeshBasicMaterial`) automatically receive warm golden-hour sunset tints, cool twilight hues, and golden streetlamp pools when `setTimeOfDay(hour)` runs!
+1. The controller wraps hours at midnight and interpolates between nearby lighting stops for the sky, fog, sunlight, hemisphere light and `nightGlow`.
+2. The directional light follows the sun from 6 AM to 7 PM and a cooler moonlight arc overnight.
+3. The playground uses [`facadeTexture(false)`](../../src/world/three/masonry.ts) for the brick and glass colors and `facadeTexture(true)` for the lit window mask. The controller sets `material.emissiveIntensity = nightGlow * 1.45` without swapping textures.
+4. The same glow value drives the lamps, Arch uplights, cart bulb and stars.
+5. The playground's 2D mode disables directional shadows and stars. Sprites using lit materials can still pick up the changing light.

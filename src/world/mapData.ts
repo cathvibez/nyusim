@@ -94,7 +94,6 @@ for (const b of buildings) {
   if (b.kind === 'arch') archPiers(b).forEach((p) => collision.add(p));
   else collision.add(b.poly);
 }
-// the fountain's collision is added by the renderer to match its sprite
 
 /** Chess ring in the SW corner of the park (real picnic-table nodes from OSM). */
 export const chessTables: Pt[] = tables.filter(([x, y]) => x < parkCenter[0] && y > parkCenter[1]);
@@ -103,3 +102,15 @@ export const fountain: Pt = (() => {
   return w ? centroid(w.poly) : parkCenter;
 })();
 export const arch = buildings.find((b) => b.kind === 'arch')!;
+
+// Keep the same playable shoreline in both views. The classic 94 × 71 sprite
+// includes the spray above its basin, so only its lower ellipse is solid.
+const water = boundsOf(areas.find((a) => a.kind === 'water')!.poly);
+export const fountainArt = { width: water.maxX - water.minX + 3, bottom: water.maxY + 1.5 };
+const rx = fountainArt.width * 0.94 / 2;
+const rz = fountainArt.width * (71 / 94) * 0.78 / 2;
+export const fountainBasin = { x: fountain[0], z: fountainArt.bottom - rz - 0.3, rx, rz };
+collision.add(Array.from({ length: 20 }, (_, i) => {
+  const a = i * Math.PI / 10;
+  return [fountainBasin.x + Math.cos(a) * rx, fountainBasin.z + Math.sin(a) * rz];
+}));

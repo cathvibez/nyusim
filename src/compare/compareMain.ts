@@ -10,6 +10,7 @@ const timeSlider = document.getElementById('time-slider') as HTMLInputElement;
 const timeLabel = document.getElementById('time-label')!;
 const autoBtn = document.getElementById('auto-btn') as HTMLButtonElement;
 const modeHint = document.getElementById('mode-hint')!;
+const playLink = document.querySelector<HTMLAnchorElement>('.play-link')!;
 
 let toastTimer = 0;
 const showToast = (text: string) => {
@@ -30,61 +31,67 @@ const app = new FountainPlayground(stage, {
 
 // Expose setTimeOfDay globally so you can also call it from DevTools!
 (window as unknown as { setTimeOfDay: (h: number) => void; __playground: FountainPlayground }).setTimeOfDay = (h: number) => {
-  app.setTimeOfDay(h);
-  timeSlider.value = String(((h % 24) + 24) % 24);
-  timeLabel.textContent = fmtHour(h);
+  setHour(((h % 24) + 24) % 24);
 };
 (window as unknown as { __playground: FountainPlayground }).__playground = app;
 
 // ---- Mode Switcher (2D / 2.5D HD-2D / 3D)
 const HINTS: Record<VisualMode, string> = {
-  '2d': '2D Pixel: Orthographic front-on camera · flat crisp pixel sprites · zero perspective warp',
-  '2.5d': '2.5D HD-2D: Pixel-art sprites inside a 3D lit Washington Square diorama with soft depth-of-field',
-  '3d': '3D Cozy: Full stylized 3D models · drag to orbit camera · scroll to zoom',
+  '2d': 'Pixel art · fixed overhead camera',
+  '2.5d': 'Pixel characters · fixed perspective in a 3D park',
+  '3d': 'Drag to orbit · scroll to zoom · playground only',
 };
 
 const modeBtns = [...document.querySelectorAll<HTMLButtonElement>('[data-mode]')];
 const pickMode = (m: VisualMode) => {
   app.setMode(m);
-  modeBtns.forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
+  modeBtns.forEach((b) => {
+    b.classList.toggle('on', b.dataset.mode === m);
+    b.setAttribute('aria-pressed', String(b.dataset.mode === m));
+  });
   modeHint.textContent = HINTS[m];
+  playLink.href = m === '3d' ? './' : `./?view=${m}`;
+  playLink.textContent = m === '3d' ? 'Back to the full game →' : `Play the full game in ${m === '2d' ? 'Classic' : '2.5D'} →`;
 };
 modeBtns.forEach((b) => b.addEventListener('click', () => pickMode(b.dataset.mode as VisualMode)));
 pickMode('2.5d');
 
 // ---- Day-to-Night Slider, Presets & Auto-Cycle
+let hour = 16.2;
+let autoCycle = false;
+const setCycle = (enabled: boolean) => {
+  autoCycle = enabled;
+  autoBtn.classList.toggle('on', enabled);
+  autoBtn.textContent = enabled ? '⏸ Pause' : '▶ Cycle';
+};
 const setHour = (h: number) => {
+  // The slider rounds to 0.05 h. Keep sub-step frame increments separately.
+  hour = h;
   app.setTimeOfDay(h);
   timeSlider.value = String(h);
   timeLabel.textContent = fmtHour(h);
 };
-timeSlider.addEventListener('input', () => setHour(parseFloat(timeSlider.value)));
+timeSlider.addEventListener('input', () => {
+  setCycle(false);
+  setHour(parseFloat(timeSlider.value));
+});
 document.querySelectorAll<HTMLButtonElement>('[data-hour]').forEach((b) => {
   b.addEventListener('click', () => {
-    autoCycle = false;
-    autoBtn.classList.remove('on');
+    setCycle(false);
     setHour(parseFloat(b.dataset.hour!));
   });
 });
 
-let autoCycle = false;
-autoBtn.addEventListener('click', () => {
-  autoCycle = !autoCycle;
-  autoBtn.classList.toggle('on', autoCycle);
-  autoBtn.textContent = autoCycle ? '⏸ Pause' : '▶ Cycle';
-});
+autoBtn.addEventListener('click', () => setCycle(!autoCycle));
 
 let lastNow = performance.now();
 const tickCycle = (now: number) => {
   const dt = Math.min(0.1, (now - lastNow) / 1000);
   lastNow = now;
-  if (autoCycle) {
-    const next = (parseFloat(timeSlider.value) + dt * 1.4) % 24;
-    setHour(next);
-  }
+  if (autoCycle) setHour((hour + dt * 1.4) % 24);
   requestAnimationFrame(tickCycle);
 };
-setHour(16.2);
+setHour(hour);
 requestAnimationFrame(tickCycle);
 
 promptEl.addEventListener('click', () => app.interact());

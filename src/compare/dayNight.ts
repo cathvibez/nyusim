@@ -153,6 +153,7 @@ export class DayNightController {
       this.scene.fog.color.copy(this.fogColor);
       this.scene.fog.density = this.mode === '2d' ? 0.0015 : this.mode === '2.5d' ? 0.0095 : 0.0075;
     }
+    if (this.scene.fog instanceof THREE.Fog) this.scene.fog.color.copy(this.fogColor);
 
     // Sun orbits East -> South -> West during daytime (6:00..19:00); Moon takes over at night
     const isDay = h >= 6 && h <= 19;
@@ -184,6 +185,7 @@ export class DayNightController {
 
     const starMat = this.stars.material as THREE.PointsMaterial;
     starMat.opacity = this.mode === '2d' ? 0 : Math.max(0, (glow - 0.55) / 0.45) * 0.9;
+    return glow;
   }
 }
 

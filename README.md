@@ -1,48 +1,86 @@
 # NYU Sim: Survive the Square
 
-A lightweight browser game set in Washington Square Park, mapped at real street scale from OpenStreetMap.
-Flat 2.5D "illustrated map" style: the map (streets, buildings, lawns) is drawn in code from real data,
-and characters, trees, landmarks and props use a custom pixel-art sprite pack (`public/sprites`, generated with Nano Banana).
-Characters without a sprite yet (Officer Reggie, the chess hustlers, the tourist dad) are drawn procedurally.
+[Play the published game](https://cathvibez.github.io/nyusim/) · [Run locally](#run-locally) · [Art gallery](docs/concepts/README.md) · [Documentation](docs/README.md)
 
-Fan-made and unofficial. Not affiliated with New York University. All characters are fictional.
-Map data © OpenStreetMap contributors (ODbL).
+It's orientation week. You're standing by the Washington Square Park fountain with $40 in your pocket. Run to class, work a lunch shift at Sami's cart, or risk five bucks against Teddy at the chess tables.
 
-## Play
+![The playable 2.5D view from the fountain toward Washington Square Arch](docs/concepts/game-2.5d.jpg)
 
-**https://cathvibez.github.io/nyusim/** (auto-deploys from `main` via GitHub Actions)
+## Explore the Square
+
+Use **Classic / 2.5D** at the top of the screen to change views, even while walking or sitting on a bench. Both views share your route, wallet, clock and progress. The game remembers your choice in this browser.
+
+- **Classic** starts new players on the original illustrated map.
+- **2.5D** puts the same pixel characters in a Three.js park. The camera follows your student at a fixed angle facing north. Shadows move as the day passes, and the lamps switch on at dusk. If WebGL 2 is unavailable, play continues in Classic.
+
+| Action | Keyboard and mouse | Touch |
+| --- | --- | --- |
+| Walk | WASD or arrow keys | Drag the joystick or tap a character to approach |
+| Run | Hold Shift | Tap the runner to toggle |
+| Talk, sit, stand or interact | E or Space | Tap the speech bubble |
+| Advance dialogue or choose an answer | E, Enter or Space, then 1–9 for a choice | Tap the text or an answer |
+| Open the phone or map | P or M | Tap Phone or Map |
+| Zoom | Scroll or use + and − | Pinch |
+| Pause | Esc | Tap the pause button |
+
+Open **Map** and pick a destination to compare travel times on foot, running or by Citi Bike. Trips use the in-game clock.
+
+- **At the fountain**, meet Piano Guy or help Ari get a pair of AirPods back from a squirrel. Check **Phone → Lost & Found** for clues to eight missing items.
+- **At the Arch**, enter the look-alike contest and take your first Polaroid.
+- **At W 4 St station**, look for the green globe lamps. Your view follows you underground. Get through the turnstiles, check the arrivals board and walk or tap through an open train door to hunt for your DUMBO photo.
+- **On the phone**, try **Next Class** for a race against the clock or **Albert** for registration day. The Bobst computer also runs Albert.
+
+Progress saves automatically in this browser's local storage. Reload to resume. **Pause → Redo Day** restores the day's starting clock, wallet and MetroCard. **Phone → Settings → Reset save data** erases the whole save.
 
 ## Run locally
 
-```bash
-npm install
-npm run dev        # http://localhost:5173
-npm run build      # static site in dist/ (deploy anywhere)
+Use Node.js 22.12 or newer and npm. Run these commands from the repository root.
+
+```sh
+npm ci
+npm run dev
 ```
 
-## Controls
+Open the URL Vite prints, usually [localhost:5173](http://localhost:5173/). The map and sprites are checked in, so you can play without fetching map data or generating art.
 
-WASD / arrows move · Shift sprint · E talk · P phone · M map · mouse wheel or +/− zoom.
-Mobile: on-screen joystick, 🏃 sprint, 💬 talk.
+Open `./?view=2.5d` or `./?view=2d` on that server to start in a particular view. On a full reload, the loading window fades out after the selected view draws its first frame. If the 2.5D download stalls, choose **Continue in Classic** after five seconds. Saves are specific to the browser, host and port.
 
-## What's in it
+For a quick lighting study, open [the fountain playground](compare.html) at `./compare.html`. Its time slider works independently of your save. The link under the style tabs launches the full game in Classic or 2.5D. The orbit camera is exclusive to the playground.
 
-| Thing | Where |
-|---|---|
-| ♟️ Chess hustlers (Teddy $5, Miss Vee $10, The Professor $20, with time odds) | SW corner chess tables |
-| ⏱️ 15-Minute Dash: race to class before :00 | Phone → Next Class |
-| 🗓️ Albert registration rush | Bobst computer, or Phone → Albert |
-| 🥙 Sami's halal cart (sprint buff) | Washington Sq South & LaGuardia |
-| 🛡️ Officer Reggie (friendship unlocks a stairs tip) | Silver Center entrance |
-| Piano guy, TikTok interviewer, tourist dad, lost first-year | Around the park |
+| Command | Purpose |
+| --- | --- |
+| `npm run typecheck` | Check TypeScript without generating files |
+| `npm run build` | Type-check and build the static site into `dist/` |
+| `npm run preview` | Serve the last production build locally |
+| `npm test` | Build and run the [browser tests](scripts/views.test.mjs) in an isolated profile |
 
-## Code map
+The tests use Playwright's Chromium or an installed copy of Google Chrome. If neither is installed, run `npx playwright install chromium` once. The suite serves the build under `/nyusim/` and checks switching views, a station visit, touch input, loading recovery, WebGL recovery and the fountain playground.
 
-- `scripts/bake-map.mjs`: turns raw OSM XML into `src/data/wsp-map.json` (meters, rotated so the grid is axis-aligned)
-- `src/world/`: map rendering (`mapRenderer.ts`), collision geometry, procedural characters
-- `src/scenes/WorldScene.ts`: player, NPC behavior, camera, interaction
-- `src/content/`: NPC dialogue + course catalog (edit these to add jokes)
-- `src/game/race.ts`, `src/minigames/chess/`, `src/minigames/albert/`: the three mini-games
-- Scale/speed tuning: `src/config.ts`
+[GitHub Actions](.github/workflows/deploy.yml) builds and deploys `main` to GitHub Pages on push. The relative Vite base keeps assets working under `/nyusim/`.
 
-To re-download map data: see the header of `scripts/bake-map.mjs`, then `npm run bake-map`.
+## Where to make changes
+
+| Area | Start here |
+| --- | --- |
+| Movement, interactions and cameras | [WorldScene](src/scenes/WorldScene.ts) and [tuning constants](src/config.ts) |
+| Shared geography and character art | [Map data](src/world/mapData.ts), [collision geometry](src/world/geometry.ts) and [sprites](src/world/sprites.ts) |
+| Playable views | [View switching](src/world/worldView.ts), [Classic](src/world/mapRenderer.ts) and [2.5D](src/world/three/ThreeWorld.ts) |
+| Lighting and visual references | [Day and night](src/compare/dayNight.ts), [playground](src/compare/) and [concepts](docs/concepts/README.md) |
+| Characters, dialogue, courses and collectibles | [Content](src/content/) |
+| Saves, the clock and game rules | [State](src/game/state.ts) and [game logic](src/game/) |
+| HUD, phone, pause menu and travel map | [DOM controls](src/ui/) and [styles](src/styles.css) |
+| Mini-games and subway | [Mini-games](src/minigames/), [station](src/scenes/SubwayScene.ts) and [ride](src/scenes/SubwayCutscene.ts) |
+
+The game uses TypeScript and Vite. Phaser runs the simulation and draws the illustrated view. Three.js draws the park in 3D. Both views use the same street layout and game state.
+
+To refresh the map, create `data/raw/` and use the download command in [the map script](scripts/bake-map.mjs) to save `wsp.osm` there. Run `npm run bake-map` to regenerate [the map JSON](src/data/wsp-map.json). Coordinates are in meters, rotated to align the streets with the game axes. Check landmarks, entrances and saved positions after a rebake.
+
+See the [documentation index](docs/README.md) for design notes and [AGENTS.md](AGENTS.md) for development, playtesting and commit guidelines.
+
+## Credits
+
+Fan-made and unofficial. NYU Sim is unaffiliated with New York University. All characters are fictional.
+
+- Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL).
+- [Pixel art](public/sprites/) generated with Nano Banana. See the [sprite prompts](docs/sprite-prompts.md).
+- *Rhapsody in Blue* performed by the Paul Whiteman Concert Orchestra with George Gershwin, 1924. Recording from the Library of Congress National Jukebox.

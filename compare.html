@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>NYU Sim — 2D / 2.5D / 3D + Day-to-Night Playground</title>
+    <link rel="icon" href="/sprites/pin_arch.png" />
     <style>
       :root { --ink: #2e2a3a; --violet: #57068c; --paper: rgba(255,252,245,.94); --font: 'Fredoka Variable', system-ui, sans-serif; }
       * { box-sizing: border-box; }
@@ -35,11 +36,13 @@
         background: rgba(20,22,34,.78); color: #fff; font-size: 12px; padding: 4px 12px; border-radius: 999px; text-align: center;
       }
 
-      .back-link {
-        position: fixed; top: 14px; left: 14px; z-index: 12; text-decoration: none;
-        background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: 12px;
-        padding: 6px 11px; font-size: 13px; font-weight: 700; box-shadow: 0 3px 0 rgba(0,0,0,.2);
+      .play-link {
+        pointer-events: auto; padding: 7px 14px; text-decoration: none; font-size: 14px; font-weight: 700;
+        background: var(--violet); color: white; border: 2px solid white; border-radius: 99px;
+        box-shadow: 0 3px 0 rgba(0,0,0,.2);
       }
+      .play-link:hover, .play-link:focus-visible { background: #7f22bf; }
+      @media (max-width: 400px) { .mode-tabs button { padding: 8px; font-size: 13px; } }
 
       .time-dock {
         position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 10;
@@ -67,7 +70,7 @@
       .prompt.hidden { display: none; }
 
       .toast {
-        position: fixed; top: 94px; left: 50%; transform: translate(-50%, -8px); opacity: 0; pointer-events: none; z-index: 15;
+        position: fixed; top: 158px; left: 50%; transform: translate(-50%, -8px); opacity: 0; pointer-events: none; z-index: 15;
         background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 12px; font-size: 14px; font-weight: 600;
         transition: all .2s; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
       }
@@ -76,15 +79,15 @@
   </head>
   <body>
     <div id="stage"></div>
-    <a class="back-link" href="./">← Main Game</a>
 
     <div class="bar-top">
-      <div class="mode-tabs" role="tablist">
+      <div class="mode-tabs" role="group" aria-label="Visual style">
         <button data-mode="2d">2D Pixel</button>
         <button data-mode="2.5d" class="on">2.5D HD-2D</button>
         <button data-mode="3d">3D Cozy</button>
       </div>
       <div id="mode-hint" class="mode-hint"></div>
+      <a class="play-link" href="./?view=2.5d">Play the full game in 2.5D →</a>
     </div>
 
     <div id="toast" class="toast"></div>

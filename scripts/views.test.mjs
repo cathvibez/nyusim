@@ -1,0 +1,196 @@
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { after, before, test } from 'node:test';
+import { chromium } from 'playwright';
+import { preview } from 'vite';
+
+// Exercise the production bundle at the GitHub Pages path. Each page uses
+// its own browser context so the tests never read or update a player's save.
+let server, browser, url;
+before(async () => {
+  server = await preview({ base: '/nyusim/', preview: { host: '127.0.0.1', port: 0, open: false } });
+  url = server.resolvedUrls.local[0];
+  const channel = existsSync(chromium.executablePath()) ? undefined : 'chrome';
+  browser = await chromium.launch({ channel });
+});
+after(async () => {
+  await browser?.close();
+  await server?.close();
+});
+
+async function newPage(t, options = {}) {
+  const page = await browser.newPage(options);
+  const errors = [];
+  page.setDefaultTimeout(15000);
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
+  t.after(async () => {
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+  return page;
+}
+
+async function ready(page, view) {
+  await page.locator('#loading.ready').waitFor({ state: 'attached' });
+  await page.locator(`.view-switch[aria-busy=false] [data-view=${view}][aria-pressed=true]`).waitFor();
+  if (view === 'perspective') await page.waitForFunction(() =>
+    window.__game.scene.keys.world.views.active.renderer.info.render.frame > 0);
+}
+
+async function enter(page) {
+  await page.getByRole('button', { name: /Walk into the park/ }).click();
+  await page.locator('.modal-backdrop.intro').waitFor({ state: 'detached' });
+}
+
+test('Classic and 2.5D share movement, station trips and the saved view', async t => {
+  const page = await newPage(t);
+  await page.goto(url);
+  await ready(page, 'classic');
+  assert.equal(await page.locator('.park-view').count(), 0);
+  await enter(page);
+  const position = () => page.evaluate(() => {
+    const { player, saveData } = window.__game.scene.keys.world;
+    return [player.x, player.y, saveData.money];
+  });
+  const start = await position();
+  await page.locator('[data-view=perspective]').click();
+  await ready(page, 'perspective');
+  assert.deepEqual(await position(), start);
+  await page.keyboard.down('a');
+  await page.waitForFunction(x => window.__game.scene.keys.world.player.x < x - 0.5, start[0]);
+  await page.locator('[data-view=classic]').click();
+  await page.keyboard.up('a');
+  await page.reload();
+  await ready(page, 'classic');
+  await page.locator('[data-view=perspective]').click();
+  await ready(page, 'perspective');
+  await page.keyboard.press('m');
+  await page.locator('.wm-pin[aria-label="W 4 St station"]').click();
+  await page.getByText('Citi Bike', { exact: true }).click();
+  await page.locator('.hud-prompt').filter({ hasText: 'Enter W 4 St' }).waitFor();
+  await page.keyboard.press('e');
+  await page.locator('.park-view.station-view').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.park-view:not(.station-view)').waitFor();
+  const station = await position();
+  await page.reload();
+  await ready(page, 'perspective');
+  assert.deepEqual(await position(), station);
+  assert.equal(await page.locator('#game canvas').count(), 3);
+  await page.locator('.park-view canvas').first().evaluate(canvas =>
+    canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+  await ready(page, 'classic');
+  assert.equal(await page.locator('.park-view').count(), 0);
+});
+
+test('a save from before the view switch keeps its wallet and other preferences', async t => {
+  const page = await newPage(t);
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('nyusim.save.v1')) localStorage.setItem('nyusim.save.v1', JSON.stringify({
+      seenIntro: true, mapV: 2, money: 19, settings: { textSpeed: 'instant', hints: false },
+    }));
+  });
+  await page.goto(url);
+  await ready(page, 'classic');
+  await page.locator('[data-view=perspective]').click();
+  await ready(page, 'perspective');
+  await page.goto(url);
+  await ready(page, 'perspective');
+  const save = await page.evaluate(() => JSON.parse(localStorage.getItem('nyusim.save.v1')));
+  assert.equal(save.money, 19);
+  assert.equal(save.settings.textSpeed, 'instant');
+  assert.equal(save.settings.hints, false);
+});
+
+test('a stalled renderer can be skipped without a late switch or a lost URL flag', async t => {
+  const page = await newPage(t);
+  let resume;
+  const blocked = new Promise(resolve => { resume = resolve; });
+  await page.route('**/ThreeWorld-*.js', async route => {
+    await blocked;
+    await route.continue();
+  });
+  await page.goto(url + '?view=2.5d&dayretry', { waitUntil: 'domcontentloaded' });
+  try {
+    await page.getByRole('button', { name: 'Continue in Classic' }).click();
+    await ready(page, 'classic');
+    assert.equal(new URL(page.url()).searchParams.get('view'), '2d');
+    assert.ok(new URL(page.url()).searchParams.has('dayretry'));
+  } finally {
+    resume();
+  }
+  await enter(page);
+  await ready(page, 'classic');
+  await page.locator('[data-view=perspective]').click();
+  await ready(page, 'perspective');
+});
+
+test('Classic repaints its ground after Phaser restores the WebGL context', async t => {
+  const page = await newPage(t);
+  await page.goto(url);
+  await ready(page, 'classic');
+  // Wait for the frame-by-frame painting to finish, then check every tile has pixels.
+  const sample = () => page.waitForFunction(() => {
+    const map = window.__game.scene.keys.world.map;
+    if (map.groundTiles.length) return false;
+    const images = map.groundImages;
+    const painted = images.filter(i => i.texture.key.startsWith('ground-') && i.texture.getSourceImage().getContext('2d').getImageData(12, 12, 1, 1).data[3] > 0);
+    return images.length > 0 && painted.length === images.length && [images.length, 255];
+  }).then(h => h.jsonValue());
+  const before = await sample();
+  assert.ok(before[0] > 0 && before[1] > 0);
+  await page.evaluate(() => {
+    const renderer = window.__game.renderer;
+    const ext = renderer.gl.getExtension('WEBGL_lose_context');
+    renderer.once('restorewebgl', () => { window.restored = true; });
+    renderer.canvas.addEventListener('webglcontextlost', () => setTimeout(() => ext.restoreContext(), 0), { once: true });
+    ext.loseContext();
+  });
+  await page.waitForFunction(() => window.restored);
+  assert.deepEqual(await sample(), before);
+});
+
+test('HiDPI touch targets track the character through rotation', async t => {
+  const page = await newPage(t, {
+    viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
+  });
+  await page.goto(url + '?view=2.5d');
+  await ready(page, 'perspective');
+  await enter(page);
+  for (const [width, height] of [[390, 844], [844, 390], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(([w, h]) => {
+      const canvases = document.querySelectorAll('.park-view canvas');
+      return canvases.length === 2 && [...canvases].every(c =>
+        c.clientWidth === w && c.clientHeight === h && c.width === 3 * w && c.height === 3 * h);
+    }, [width, height]);
+  }
+  // Project the actual sprite, independently of the overlay's hit boxes.
+  const [x, y] = await page.evaluate(() => {
+    const world = window.__game.scene.keys.world, view = world.views.active;
+    const npc = world.npcs.find(n => n.def.id === 'piano');
+    const foot = view.actors.sprites.get(npc.ch.sprite).position.clone().project(view.camera);
+    return [(1 + foot.x) * innerWidth / 2, (1 - foot.y) * innerHeight / 2 - 18];
+  });
+  await page.touchscreen.tap(x, y);
+  await page.locator('.hud-prompt').filter({ hasText: 'Talk to Piano Guy' }).waitFor();
+  await page.locator('.action-btn').tap();
+  await page.locator('.dialogue').waitFor();
+});
+
+test('the playground cycles the light and links into the selected view', async t => {
+  const page = await newPage(t);
+  await page.goto(url + 'compare.html');
+  await page.locator('#auto-btn').click();
+  await page.waitForFunction(() => Number(document.querySelector('#time-slider').value) > 16.5);
+  await page.locator('[data-hour="17.6"]').click();
+  assert.match(await page.locator('#auto-btn').innerText(), /Cycle/);
+  for (const mode of ['2d', '2.5d']) {
+    await page.locator(`[data-mode="${mode}"]`).click();
+    assert.equal(await page.locator('.play-link').getAttribute('href'), './?view=' + mode);
+  }
+  await page.locator('.play-link').click();
+  await ready(page, 'perspective');
+});

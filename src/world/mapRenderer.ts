@@ -4,8 +4,10 @@
 import Phaser from 'phaser';
 import { S, HEIGHT_K, COLORS } from '../config';
 import { Pt, Poly, centroid } from './geometry';
+import { classicFacade, classicRoof, classicRoofRise } from './classicBuildings';
+import { northBrick, TWO_FIFTH, WING_BRICK, WING_HEIGHT } from './northSide';
 import {
-  collision, MAP_W, MAP_H, areas, roads, paths, buildings, trees, benches, lamps, tables, Building, fountain,
+  collision, MAP_W, MAP_H, areas, roads, paths, buildings, trees, benches, lamps, tables, Building, fountain, fountainArt,
 } from './mapData';
 import { ensureBenchTextures, BENCH_TEX_H, BENCH_TEX_E, BENCH_TEX_W } from './benchArt';
 
@@ -40,7 +42,7 @@ const lift = (h: number) => h * S * HEIGHT_K;
 /** Compress tall buildings so they don't swallow the street in front of them (map-game style). */
 export const visualHeight = (h: number) => (h <= 12 ? h : 12 + (h - 12) * 0.4);
 
-function hash(s: string): number {
+export function hash(s: string): number {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return (h >>> 0) / 4294967295;
@@ -150,14 +152,29 @@ const BUILDING_PALETTE: Record<string, number[]> = {
 const SPECIAL_COLOR: Record<string, number> = {
   'Elmer Holmes Bobst Library': 0xa9533e,
   'Silver Center for Arts and Science': 0xe0d4ba,
-  'Helen and Martin Kimmel Center for University Life': 0xb5614a,
+  'Helen and Martin Kimmel Center for University Life': 0xcab193,
+  'King Juan Carlos I of Spain Center': 0xd9b98a,
+  'Lipton Hall': 0xa55e49,
+  'Lipton Dining Hall': 0x984e3c,
   'Washington Square Arch': 0xf4f1ea,
   'Judson Memorial Church': 0xd9b98a,
   'Washington Square Park House': 0xd8cdb8,
 };
 
-function buildingColor(b: Building): number {
+// The bake also includes unnamed buildings along the Square.
+const STREET_COLOR: Record<string, number> = {
+  [TWO_FIFTH]: WING_BRICK,
+  '247858040': 0x955843, // One University Place
+  '248166288': 0xd9b98a, // Judson porch
+  '248163467': 0x935341, // 29 Washington Square West
+  '248163465': 0xb77c58,
+  '248163469': 0x934e3d,
+};
+
+export function buildingColor(b: Building): number {
   if (SPECIAL_COLOR[b.name]) return SPECIAL_COLOR[b.name];
+  const brick = STREET_COLOR[b.id] ?? northBrick(b.id);
+  if (brick) return brick;
   const pal = BUILDING_PALETTE[b.kind] ?? BUILDING_PALETTE.default;
   return pal[Math.floor(hash(b.id) * pal.length) % pal.length];
 }
@@ -166,6 +183,10 @@ export class MapRenderer {
   buildingSprites: BuildingSprite[] = [];
   treeSprites: TreeSprite[] = [];
   benchSpots: BenchSpot[] = [];
+  private groundReady = false;
+  /** The painted ground, one image per tile; a WebGL reset repaints them in place. */
+  readonly groundImages: Phaser.GameObjects.Image[] = [];
+  readonly props: Phaser.GameObjects.Image[] = [];
   readonly widthPx = MAP_W * S;
   readonly heightPx = MAP_H * S;
 
@@ -173,7 +194,6 @@ export class MapRenderer {
 
   build() {
     this.makePropTextures();
-    this.bakeGround();
     this.drawBuildings();
     this.placeTrees();
     this.placeProps();
@@ -200,6 +220,27 @@ export class MapRenderer {
   }
 
   // ---------------------------------------------------------------- ground
+  // Phaser restores the textures after a GPU reset, but not always their contents.
+  // Repaint the tiles when Classic next needs them.
+  invalidateGround() {
+    this.groundReady = false;
+  }
+
+  /** Records the ground and paints it: the tiles in view first, the rest over the next frames. */
+  ensureGround(view?: Phaser.Geom.Rectangle) {
+    if (this.groundReady) return;
+    const renderer = this.scene.game.renderer;
+    if ('contextLost' in renderer && renderer.contextLost) return;
+    this.groundReady = true;
+    this.stopPainting?.();
+    this.bakeGround();
+    if (!view) {
+      const cam = this.scene.cameras.main;
+      view = new Phaser.Geom.Rectangle(cam.worldView.x - 300, cam.worldView.y - 300, cam.worldView.width + 600, cam.worldView.height + 600);
+    }
+    this.paintGround(view);
+  }
+
   private bakeGround() {
     const tiles: GroundTile[] = [];
     for (let cx = 0; cx < this.widthPx; cx += CHUNK) {
@@ -265,12 +306,13 @@ export class MapRenderer {
   private groundTiles: GroundTile[] = [];
   private groundLabels: Phaser.GameObjects.Text[] = [];
   private shadowCanvas?: HTMLCanvasElement;
+  private stopPainting?: () => void;
 
   /**
    * Paints the ground tiles: the ones in view now, so the park shows straight away, and the rest
    * one per frame after that.
    */
-  paintGround(view: Phaser.Geom.Rectangle) {
+  private paintGround(view: Phaser.Geom.Rectangle) {
     const inView = (t: GroundTile) => t.x < view.right && t.x + t.w > view.x && t.y < view.bottom && t.y + t.h > view.y;
     const cx = view.centerX, cy = view.centerY;
     const later = this.groundTiles.filter((t) => !inView(t));
@@ -280,10 +322,11 @@ export class MapRenderer {
     const step = () => {
       const t = later.shift();
       if (t) this.paintTile(t);
-      if (!later.length) {
-        this.scene.events.off(Phaser.Scenes.Events.POST_UPDATE, step);
-        this.finishGround();
-      }
+      if (!later.length) this.finishGround();
+    };
+    this.stopPainting = () => {
+      this.scene.events.off(Phaser.Scenes.Events.POST_UPDATE, step);
+      this.stopPainting = undefined;
     };
     this.scene.events.on(Phaser.Scenes.Events.POST_UPDATE, step);
   }
@@ -322,10 +365,13 @@ export class MapRenderer {
     const key = `ground-${t.i}`;
     if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
     this.scene.textures.addCanvas(key, canvas);
-    this.scene.add.image(t.x, t.y, key).setOrigin(0, 0).setDepth(-100000);
+    const image = this.groundImages[t.i];
+    if (image) image.setTexture(key);
+    else this.groundImages[t.i] = this.scene.add.image(t.x, t.y, key).setOrigin(0, 0).setDepth(-100000);
   }
 
   private finishGround() {
+    this.stopPainting?.();
     this.groundLabels.forEach((t) => t.destroy());
     this.groundLabels = [];
     this.groundTiles = [];
@@ -445,7 +491,8 @@ export class MapRenderer {
       if (b.kind === 'arch') { this.placeArch(b); continue; }
       const g = this.scene.add.graphics();
       const base = buildingColor(b);
-      const vh = visualHeight(b.h);
+      const fullHeight = lift(visualHeight(b.h));
+      const vh = b.id === TWO_FIFTH ? WING_HEIGHT : visualHeight(b.h);
       const H = lift(vh);
       const pts = b.poly.map(px);
       {
@@ -465,26 +512,29 @@ export class MapRenderer {
           g.fillStyle(col, 1);
           g.fillTriangle(a[0], a[1], c[0], c[1], c[0], c[1] - H);
           g.fillTriangle(a[0], a[1], c[0], c[1] - H, a[0], a[1] - H);
-          this.drawWindows(g, a, c, b.h, vh, shade(base, f * 0.62), b.kind);
+          if (!classicFacade(g, b, a, c, H)) {
+            this.drawWindows(g, a, c, b.h, vh, shade(base, f * 0.62), b.kind);
+          }
           g.lineStyle(1.5, shade(base, 0.45), 0.6);
           g.lineBetween(a[0], a[1], c[0], c[1]);
         }
         // roof
         const roof = pts.map(([x, y]) => new Phaser.Math.Vector2(x, y - H));
-        g.fillStyle(shade(base, 1.06), 1);
+        const roofColor = b.id === TWO_FIFTH || northBrick(b.id) ? 0x907d73 : shade(base, 1.06);
+        g.fillStyle(roofColor, 1);
         g.fillPoints(roof, true);
-        g.lineStyle(2, shade(base, 0.62), 1);
+        g.lineStyle(2, shade(roofColor, 0.62), 1);
         g.strokePoints(roof, true);
         // parapet inset
         const c = centroid(pts);
-        g.lineStyle(1.5, shade(base, 1.18), 0.9);
+        g.lineStyle(1.5, shade(roofColor, 1.14), 0.9);
         g.strokePoints(roof.map((v) => new Phaser.Math.Vector2(c[0] + (v.x - c[0]) * 0.94, c[1] - H + (v.y - c[1] + H) * 0.94)), true);
-        this.roofDetails(g, b, roof, base);
+        if (!classicRoof(g, b, H, fullHeight)) this.roofDetails(g, b, roof, base);
       }
 
       const minX = Math.min(...pts.map((p) => p[0]));
       const maxX = Math.max(...pts.map((p) => p[0]));
-      const minY = Math.min(...pts.map((p) => p[1])) - H;
+      const minY = Math.min(...pts.map((p) => p[1])) - fullHeight - classicRoofRise(b);
       const maxY = Math.max(...pts.map((p) => p[1]));
       const depth = maxY;
       g.setDepth(depth);
@@ -591,7 +641,7 @@ export class MapRenderer {
   private placeProps() {
     ensureBenchTextures(this.scene);
     for (const [x, y] of lamps) this.scene.add.image(x * S, y * S + 2, 'prop_nyu_lamppost').setOrigin(0.5, 1).setScale(0.95).setDepth(y * S);
-    for (const [x, y] of tables) this.scene.add.image(x * S, y * S + 6, 'prop_chess_table_set').setOrigin(0.5, 1).setScale(0.62).setDepth(y * S);
+    for (const [x, y] of tables) this.props.push(this.scene.add.image(x * S, y * S + 6, 'prop_chess_table_set').setOrigin(0.5, 1).setScale(0.62).setDepth(y * S));
     this.placeBenches();
   }
 
@@ -622,19 +672,10 @@ export class MapRenderer {
   }
 
   private placeFountain() {
-    const w = areas.find((a) => a.kind === 'water');
-    if (!w) return;
-    const xs = w.poly.map((p) => p[0]), ys = w.poly.map((p) => p[1]);
-    const width = (Math.max(...xs) - Math.min(...xs) + 3) * S;
-    const bottom = (Math.max(...ys) + 1.5) * S;
+    const width = fountainArt.width * S;
+    const bottom = fountainArt.bottom * S;
     const img = this.scene.add.image(fountain[0] * S, bottom, 'landmark_fountain').setOrigin(0.5, 1).setDepth(bottom);
     img.setScale(width / img.width);
-    // collide with the basin as drawn: an ellipse over the lower ~80% of the sprite
-    const rx = (img.displayWidth / 2 / S) * 0.94, ry = (img.displayHeight / 2 / S) * 0.78;
-    const cy = bottom / S - ry - 0.3;
-    const ring: Pt[] = [];
-    for (let i = 0; i < 20; i++) ring.push([fountain[0] + Math.cos((i / 20) * Math.PI * 2) * rx, cy + Math.sin((i / 20) * Math.PI * 2) * ry]);
-    collision.add(ring);
     const jet = this.scene.add.particles(fountain[0] * S, bottom - img.displayHeight * 0.55, 'drop', {
       speedY: { min: -170, max: -110 }, speedX: { min: -40, max: 40 }, gravityY: 380, lifespan: 700,
       scale: { start: 0.7, end: 0.2 }, alpha: { start: 0.8, end: 0 }, frequency: 40, tint: [0xffffff, 0xd9f1fb],

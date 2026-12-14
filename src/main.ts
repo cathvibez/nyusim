@@ -4,10 +4,27 @@ import './styles.css';
 import { WorldScene } from './scenes/WorldScene';
 import { SubwayScene } from './scenes/SubwayScene';
 import { SubwayCutscene } from './scenes/SubwayCutscene';
-import { save, persist, session } from './game/state';
+import { save, persist, session, on } from './game/state';
 import { el, modal } from './ui/dom';
 import { ATTRIBUTION } from './world/mapData';
+import { initialView } from './world/worldView';
 
+const cover = document.getElementById('loading')!;
+const status = document.getElementById('loading-status')!;
+const showLoading = () => {
+  status.textContent = initialView() === 'perspective' ? 'Loading 2.5D…' : 'Loading Classic…';
+  cover.classList.remove('ready');
+  cover.removeAttribute('aria-hidden');
+};
+showLoading();
+if (import.meta.hot) {
+  import.meta.hot.on('vite:beforeFullReload', ({ path }) => {
+    // Vite also announces edits to compare.html without reloading the game.
+    if (!path?.endsWith('.html') || path === '/index.html') showLoading();
+  });
+}
+
+session.busy = true;
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
@@ -56,4 +73,12 @@ function intro() {
   );
 }
 
-game.events.once('ready', () => setTimeout(intro, 300));
+// Let the selected renderer draw before revealing the HUD or intro.
+on('world-ready', () => {
+  session.busy = false;
+  intro();
+  requestAnimationFrame(() => {
+    cover.setAttribute('aria-hidden', 'true');
+    cover.classList.add('ready');
+  });
+});

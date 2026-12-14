@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
-import { bootProgress, bootDone } from '../ui/boot';
+import { bootProgress } from '../ui/boot';
 import { BIKE_SPEED, REAL_WALK_SPEED, REAL_RUN_SPEED, S, WALK_SPEED, SPRINT_SPEED, PLAYER_RADIUS, INTERACT_RANGE, TIME_SCALE, COLORS, CHAR_SCALE } from '../config';
 import { MapRenderer, BenchSpot } from '../world/mapRenderer';
+import { WorldViews, initialView, type Direction } from '../world/worldView';
 import { Character, Look } from '../world/character';
 import { preloadSprites, postprocessSprites, STUDENT_SHEETS } from '../world/sprites';
 import { Ambient } from '../world/ambient';
@@ -45,7 +46,7 @@ function subwayEntrance(): Pt {
   return ents.sort((a, b) => Math.hypot(a[0] - parkCenter[0], a[1] - parkCenter[1]) - Math.hypot(b[0] - parkCenter[0], b[1] - parkCenter[1]))[0];
 }
 
-interface Npc {
+export interface Npc {
   def: NpcDef;
   ch: Character;
   home: Pt;
@@ -96,11 +97,15 @@ export class WorldScene extends Phaser.Scene {
   private arrow!: Phaser.GameObjects.Graphics;
   private locator!: Phaser.GameObjects.Graphics;
   private locatorRing!: Phaser.GameObjects.Graphics;
-  private flash!: Phaser.GameObjects.Rectangle;
+  flash!: Phaser.GameObjects.Rectangle;
+  cart!: Phaser.GameObjects.Image;
+  private views!: WorldViews;
+  private firstFrame = true;
+  private modalOpen = false;
   hooks!: GameHooks;
 
-  private ambient!: Ambient;
-  private lost!: Collectibles;
+  ambient!: Ambient;
+  lost!: Collectibles;
   /** Auto-walk (tap an NPC, or pick "Walk" on the map): waypoints in meters. */
   private walk: { path: Pt[]; label: string; dest: Pt; npc?: Npc; stuck: number; retries: number; total: number; ff?: FastForward } | null = null;
   private pinch: { d0: number; z0: number } | null = null;
@@ -163,9 +168,12 @@ export class WorldScene extends Phaser.Scene {
     cam.startFollow(this.player.sprite, true, 0.12, 0.12, 0, 20);
     this.zoomLevel = this.clampZoom(this.defaultZoom() * save.settings.zoom);
     cam.setZoom(this.zoomLevel);
-    // paint the ground around the player now (with a margin for the camera catching up), the rest over the next frames
-    const vw = this.scale.width / this.zoomLevel + 600, vh = this.scale.height / this.zoomLevel + 600;
-    this.map.paintGround(new Phaser.Geom.Rectangle(this.player.x - vw / 2, this.player.y - vh / 2, vw, vh));
+    // Classic: paint the ground around the player now (with a margin for the camera catching up), the rest over the next frames.
+    // 2.5D leaves it until the player switches to Classic.
+    if (initialView() === 'classic') {
+      const vw = this.scale.width / this.zoomLevel + 600, vh = this.scale.height / this.zoomLevel + 600;
+      this.map.ensureGround(new Phaser.Geom.Rectangle(this.player.x - vw / 2, this.player.y - vh / 2, vw, vh));
+    }
     this.scale.on('resize', () => {
       // phones rotate: re-derive the zoom for the new shape, keeping the player's zoom preference
       this.zoomLevel = this.clampZoom(this.defaultZoom() * save.settings.zoom);
@@ -183,7 +191,9 @@ export class WorldScene extends Phaser.Scene {
       onZoom: (d) => this.zoom(d),
       onPause: () => this.pause(),
       onMap: () => this.toggleOverview(),
+      onView: (view) => void this.views.select(view),
     });
+    this.views = new WorldViews(this);
     this.applySettings(save.settings);
     this.race = new RaceController(this);
     this.heist = new SquirrelHeist(this);
@@ -213,9 +223,6 @@ export class WorldScene extends Phaser.Scene {
     window.addEventListener('pagehide', onHide);
     initDays({ teleport: (p) => this.teleportPlayer(p), rememberSpot: () => this.rememberSpot() });
     document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && onHide());
-
-    emit('world-ready');
-    this.game.events.once(Phaser.Core.Events.POST_RENDER, () => bootDone());
   }
 
   defaultZoom() {
@@ -279,12 +286,17 @@ export class WorldScene extends Phaser.Scene {
       this.tapStart = null;
       if (!t || t.id !== p.id || this.overview || session.busy) return;
       if (Math.hypot(p.x - t.x, p.y - t.y) > 14 || performance.now() - t.t > 450) return;
-      if (isTouch()) this.tapAt(p.worldX / S, p.worldY / S);
+      if (isTouch()) {
+        const npc = this.views.active
+          ? this.views.active.pick(p.x, p.y)
+          : this.npcAt(p.worldX / S, p.worldY / S);
+        if (npc) this.approach(npc);
+      }
     });
   }
 
   /** Tapped the world at (x, y) meters: if it's an NPC you can talk to, walk over to them. */
-  private tapAt(x: number, y: number) {
+  private npcAt(x: number, y: number) {
     let best: Npc | null = null, bd = Infinity;
     for (const n of this.npcs) {
       if (!n.def.talk) continue;
@@ -294,7 +306,10 @@ export class WorldScene extends Phaser.Scene {
       const d = Math.hypot(x - n.ch.x, y - (n.ch.y - h / 2));
       if (d < bd) { bd = d; best = n; }
     }
-    if (!best) return;
+    return best;
+  }
+
+  private approach(best: Npc) {
     if (Math.hypot(best.ch.x - this.player.x, best.ch.y - this.player.y) < INTERACT_RANGE * 0.9) {
       this.player.face(best.ch.x - this.player.x, best.ch.y - this.player.y);
       return; // already close: the talk prompt is up
@@ -479,7 +494,7 @@ export class WorldScene extends Phaser.Scene {
     // halal cart (pixel sprite)
     const cx = 423.2 * S, cy = 201.4 * S;
     this.add.ellipse(cx, cy - 2, 46, 12, 0x000000, 0.18).setDepth(cy - 1);
-    this.add.image(cx, cy, 'prop_halal_cart').setOrigin(0.5, 1).setScale(0.78).setDepth(cy);
+    this.cart = this.add.image(cx, cy, 'prop_halal_cart').setOrigin(0.5, 1).setScale(0.78).setDepth(cy);
     collision.add([[421.4, 199.9], [425, 199.9], [425, 201.4], [421.4, 201.4]]);
 
     // the piano is part of the piano guy's sprite; just block it
@@ -545,20 +560,35 @@ export class WorldScene extends Phaser.Scene {
         g.fillStyle(0x2e2a3a).fillRoundedRect(9, 7, 16, 11, 2);
         g.fillStyle(0xffd166).fillCircle(17, 12.5, 3.5);
       }
-      g.generateTexture(key, kind === 'subway' ? 80 : 34, kind === 'subway' ? 70 : 46);
+      if (kind === 'subway') {
+        // Classic keeps its illustrated sign. The 2.5D entrance uses the same anchor.
+        const sign = this.textures.createCanvas(key, 80, 80)!;
+        const ctx = sign.getContext();
+        const stairs = document.createElement('canvas');
+        stairs.width = 80;
+        stairs.height = 70;
+        g.generateTexture(stairs, 80, 70);
+        ctx.drawImage(stairs, 0, 10);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 10px Helvetica, Arial, sans-serif';
+        ctx.fillText('W 4 St', 40, 19);
+        ctx.font = 'bold 6px Helvetica, Arial, sans-serif';
+        [...'ACEBDFM'].forEach((line, i) => {
+          const x = 16 + 8 * i;
+          ctx.fillStyle = i < 3 ? '#0039a6' : '#ff6319';
+          ctx.beginPath();
+          ctx.arc(x, 6, 3.6, 0, 2 * Math.PI);
+          ctx.fill();
+          ctx.fillStyle = '#fff';
+          ctx.fillText(line, x, 6);
+        });
+        sign.refresh();
+      } else g.generateTexture(key, 34, 46);
       g.destroy();
     }
-    const img = this.add.image(X, Y + 6, key).setOrigin(0.5, 1).setDepth(Y);
-    if (kind === 'subway') {
-      this.add.text(X, Y + 6 - 61, 'W 4 St', { fontFamily: 'Helvetica, Arial, sans-serif', fontSize: '10px', color: '#ffffff', fontStyle: '700' }).setOrigin(0.5, 0.5).setDepth(Y + 0.1);
-      const lines = ['A', 'C', 'E', 'B', 'D', 'F', 'M'];
-      lines.forEach((l, i) => {
-        const cx = X - 24 + i * 8, cy = Y + 6 - 74;
-        this.add.circle(cx, cy, 3.6, i < 3 ? 0x0039a6 : 0xff6319).setDepth(Y + 0.1);
-        this.add.text(cx, cy, l, { fontFamily: 'Helvetica, Arial, sans-serif', fontSize: '6px', color: '#fff', fontStyle: '700' }).setOrigin(0.5).setDepth(Y + 0.2);
-      });
-    }
-    return img;
+    return this.add.image(X, Y + 6, key).setOrigin(0.5, 1).setDepth(Y);
   }
 
   private markTreesCoveringNpcs() {
@@ -630,15 +660,31 @@ export class WorldScene extends Phaser.Scene {
     this.player.update(this.walk?.ff ? dt * 2 : dt); // fast-forward: legs move faster too
     this.updateNpcs(dt);
     this.ambient.update(dt, this.player);
-    this.updateOcclusion();
     this.updateInteractPrompt();
     this.race.update(dt);
     if (!session.busy) this.heist.update(dt);
     this.updateBadges();
-    this.drawArrow();
     this.smoothZoom(dms);
-    this.drawLocator();
+    const urgent = this.race.targetPoint() ?? this.heist.targetPoint();
+    const target = urgent ?? this.questTarget();
+    const direction = target && { target, urgent: !!urgent };
+    if (this.views.active) {
+      // The DOM mini-games handle their own animation and input. Leave the
+      // last park frame behind them without competing for the GPU.
+      if (!this.modalOpen) {
+        try { this.views.active.render(direction); }
+        catch (error) { this.views.fallback(error); }
+      }
+    } else {
+      this.updateOcclusion();
+      this.drawArrow(direction);
+      this.drawLocator();
+    }
     this.hud.tick();
+    if (this.firstFrame && this.views.ready && this.scale.width && this.scale.height) {
+      this.firstFrame = false;
+      this.game.events.once('postrender', () => emit('world-ready'));
+    }
   }
 
   /** One frame of a fast-forward walk: the normal walk run several times over in sub-steps no bigger
@@ -951,11 +997,10 @@ export class WorldScene extends Phaser.Scene {
     return step === 'class' ? a.pless : a.piano;
   }
 
-  private drawArrow() {
+  private drawArrow(direction: Direction | null) {
     this.arrow.clear();
-    const urgent = this.race.targetPoint() ?? this.heist.targetPoint();
-    const t = urgent ?? this.questTarget();
-    if (!t) return;
+    if (!direction) return;
+    const { target: t, urgent } = direction;
     const px = this.player.x * S, py = this.player.y * S - this.player.height / 2;
     const ang = Math.atan2(t[1] * S - py, t[0] * S - px);
     const d = Math.hypot(t[0] * S - px, t[1] * S - py);
@@ -1242,7 +1287,9 @@ export class WorldScene extends Phaser.Scene {
   runModal(open: (done: () => void) => void) {
     session.busy = true;
     this.hud.setVisible(false);
+    this.modalOpen = true;
     open(() => {
+      this.modalOpen = false;
       session.busy = false;
       this.hud.setVisible(true);
       persist();
@@ -1259,6 +1306,7 @@ export class WorldScene extends Phaser.Scene {
     cam.once('camerafadeoutcomplete', () => {
       this.scene.sleep('world');
       this.scene.launch('subway', {
+        views: this.views,
         onExit: (msg?: string) => {
           this.scene.wake('world');
           this.input.keyboard?.resetKeys();

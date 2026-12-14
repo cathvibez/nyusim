@@ -13,8 +13,10 @@ import { LINES, LINE_BY_ID, LineId, SubwayDir, routeOutcome, returnOutcome } fro
 import { openTurnstileModal, openSwipeGuyModal, openMachineModal, openCountdownModal, openDumboModal, TrainStatus } from '../minigames/subway/subway';
 import { el, uiRoot, isTouch, toast } from '../ui/dom';
 import type { CutsceneData } from './SubwayCutscene';
+import type { WorldViews } from '../world/worldView';
 
 export interface SubwaySceneData {
+  views: WorldViews;
   onExit: (toastMsg?: string) => void;
 }
 
@@ -38,12 +40,13 @@ interface Hotspot {
 }
 
 /** A live rolling 3-car NYC subway train on either the Uptown or Downtown track. */
-class TrackTrain {
+export class TrackTrain {
   readonly dir: SubwayDir;
   readonly trackY: number;
   line: LineId;
   phase: TrainPhase = 'wait';
   phaseT = 0;
+  doorOpen = 0;
   x: number;
   private readonly stopX = 29.5;
   private readonly offLeft = -18;
@@ -169,7 +172,7 @@ class TrackTrain {
     this.boardMarkers.setVisible(false);
     this.phase = 'closing';
     this.phaseT = 0;
-    this.setDoorOpen(0);
+    this.setDoorOpen(1);
     // Smoothly slide doors shut then zoom train out
     const targetX = this.dir === 'up' ? this.offLeft : this.offRight;
     this.scene.tweens.add({
@@ -179,10 +182,11 @@ class TrackTrain {
       onUpdate: (tw) => this.setDoorOpen(tw.getValue() as number),
       onComplete: () => {
         this.scene.tweens.add({
-          targets: this.root,
-          x: targetX * S,
+          targets: this,
+          x: targetX,
           duration: 620,
           ease: 'Cubic.In',
+          onUpdate: () => { this.root.x = this.x * S; },
           onComplete: () => {
             this.phase = 'wait';
             this.phaseT = 0;
@@ -198,6 +202,10 @@ class TrackTrain {
     return this.phase === 'boarding';
   }
 
+  get signLine() {
+    return this.phase === 'wait' ? this.requested ?? this.queue[0] : this.line;
+  }
+
   statusSummary(): TrainStatus {
     let state = 'Approaching';
     if (this.phase === 'boarding') {
@@ -206,7 +214,7 @@ class TrackTrain {
     } else if (this.phase === 'opening') state = 'Opening doors';
     else if (this.phase === 'closing' || this.phase === 'depart') state = 'Departing';
     else if (this.phase === 'wait') state = `In ${Math.max(1, Math.ceil(2.2 - this.phaseT))}s`;
-    return { dir: this.dir, line: this.line, state };
+    return { dir: this.dir, line: this.signLine, state };
   }
 
   update(dt: number, paused: boolean) {
@@ -282,6 +290,7 @@ class TrackTrain {
   }
 
   private setDoorOpen(frac: number) {
+    this.doorOpen = frac;
     const shift = frac * 11;
     for (const d of this.doorLeaves) {
       d.left.x = d.baseX - 8 - shift;
@@ -378,7 +387,7 @@ class TrackTrain {
     } else if (this.phase === 'closing' || this.phase === 'depart') {
       this.statusText.setText(`${dirTag} STAND CLEAR`).setColor('#ff9f68');
     } else {
-      const next = this.requested ?? this.queue[0];
+      const next = this.signLine;
       this.statusBulletBg.setFillStyle(LINE_BY_ID[next].hex);
       this.statusBulletTxt.setText(next);
       this.statusText.setText(`${dirTag} NEXT · ${Math.max(1, Math.ceil(2.2 - this.phaseT))}s`).setColor('#ffd166');
@@ -393,6 +402,7 @@ export class SubwayScene extends Phaser.Scene {
   private localNpc!: Character;
   private ambientChars: { ch: Character; homeX: number; homeY: number; phase: number; pace?: number }[] = [];
   private pigeon!: Phaser.GameObjects.Image;
+  private bins: Phaser.GameObjects.Image[] = [];
   private pigeonHome = { x: 33.2, y: 15.2 };
 
   private floorCardGfx?: Phaser.GameObjects.Container;
@@ -405,7 +415,7 @@ export class SubwayScene extends Phaser.Scene {
 
   private hotspots: Hotspot[] = [];
   private nearest: Hotspot | null = null;
-  private walkTarget: { x: number; y: number; then?: () => void } | null = null;
+  private walkTarget: { x: number; y: number; reach?: number; then?: () => void } | null = null;
 
   private paid = false;
   private floorTried = false;
@@ -444,6 +454,7 @@ export class SubwayScene extends Phaser.Scene {
     this.walkTarget = null;
     this.nearest = null;
     this.ambientChars = [];
+    this.bins = [];
     this.turnstileBars = [];
     this.turnstileLeds = [];
     this.stick = { x: 0, y: 0 };
@@ -497,10 +508,20 @@ export class SubwayScene extends Phaser.Scene {
     this.events.once('shutdown', this.cleanup, this);
     this.events.once('destroy', this.cleanup, this);
 
+    this.dataIn.views.enterStation(this);
     cam.fadeIn(240, 22, 25, 34);
-    if (first) {
+    if (first && !this.dataIn.views.station) {
       toast('🚇 Welcome to W 4 St–Washington Sq! Find a way through the turnstile.', 'info', 4200);
     }
+  }
+
+  /** Both cameras watch these same live Phaser actors and trains. */
+  get stationState() {
+    return {
+      player: this.player, swipeGuy: this.swipeGuy, local: this.localNpc,
+      commuters: this.ambientChars, pigeon: this.pigeon, pigeonZ: this.pigeonHome.y, bins: this.bins,
+      up: this.upTrain, down: this.downTrain, paid: this.paid, floorTried: this.floorTried,
+    };
   }
 
   private fitCamera() {
@@ -663,7 +684,7 @@ export class SubwayScene extends Phaser.Scene {
     const tx = 6.8 * S;
     const ty = 17.6 * S;
     this.add.ellipse(tx, ty, 20, 7, 0x000000, 0.2).setDepth(ty - 1);
-    this.add.image(tx, ty, 'prop_trash_can').setOrigin(0.5, 1).setScale(0.95).setDepth(ty);
+    this.bins.push(this.add.image(tx, ty, 'prop_trash_can').setOrigin(0.5, 1).setScale(0.95).setDepth(ty));
 
     // Shimmering MetroCard on the floor next to the trash can
     const fc = this.add.container(8.5 * S, 17.5 * S).setDepth(17.5 * S - 2);
@@ -779,7 +800,7 @@ export class SubwayScene extends Phaser.Scene {
     const ptx = 32.0 * S;
     const pty = 13.1 * S;
     this.add.ellipse(ptx, pty + 1, 20, 7, 0x000000, 0.2).setDepth(pty - 1);
-    this.add.image(ptx, pty + 1, 'prop_trash_can').setOrigin(0.5, 1).setScale(0.9).setDepth(pty);
+    this.bins.push(this.add.image(ptx, pty + 1, 'prop_trash_can').setOrigin(0.5, 1).setScale(0.9).setDepth(pty));
   }
 
   private spawnStationNpcs() {
@@ -809,8 +830,8 @@ export class SubwayScene extends Phaser.Scene {
       this,
       'sub_local',
       PLAYER_LOOK,
-      30.4,
-      14.5,
+      28.05,
+      14.6,
       'Local',
       { kind: 'sheet', key: STUDENT_SHEETS[1] ?? 'student' },
     );
@@ -822,7 +843,7 @@ export class SubwayScene extends Phaser.Scene {
       { key: STUDENT_SHEETS[2] ?? 'student', x: 18.2, y: 16.5, face: [0, 1] },
       { key: STUDENT_SHEETS[4] ?? 'student', x: 25.4, y: 10.2, face: [0, -1] },
       { key: 'npc_tourist_dad_walk', x: 35.6, y: 15.6, face: [1, 0], pace: 1.6 },
-      { key: STUDENT_SHEETS[3] ?? 'student', x: 41.2, y: 11.4, face: [-1, 0] },
+      { key: STUDENT_SHEETS[3] ?? 'student', x: 42.6, y: 11.4, face: [-1, 0] },
     ];
     commuters.forEach((c, idx) => {
       const ch = new Character(this, `sub_amb_${idx}`, PLAYER_LOOK, c.x, c.y, undefined, { kind: 'sheet', key: c.key });
@@ -855,7 +876,7 @@ export class SubwayScene extends Phaser.Scene {
         id: 'exit',
         x: 3.6,
         y: 13.0,
-        r: 2.6,
+        r: 1.5,
         hit: { x0: 1.2, y0: 10.2, x1: 4.5, y1: 15.8 },
         label: () => 'Exit to Washington Sq',
         run: () => this.exitStation(),
@@ -907,10 +928,10 @@ export class SubwayScene extends Phaser.Scene {
       },
       {
         id: 'local',
-        x: 30.4,
-        y: 14.5,
+        x: this.localNpc.x,
+        y: this.localNpc.y,
         r: 2.5,
-        hit: { x0: 29.0, y0: 11.8, x1: 31.8, y1: 15.6 },
+        hit: { x0: this.localNpc.x - 1.4, y0: 11.8, x1: this.localNpc.x + 1.4, y1: 15.6 },
         label: () => (this.paid ? 'Talk to local commuter' : null),
         run: () => this.talkLocal(),
       },
@@ -1215,8 +1236,7 @@ export class SubwayScene extends Phaser.Scene {
     // Click or tap anywhere in the station to walk there (or directly tap an interactive object / open train!)
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (this.modalOpen || this.boarding || this.exiting) return;
-      const wx = p.worldX / S;
-      const wy = p.worldY / S;
+      const [wx, wy] = this.dataIn.views.station?.pick(p.x, p.y) ?? [p.worldX / S, p.worldY / S];
 
       // 1. Check if clicking an open boarding train!
       if (this.paid) {
@@ -1243,7 +1263,8 @@ export class SubwayScene extends Phaser.Scene {
             this.walkTarget = { x: 13.2, y: 11.8, then: () => this.openTurnstile() };
             return;
           }
-          this.walkTarget = { x: h.x, y: h.y, then: () => h.run() };
+          // Stop within reach. The arrivals kiosk's anchor is inside its collision circle.
+          this.walkTarget = { x: h.x, y: h.y, reach: Math.min(h.r, 1.65), then: () => h.run() };
           return;
         }
       }
@@ -1285,7 +1306,11 @@ export class SubwayScene extends Phaser.Scene {
       this.player.update(dt);
     }
 
-    this.drawLocator();
+    const views = this.dataIn.views;
+    if (views.station) {
+      try { views.station.render(); }
+      catch (error) { views.fallback(error); }
+    } else this.drawLocator();
     syncClockDay();
     if (this.clockEl) this.clockEl.textContent = fmtDayClock(session.clock);
   }
@@ -1305,7 +1330,7 @@ export class SubwayScene extends Phaser.Scene {
       const tx = this.walkTarget.x - this.player.x;
       const ty = this.walkTarget.y - this.player.y;
       const d = Math.hypot(tx, ty);
-      if (d < 0.45) {
+      if (d < (this.walkTarget.reach ?? 0.45)) {
         const fn = this.walkTarget.then;
         this.walkTarget = null;
         fn?.();
@@ -1467,12 +1492,7 @@ export class SubwayScene extends Phaser.Scene {
       onClick: () => this.interact(),
     });
 
-    const tip = el('div', {
-      className: 'sub-hud-tip',
-      text: isTouch() ? 'Tap anywhere to walk · Tap a train or object to interact' : 'WASD / Arrows or Click to walk · E to interact · Esc to exit',
-    });
-
-    this.hudWrap.append(leftPill, this.goalEl, rightRow, this.promptEl, this.actionBtn, tip);
+    this.hudWrap.append(leftPill, this.goalEl, rightRow, this.promptEl, this.actionBtn);
     if (isTouch()) this.buildTouchJoystick(this.hudWrap);
     uiRoot.append(this.hudWrap);
     this.refreshHud();
@@ -1531,6 +1551,7 @@ export class SubwayScene extends Phaser.Scene {
   }
 
   private cleanup() {
+    this.events.off('destroy', this.cleanup, this);
     this.scale.off('resize', this.fitCamera, this);
     this.unsubState?.();
     this.unsubState = undefined;

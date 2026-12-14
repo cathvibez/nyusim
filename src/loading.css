@@ -1,0 +1,92 @@
+/* Loaded directly by index.html so the park has a cover before Phaser boots. */
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  color: #38264a;
+  background: radial-gradient(ellipse at 50% 35%, #613085, #362148 75%);
+  font: 600 16px 'Fredoka Variable', system-ui, sans-serif;
+  transition: opacity .32s ease-out;
+}
+#loading.ready {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition: opacity .32s ease-out, visibility 0s .32s;
+}
+#loading.ready .loading-park::before, #loading.ready .loading-park::after { animation-play-state: paused; }
+.loading-window {
+  width: min(296px, 84vw);
+  padding: 8px 8px 20px;
+  text-align: center;
+  border: 3px solid #281c38;
+  border-radius: 22px;
+  background: #fff9ed;
+  box-shadow: 0 5px #281c38, 0 12px 32px #281c3880;
+}
+.loading-park {
+  position: relative;
+  overflow: hidden;
+  height: 126px;
+  border-radius: 13px;
+  border: 2px solid #38264a;
+  image-rendering: pixelated;
+  background:
+    url('/sprites/tree_autumn_maple.png') left -8px bottom 9px / 79px auto,
+    url('/sprites/tree_oak.png') right -10px bottom 11px / 87px auto,
+    url('/sprites/landmark_arch_upper_canopy.png') center bottom 55px / 96px auto,
+    url('/sprites/landmark_arch_lower_piers.png') center bottom 11px / 96px auto,
+    linear-gradient(#b9c1ec, #ffe1ad 68%, #97a657 68% 89%, #e1c69f 89%);
+  background-repeat: no-repeat;
+}
+.loading-park::before, .loading-park::after {
+  content: '';
+  position: absolute;
+  bottom: 3px;
+  width: 64px;
+  height: 64px;
+  left: calc(50% - 46px);
+  background: url('/sprites/student_walk.png') 0 -128px / 256px 256px;
+  animation: loading-walk .6s steps(4) infinite;
+}
+.loading-park::after {
+  left: calc(50% + 22px);
+  width: 24px;
+  height: 24px;
+  bottom: 6px;
+  background: url('/sprites/critter_pigeon.png') center / contain no-repeat;
+  animation: loading-hop 1.2s ease-in-out infinite;
+}
+.loading-window strong { display: block; margin: 12px 0 4px; font-size: 23px; }
+#loading-status { font-size: 14px; color: #755583; }
+/* src/ui/boot.ts moves the bar as the sprites download. */
+.loading-bar {
+  width: 70%;
+  height: 12px;
+  margin: 10px auto 0;
+  overflow: hidden;
+  border: 3px solid #281c38;
+  border-radius: 10px;
+  background: #eadcf0;
+}
+.loading-bar .fill { height: 100%; width: 8%; border-radius: 6px; background: #57068c; transition: width .25s; }
+.loading-bar .fill.wait { animation: loading-wait 1.6s ease-in-out infinite alternate; }
+#loading-classic {
+  margin-top: 14px;
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 16px;
+  background: #57068c;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+@keyframes loading-wait { from { width: 6%; } to { width: 30%; } }
+@keyframes loading-walk { to { background-position-x: -256px; } }
+@keyframes loading-hop { 0%, 30%, 100% { transform: translateY(0); } 15% { transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .loading-park::before, .loading-park::after, .loading-bar .fill.wait { animation: none; }
+  #loading, #loading.ready { transition: none; }
+}

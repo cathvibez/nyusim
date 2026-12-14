@@ -35,6 +35,12 @@ export class SquirrelHeist {
     return this.active ? [this.x, this.y] : null;
   }
 
+  forEachSprite(draw: (image: Phaser.GameObjects.Image, x: number, z: number, lift: number) => void) {
+    for (const image of [this.img, this.pods]) {
+      if (image) draw(image, this.x, this.y, this.y - image.y / S);
+    }
+  }
+
   start(from: Pt) {
     if (this.active) return;
     this.active = true;
