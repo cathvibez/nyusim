@@ -6,6 +6,7 @@ import { say, endTalk, Speaker } from '../ui/dialogue';
 import { save, session, addMoney, bumpFriend, persist } from '../game/state';
 import { toast } from '../ui/dom';
 import { questStep } from '../game/pianoQuest';
+import { ContactId, wantsToOffer, declineOffer, saveNumber, hasNumber } from '../game/contacts';
 
 /** Hooks the scripts can call back into the game. */
 export interface GameHooks {
@@ -119,7 +120,18 @@ async function guardTalk(h: GameHooks) {
     ]));
     bumpFriend('guard');
   }
+  if (!h.raceActive() && (save.friendship.guard ?? 0) >= 4) await offerNumber('guard', s, 'You\'re alright. Here\'s my number, for building emergencies. Real ones.');
   endTalk();
+}
+
+/** One line and two buttons. Returns true if saved. */
+async function offerNumber(id: ContactId, s: Speaker, line: string): Promise<boolean> {
+  const f = save.friendship[id] ?? 0;
+  if (!wantsToOffer(id, f)) return false;
+  const c = await say(s, line, ['📇 Save number', 'Maybe later']);
+  if (c === 0) { saveNumber(id); return true; }
+  declineOffer(id, f);
+  return false;
 }
 
 const MENU: { id: string; label: string; price: number }[] = [
@@ -183,6 +195,7 @@ async function halalTalk(h: GameHooks) {
       'Finals week I sell out by 2. Midterms, 3. Albert registration day? People forget to eat. Bad for business.',
     ]));
   }
+  if ((save.friendship.halal ?? 0) >= 3) await offerNumber('halal', s, 'You are a regular now. Take my number, I tell you when the line is short.');
   endTalk();
 }
 
@@ -394,6 +407,13 @@ async function touristTalk(h: GameHooks) {
   } else {
     await say(s, 'Oh! Go, go! Education!');
   }
+  if (!h.raceActive()) {
+    if (hasNumber('tourist')) {
+      if (c !== 2) await say(s, pick(['Check your texts, the list is in there! Pictures or it didn\'t happen!', 'Did you get the bridge shot yet? DUMBO! Washington Street!']));
+    } else {
+      await offerNumber('tourist', s, 'Say, you know the city. Here\'s my number. I\'ll text you our sightseeing list. Five spots. I made a spreadsheet.');
+    }
+  }
   endTalk();
 }
 
@@ -404,6 +424,8 @@ async function froshTalk(h: GameHooks) {
       'Thanks again for the help! I found Silver. I also found out there\'s a Silver and a "Silver School." Different things. Why.',
       'I\'ve walked past the Kimmel escalators like nine times. I\'m basically a senior now.',
     ]));
+    bumpFriend('frosh');
+    if (!h.raceActive()) await offerNumber('frosh', s, 'Oh! Can I get your number? For emergencies. Like this one.');
     endTalk();
     return;
   }
@@ -420,9 +442,11 @@ async function froshTalk(h: GameHooks) {
   await say(s, c === 0 ? 'East side, limestone, violet flags, Reggie. Got it! You\'re a lifesaver.' : 'Oh my gosh, thank you!');
   save.flags.froshHelped = true;
   addMoney(3);
+  bumpFriend('frosh');
   persist();
   toast('Helped a lost first-year. Karma +1, and she Venmo\'d you $3.', 'good');
   if (h.raceActive()) h.spendRaceTime(10);
+  else await offerNumber('frosh', s, 'Wait, can I get your number? In case I get lost again. Which is likely.');
   endTalk();
 }
 
