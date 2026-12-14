@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>NYU Sim — 2D / 2.5D / 3D + Day-to-Night Playground</title>
+    <style>
+      :root { --ink: #2e2a3a; --violet: #57068c; --paper: rgba(255,252,245,.94); --font: 'Fredoka Variable', system-ui, sans-serif; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; overflow: hidden; font-family: var(--font); color: var(--ink); background: #0e162e; }
+      #stage { position: fixed; inset: 0; }
+      #stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+      #stage.pixel-crisp canvas { image-rendering: pixelated; }
+      /* Subtle HD-2D tilt-shift vignette along top & bottom edges */
+      #stage.hd2d-tilt::after {
+        content: ''; position: fixed; inset: 0; pointer-events: none;
+        background: linear-gradient(180deg, rgba(255,244,220,.14) 0%, transparent 18%, transparent 82%, rgba(22,18,36,.22) 100%);
+      }
+
+      .bar-top {
+        position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 10;
+        display: flex; flex-direction: column; align-items: center; gap: 6px; width: min(680px, calc(100vw - 20px)); pointer-events: none;
+      }
+      .mode-tabs {
+        display: flex; gap: 6px; background: var(--paper); border: 2.5px solid var(--ink); border-radius: 999px;
+        padding: 4px; box-shadow: 0 4px 0 rgba(0,0,0,.22); pointer-events: auto;
+      }
+      .mode-tabs button {
+        border: 0; background: transparent; color: var(--ink); font-family: var(--font); font-size: 14px; font-weight: 700;
+        padding: 7px 14px; border-radius: 999px; cursor: pointer; transition: all .14s;
+      }
+      .mode-tabs button:hover { background: rgba(87,6,140,.1); }
+      .mode-tabs button.on { background: var(--violet); color: #fff; box-shadow: 0 2px 0 #340354; }
+      .mode-hint {
+        background: rgba(20,22,34,.78); color: #fff; font-size: 12px; padding: 4px 12px; border-radius: 999px; text-align: center;
+      }
+
+      .back-link {
+        position: fixed; top: 14px; left: 14px; z-index: 12; text-decoration: none;
+        background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: 12px;
+        padding: 6px 11px; font-size: 13px; font-weight: 700; box-shadow: 0 3px 0 rgba(0,0,0,.2);
+      }
+
+      .time-dock {
+        position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 10;
+        width: min(620px, calc(100vw - 20px)); background: var(--paper); border: 2.5px solid var(--ink);
+        border-radius: 18px; padding: 8px 12px; box-shadow: 0 5px 0 rgba(0,0,0,.24);
+        display: flex; flex-direction: column; gap: 6px;
+      }
+      .time-row { display: flex; align-items: center; gap: 10px; }
+      .time-label { font-size: 15px; font-weight: 700; min-width: 78px; color: var(--violet); }
+      #time-slider { flex: 1; accent-color: var(--violet); cursor: pointer; }
+      .presets { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+      .presets button {
+        border: 1.5px solid var(--ink); background: #fff; color: var(--ink); border-radius: 999px;
+        padding: 4px 10px; font-family: var(--font); font-size: 12px; font-weight: 600; cursor: pointer;
+      }
+      .presets button:hover { background: #efe4fa; }
+      .presets button.on { background: var(--violet); color: #fff; }
+      .controls-note { margin-left: auto; font-size: 11px; opacity: .7; }
+
+      .prompt {
+        position: fixed; left: 50%; bottom: 108px; transform: translateX(-50%); z-index: 12;
+        background: var(--violet); color: #fff; border: 2px solid #fff; border-radius: 999px;
+        padding: 7px 16px; font-weight: 700; font-size: 14px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.3);
+      }
+      .prompt.hidden { display: none; }
+
+      .toast {
+        position: fixed; top: 94px; left: 50%; transform: translate(-50%, -8px); opacity: 0; pointer-events: none; z-index: 15;
+        background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 12px; font-size: 14px; font-weight: 600;
+        transition: all .2s; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
+      }
+      .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <a class="back-link" href="./">← Main Game</a>
+
+    <div class="bar-top">
+      <div class="mode-tabs" role="tablist">
+        <button data-mode="2d">2D Pixel</button>
+        <button data-mode="2.5d" class="on">2.5D HD-2D</button>
+        <button data-mode="3d">3D Cozy</button>
+      </div>
+      <div id="mode-hint" class="mode-hint"></div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+    <button id="prompt" class="prompt hidden"></button>
+
+    <div class="time-dock">
+      <div class="time-row">
+        <span id="time-label" class="time-label">4:12 PM</span>
+        <input id="time-slider" type="range" min="0" max="24" step="0.05" value="16.2" aria-label="Time of day" />
+      </div>
+      <div class="presets">
+        <button data-hour="6.5">🌅 Dawn</button>
+        <button data-hour="12.5">☀️ Noon</button>
+        <button data-hour="17.6">🌇 Golden</button>
+        <button data-hour="21.5">🌙 Night</button>
+        <button id="auto-btn">▶ Cycle</button>
+        <span class="controls-note">WASD / Click to walk · E sit/play</span>
+      </div>
+    </div>
+
+    <script type="module" src="/src/compare/compareMain.ts"></script>
+  </body>
+</html>
