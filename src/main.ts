@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import '@fontsource-variable/fredoka';
 import './styles.css';
 import { WorldScene } from './scenes/WorldScene';
+import { SubwayScene } from './scenes/SubwayScene';
+import { SubwayCutscene } from './scenes/SubwayCutscene';
 import { save, persist, session } from './game/state';
 import { el, modal } from './ui/dom';
 import { ATTRIBUTION } from './world/mapData';
@@ -13,7 +15,7 @@ const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.RESIZE, width: window.innerWidth, height: window.innerHeight },
   render: { antialias: true, roundPixels: false },
   input: { activePointers: 3 },
-  scene: [WorldScene],
+  scene: [WorldScene, SubwayScene, SubwayCutscene],
 });
 (window as unknown as { __game: Phaser.Game }).__game = game;
 

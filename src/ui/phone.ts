@@ -2,7 +2,7 @@ import { PHOTO_SPOTS, photoCount, hasPhoto, polaroidHtml } from '../content/phot
 import { COLLECTIBLES, foundCount, isFound, SET_TITLE } from '../content/collectibles';
 // The in-game phone: hub for mini-games, stats and help.
 import { el, modal } from './dom';
-import { save, session, resetSave, fmtClock } from '../game/state';
+import { save, session, resetSave, fmtClock, fmtDayClock } from '../game/state';
 import { reminders, addReminder, toggleReminder, deleteReminder, clearDone, overdueCount, isOverdue, dueLabel, SUGGESTIONS, type AutoKey } from '../game/reminders';
 
 export interface PhoneApps {
@@ -21,7 +21,7 @@ export function openPhone(apps: PhoneApps) {
   const home = () => {
     screen.innerHTML = '';
     screen.append(
-      el('div', { className: 'phone-status', html: `<span>${fmtClock(session.clock)}</span><span>NYU-WiFi ▂▄▆ · $${save.money.toFixed(0)}</span>` }),
+      el('div', { className: 'phone-status', html: `<span>${fmtDayClock(session.clock)}</span><span>NYU-WiFi ▂▄▆ · $${save.money.toFixed(0)}</span>` }),
       el('div', { className: 'phone-hello', html: '<b>NYU Sim</b><br><small>Survive the Square</small>' }),
     );
     const next = reminders().filter((r) => !r.done).sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity))[0];

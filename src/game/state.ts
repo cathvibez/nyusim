@@ -1,8 +1,33 @@
 // Persistent game state (localStorage) + a tiny event bus shared by Phaser and the DOM UI.
 import type { Reminder } from './reminders';
 
+export interface MetroCard {
+  from: 'found' | 'machine' | 'floor';
+  balance: number;
+  /** Legacy minute-based expiry (migrated to unlimitedEndDay on load). */
+  unlimitedUntil?: number;
+  /** Inclusive calendar day when 7-Day Unlimited started (1-indexed). */
+  unlimitedStartDay?: number;
+  /** Inclusive calendar day when 7-Day Unlimited expires (startDay + 6). */
+  unlimitedEndDay?: number;
+}
+
+export interface DaySnapshot {
+  day: number;
+  clock: number;
+  money: number;
+  /** Original MetroCard state at the start of this day (null if none yet). */
+  card: MetroCard | null;
+  /** Whether the park's Soggy MetroCard collectible was already picked up at day start. */
+  hadFoundCard: boolean;
+}
+
 export interface SaveData {
   money: number;
+  /** Current in-game day (starts at Day 1). */
+  day?: number;
+  /** Snapshot captured at the start of the current day, used by Redo Day. */
+  dayStart?: DaySnapshot;
   friendship: Record<string, number>;
   halalOrders: number;
   usualOrder?: string;
@@ -24,7 +49,7 @@ export interface SaveData {
   /** Lost & Found collectibles: id -> timestamp first found. */
   collectibles?: Record<string, number>;
   /** Subway: unlocked once you have a way to pay (the MetroCard in the park, or any card at W 4 St). */
-  subway?: { unlocked?: boolean; visited?: boolean; card?: { from: 'found' | 'machine' | 'floor'; balance: number; unlimitedUntil?: number }; rides?: number; lang?: string };
+  subway?: { unlocked?: boolean; visited?: boolean; card?: MetroCard; rides?: number; lang?: string };
   /** Polaroid album: photo id -> timestamp taken. */
   photos?: Record<string, number>;
   settings: Settings;
@@ -49,6 +74,7 @@ const KEY = 'nyusim.save.v1';
 
 const fresh = (): SaveData => ({
   money: 40,
+  day: 1,
   friendship: {},
   halalOrders: 0,
   chess: { wins: 0, losses: 0, draws: 0, beaten: [] },
@@ -64,6 +90,10 @@ const fresh = (): SaveData => ({
   settings: { ...DEFAULT_SETTINGS },
 });
 
+function cloneCard(c?: MetroCard | null): MetroCard | null {
+  return c ? { ...c } : null;
+}
+
 function load(): SaveData {
   try {
     const raw = localStorage.getItem(KEY);
@@ -71,6 +101,18 @@ function load(): SaveData {
       const parsed = JSON.parse(raw);
       const s: SaveData = { ...fresh(), ...parsed, settings: { ...DEFAULT_SETTINGS, ...parsed.settings } };
       if ((parsed.mapV ?? 1) < 2) { if (s.spot) s.spot.x += 150; s.mapV = 2; } // spot is in meters
+      s.day = Math.max(1, Math.floor(s.day ?? 1));
+      // Migrate legacy minute-based unlimitedUntil to day-based unlimitedStartDay/EndDay
+      const c = s.subway?.card;
+      if (c && c.unlimitedUntil && c.unlimitedEndDay === undefined) {
+        const refClock = s.spot?.clock ?? (10 * 60 + 41);
+        const daysLeft = Math.max(0, Math.ceil((c.unlimitedUntil - refClock) / (24 * 60)));
+        if (daysLeft > 0) {
+          c.unlimitedStartDay = s.day;
+          c.unlimitedEndDay = s.day + daysLeft - 1;
+        }
+        delete c.unlimitedUntil;
+      }
       return s;
     }
   } catch {
@@ -81,7 +123,10 @@ function load(): SaveData {
 
 export const save: SaveData = load();
 
+let resetting = false;
+
 export function persist() {
+  if (resetting) return;
   try {
     localStorage.setItem(KEY, JSON.stringify(save));
   } catch {
@@ -91,6 +136,7 @@ export function persist() {
 }
 
 export function resetSave() {
+  resetting = true;
   localStorage.removeItem(KEY);
   location.reload();
 }
@@ -138,4 +184,72 @@ export function fmtClock(mins: number): string {
   const mm = m % 60;
   const h12 = ((h + 11) % 12) + 1;
   return `${h12}:${mm.toString().padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+export function currentDay(): number {
+  return Math.max(1, Math.floor(save.day ?? 1));
+}
+
+export function fmtDayClock(mins = session.clock): string {
+  return `Day ${currentDay()} · ${fmtClock(mins)}`;
+}
+
+/** Save a snapshot of the player's wallet and MetroCard at the start of the current day. */
+export function snapshotDayStart(clock = session.clock) {
+  save.day = currentDay();
+  save.dayStart = {
+    day: save.day,
+    clock,
+    money: save.money,
+    card: cloneCard(save.subway?.card),
+    hadFoundCard: !!save.collectibles?.metrocard,
+  };
+}
+
+/** If the clock rolled past midnight, advance the day counter and snapshot the new day. */
+export function syncClockDay() {
+  if (session.clock < 24 * 60) return;
+  const extraDays = Math.floor(session.clock / (24 * 60));
+  session.clock = session.clock % (24 * 60);
+  save.day = currentDay() + extraDays;
+  snapshotDayStart(session.clock);
+  if (save.spot) save.spot.clock = session.clock;
+  persist();
+  emit('day-changed', save.day);
+}
+
+/** Advance to the start of the next day (8:00 AM) and snapshot wallet/MetroCard for the new day. */
+export function advanceToNextDay(): number {
+  save.day = currentDay() + 1;
+  session.clock = 8 * 60;
+  snapshotDayStart(session.clock);
+  if (save.spot) save.spot.clock = session.clock;
+  persist();
+  emit('day-changed', save.day);
+  return save.day;
+}
+
+/** Redo the current day: restore clock, wallet, and MetroCard back to their original start-of-day values. */
+export function redoDay(): DaySnapshot {
+  if (!save.dayStart || save.dayStart.day !== currentDay()) {
+    snapshotDayStart(session.clock);
+  }
+  const snap = save.dayStart!;
+  session.clock = snap.clock;
+  save.money = snap.money;
+  save.subway ??= {};
+  if (snap.card) save.subway.card = cloneCard(snap.card)!;
+  else delete save.subway.card;
+  if (!snap.hadFoundCard && save.collectibles?.metrocard) {
+    delete save.collectibles.metrocard;
+  }
+  if (save.spot) save.spot.clock = snap.clock;
+  persist();
+  emit('day-redo', snap);
+  return snap;
+}
+
+// Ensure dayStart snapshot exists on initial load
+if (!save.dayStart || save.dayStart.day !== currentDay()) {
+  snapshotDayStart(save.spot?.clock ?? session.clock);
 }

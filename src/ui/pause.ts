@@ -1,6 +1,7 @@
-// Pause menu: freezes the world and offers Resume, a controls reference, and saved settings.
-import { el, modal, isTouch } from './dom';
-import { save, persist, resetSave, Settings } from '../game/state';
+// Pause menu: freezes the world and offers Resume, Redo Day / Next Day, controls, and saved settings.
+import { el, modal, isTouch, toast } from './dom';
+import { save, session, persist, resetSave, Settings, currentDay, fmtDayClock, redoDay, advanceToNextDay } from '../game/state';
+import { cardLabel, isCardUnlimited, unlimitedDaysLeft } from '../game/subway';
 
 export interface PauseCallbacks {
   /** Called once when the menu closes (resume). */
@@ -72,16 +73,55 @@ export function openPause(cb: PauseCallbacks) {
       el('span', { className: 'pause-badge', text: 'PAUSED' }),
     ]);
 
-  const menu = () => [
-    header('Taking a breather', false),
-    el('p', { className: 'pause-sub', text: 'The clock is stopped. Even the pigeons are waiting.' }),
-    el('div', { className: 'pause-menu' }, [
-      el('button', { className: 'primary', html: '<span>▶</span>Resume', onClick: resume }),
-      el('button', { html: '<span>🎮</span>Controls', onClick: () => show('controls') }),
-      el('button', { html: '<span>⚙️</span>Settings', onClick: () => show('settings') }),
-    ]),
-    el('p', { className: 'fine', text: isTouch() ? 'Tap outside to resume.' : 'Press Esc to resume.' }),
-  ];
+  const snapSummary = () => {
+    const snap = save.dayStart;
+    if (!snap) return 'No MetroCard';
+    if (!snap.card) return 'No MetroCard';
+    const c = snap.card;
+    if (c.unlimitedStartDay !== undefined && c.unlimitedEndDay !== undefined && snap.day >= c.unlimitedStartDay && snap.day <= c.unlimitedEndDay) {
+      return `7-Day Unlimited${c.balance > 0 ? ` + $${c.balance.toFixed(2)}` : ''}`;
+    }
+    return `$${c.balance.toFixed(2)}`;
+  };
+
+  const menu = () => {
+    const d = currentDay();
+    return [
+      header('Taking a breather', false),
+      el('p', { className: 'pause-sub', text: `${fmtDayClock(session.clock)} · 🎫 ${cardLabel()}` }),
+      el('div', { className: 'pause-menu' }, [
+        el('button', { className: 'primary', html: '<span>▶</span>Resume', onClick: resume }),
+        el('button', {
+          html: `<span>🔄</span>Redo Day ${d}`,
+          onClick: () => {
+            const snap = save.dayStart;
+            const moneyTxt = snap ? `$${snap.money.toFixed(2)}` : `$${save.money.toFixed(2)}`;
+            if (!confirm(`Redo Day ${d}?\n\nYour clock, wallet (${moneyTxt}), and MetroCard (${snapSummary()}) will reset to their original Day ${d} values.`)) return;
+            redoDay();
+            toast(`🔄 Redid Day ${d} — wallet & MetroCard restored to original values`, 'info', 3400);
+            resume();
+          },
+        }),
+        el('button', {
+          html: `<span>🌅</span>Start Day ${d + 1}`,
+          onClick: () => {
+            if (!confirm(`End Day ${d} and start Day ${d + 1} at 8:00 AM?\n\nYour current wallet ($${save.money.toFixed(2)}) and MetroCard (${cardLabel()}) will carry over as Day ${d + 1}’s starting values.`)) return;
+            const nd = advanceToNextDay();
+            const passNote = isCardUnlimited()
+              ? ` · 7-Day Unlimited (${unlimitedDaysLeft()}d left)`
+              : save.subway?.card?.unlimitedEndDay && nd > save.subway.card.unlimitedEndDay
+                ? ' · 7-Day Unlimited pass expired'
+                : '';
+            toast(`🌅 Good morning! Day ${nd}${passNote}`, 'good', 3600);
+            resume();
+          },
+        }),
+        el('button', { html: '<span>🎮</span>Controls', onClick: () => show('controls') }),
+        el('button', { html: '<span>⚙️</span>Settings', onClick: () => show('settings') }),
+      ]),
+      el('p', { className: 'fine', text: isTouch() ? 'Tap outside to resume.' : 'Press Esc to resume.' }),
+    ];
+  };
 
   const table = (rows: [string, string][]) =>
     el('table', { className: 'controls-table' }, rows.map(([k, v]) => el('tr', {}, [el('td', {}, [el('kbd', { text: k })]), el('td', { text: v })])));

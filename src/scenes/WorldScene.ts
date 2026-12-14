@@ -28,7 +28,6 @@ import { openLookalike } from '../minigames/lookalike/lookalike';
 import { openSquirrelWhisperer } from '../minigames/squirrel/whisperer';
 import { SquirrelHeist } from '../minigames/squirrel/heist';
 import { Collectibles } from '../world/collectibles';
-import { openSubway } from '../minigames/subway/subway';
 import { sub } from '../game/subway';
 import { openSnap } from '../ui/polaroid';
 
@@ -122,7 +121,7 @@ export class WorldScene extends Phaser.Scene {
       openPianoClass: () => this.runModal((done) => openPianoClass(done)),
       openLookalike: () => this.runModal((done) => openLookalike(done)),
       openSquirrelWhisperer: () => this.runModal((done) => openSquirrelWhisperer(done)),
-      openSubway: () => this.runModal((done) => openSubway(done)),
+      openSubway: () => this.enterSubway(),
       snapPhoto: (id) => this.runModal((done) => openSnap(id, done)),
       startHeist: () => this.heist.start([this.player.x, this.player.y]),
       heistActive: () => this.heist.active,
@@ -1109,6 +1108,31 @@ export class WorldScene extends Phaser.Scene {
       session.busy = false;
       this.hud.setVisible(true);
       persist();
+    });
+  }
+
+  enterSubway() {
+    if (session.busy || this.traveling) return;
+    this.stopWalk();
+    session.busy = true;
+    this.hud.setVisible(false);
+    const cam = this.cameras.main;
+    cam.fadeOut(220, 22, 25, 34);
+    cam.once('camerafadeoutcomplete', () => {
+      this.scene.sleep('world');
+      this.scene.launch('subway', {
+        onExit: (msg?: string) => {
+          this.scene.wake('world');
+          this.input.keyboard?.resetKeys();
+          session.busy = false;
+          this.hud.setVisible(true);
+          this.hud.refresh();
+          this.rememberSpot();
+          persist();
+          this.cameras.main.fadeIn(240, 22, 25, 34);
+          if (msg) toast(msg, 'good', 3800);
+        },
+      });
     });
   }
 

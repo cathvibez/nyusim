@@ -2,9 +2,8 @@
 import Phaser from 'phaser';
 import { S, PLAYER_RADIUS } from '../config';
 import { COLLECTIBLES, Collectible, collect, isFound, SET_TITLE } from '../content/collectibles';
-import { save } from '../game/state';
+import { save, session, on } from '../game/state';
 import { toast, modal, el } from '../ui/dom';
-import { session } from '../game/state';
 import { giveCard, FOUND_BALANCE } from '../game/subway';
 import { Pt, centroid } from './geometry';
 import { arch, areas, chessTables, collision, findBuilding, fountain, park, parkBounds, pois, trees } from './mapData';
@@ -94,19 +93,26 @@ export class Collectibles {
   private items: Placed[] = [];
   private sparkleTimer?: Phaser.Time.TimerEvent;
 
+  private spots: Record<string, Pt>;
+
   constructor(private scene: Phaser.Scene) {
-    const spots = collectibleSpots();
+    this.spots = collectibleSpots();
+    this.spawnMissing();
+    on('day-redo', () => this.spawnMissing());
+    // findable ones glint now and then, so a corner poking out from behind a building gives them away
+    this.sparkleTimer = scene.time.addEvent({ delay: 2600, loop: true, callback: () => this.sparkle() });
+    if (import.meta.env.DEV) (window as unknown as { __lost: unknown }).__lost = { spots: this.spots, items: this.items, self: this };
+  }
+
+  private spawnMissing() {
     for (const c of COLLECTIBLES) {
-      if (isFound(c.id)) continue;
-      const p = spots[c.id];
+      if (isFound(c.id) || this.items.some((it) => it.c.id === c.id)) continue;
+      const p = this.spots[c.id];
       const hard = c.tier === 'hard';
-      const img = scene.add.text(p[0] * S, p[1] * S + 4, c.emoji, { fontSize: hard ? '15px' : '19px', resolution: 2 })
+      const img = this.scene.add.text(p[0] * S, p[1] * S + 4, c.emoji, { fontSize: hard ? '15px' : '19px', resolution: 2 })
         .setOrigin(0.5, 1).setDepth(p[1] * S).setAlpha(hard ? 0.92 : 1);
       this.items.push({ c, p, img });
     }
-    // findable ones glint now and then, so a corner poking out from behind a building gives them away
-    this.sparkleTimer = scene.time.addEvent({ delay: 2600, loop: true, callback: () => this.sparkle() });
-    if (import.meta.env.DEV) (window as unknown as { __lost: unknown }).__lost = { spots, items: this.items, self: this };
   }
 
   private sparkle() {

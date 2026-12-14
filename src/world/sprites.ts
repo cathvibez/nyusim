@@ -9,7 +9,7 @@ const IMAGES = [
   'npc_teddy', 'npc_vee', 'npc_professor', 'npc_reggie', 'npc_host', 'npc_ari', 'npc_hazel',
   'prop_bobst_computer', 'item_earbuds',
   'pin_halal', 'pin_chess', 'pin_fountain', 'pin_arch', 'pin_silver', 'pin_bobst', 'pin_kimmel',
-  'prop_halal_cart', 'prop_chess_table_set', 'prop_nyu_lamppost',
+  'prop_halal_cart', 'prop_chess_table_set', 'prop_nyu_lamppost', 'prop_bench', 'prop_trash_can',
   'tree_london_plane', 'tree_oak', 'tree_autumn_maple',
   'landmark_fountain', 'landmark_arch_lower_piers', 'landmark_arch_upper_canopy',
   'critter_pigeon', 'critter_squirrel', 'vehicle_nyu_shuttle',
@@ -19,7 +19,7 @@ export type SpriteKey = (typeof IMAGES)[number];
 /** Upscaled art stays crisp; downscaled art (people) is smoothed so outlines don't drop out. */
 const NEAREST: SpriteKey[] = [
   'tree_london_plane', 'tree_oak', 'tree_autumn_maple', 'landmark_fountain',
-  'landmark_arch_lower_piers', 'landmark_arch_upper_canopy', 'prop_nyu_lamppost', 'vehicle_nyu_shuttle',
+  'landmark_arch_lower_piers', 'landmark_arch_upper_canopy', 'prop_nyu_lamppost', 'prop_bench', 'prop_trash_can', 'vehicle_nyu_shuttle',
 ];
 
 export const WALK_FRAME = 64;
