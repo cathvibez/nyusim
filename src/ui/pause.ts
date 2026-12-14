@@ -13,7 +13,7 @@ type Tab = 'menu' | 'controls' | 'settings';
 
 const KEYS: [string, string][] = [
   ['WASD / Arrows', 'Walk'],
-  ['Shift (hold)', 'Sprint (uses stamina)'],
+  ['Shift (hold)', 'Run (uses energy)'],
   ['E / Space', 'Talk, interact, advance dialogue'],
   ['1–9', 'Pick a dialogue choice'],
   ['P', 'Phone (Albert, Next Class, stats)'],
@@ -23,8 +23,8 @@ const KEYS: [string, string][] = [
 ];
 
 const TOUCH: [string, string][] = [
-  ['Left joystick', 'Walk (push to the edge to jog)'],
-  ['🏃 button (hold)', 'Sprint'],
+  ['Left joystick', 'Walk'],
+  ['🏃 button (tap)', 'Run on / off (uses energy)'],
   ['💬 button', 'Talk / interact'],
   ['Tap dialogue', 'Advance text'],
   ['Phone button', 'Albert, Next Class, stats'],
@@ -132,7 +132,7 @@ export function openPause(cb: PauseCallbacks) {
       header('Settings'),
       row('Text speed', 'How fast dialogue types out', segmented('textSpeed', [['slow', 'Slow'], ['normal', 'Normal'], ['instant', 'Instant']])),
       row('Name tags', 'Labels above NPCs', toggle('nameTags')),
-      row('Control hints', 'Key reminder bar at the bottom', toggle('hints')),
+      row('Control hints', 'Show the controls reminder in the corner', toggle('hints')),
       row('Reduce flashing', 'Softer screen flashes (late, caught, etc.)', toggle('reduceFlashing')),
       row('Camera zoom', 'Pull back up to 30%. Open the map for the big picture', el('div', { className: 'set-zoom' }, [zoom, zoomVal])),
       el('div', { className: 'set-danger' }, [

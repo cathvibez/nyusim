@@ -163,14 +163,14 @@ async function halalTalk(h: GameHooks) {
       await say(s, 'My friend... the red one is very, very spicy. You sure? ...Okay. I warned you.');
       h.flashScreen(0xff2200);
       await say(SPEAKERS.you, '*sweating* ...I can see through time.');
-      toast('🔥 Spicy rush: sprint lasts way longer', 'good');
+      toast('🔥 Spicy rush: running lasts way longer', 'good');
     } else {
       await say(s, pick([
         'Here you go. Extra napkins, you will need them.',
         'Enjoy! Don\'t feed the squirrels, they are already too confident.',
         'For you, little extra rice. Don\'t tell anybody.',
       ]));
-      toast('🥙 Fueled up: sprint stamina boosted', 'good');
+      toast('🥙 Fueled up: run energy boosted', 'good');
     }
   } else if (c === MENU.length + 1) {
     await say(s, pick([

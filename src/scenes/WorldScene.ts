@@ -170,7 +170,6 @@ export class WorldScene extends Phaser.Scene {
     kb.on('keydown-E', () => this.interact());
     kb.on('keydown-SPACE', () => this.interact());
     kb.on('keydown-P', () => this.phone());
-    kb.on('keydown-R', () => !session.busy && this.hud.toggleRun());
     kb.on('keydown-M', () => this.toggleOverview());
     kb.on('keydown-ESC', () => (this.overview ? this.toggleOverview() : this.pause()));
     kb.on('keydown-PLUS', () => this.zoom(1));
@@ -586,11 +585,13 @@ export class WorldScene extends Phaser.Scene {
     }
     const mag = Math.hypot(dx, dy);
     const buff = performance.now() < session.halalBuffUntil;
-    const wantSprint = (k.SHIFT.isDown || this.hud.stick.sprint || session.autoRun) && mag > 0.1;
+    // one Run: hold Shift on a keyboard, or the Run toggle on touch
+    const wantSprint = (k.SHIFT.isDown || session.autoRun) && mag > 0.1;
     // a fast-forward walk keeps the pace it was priced at (run toggle on = running all the way)
     const sprinting = this.walk?.ff && auto ? session.autoRun : wantSprint && session.stamina > 0.02;
     session.stamina = Phaser.Math.Clamp(session.stamina + (sprinting ? -(buff ? 0.04 : 0.12) : buff ? 0.4 : 0.2) * dt, 0, 1);
     if (mag < 0.1) { this.player.moving = false; return; }
+    if (!auto) this.hud.noteMoving(dt);
     const sp = (sprinting ? SPRINT_SPEED : WALK_SPEED) * Math.min(1, mag);
     const vx = (dx / mag) * sp * dt, vy = (dy / mag) * sp * dt;
     const p = this.player;
@@ -955,6 +956,7 @@ export class WorldScene extends Phaser.Scene {
   applySettings(s: Settings) {
     Character.showTags = s.nameTags;
     uiRoot.classList.toggle('no-hints', !s.hints);
+    this.hud.setHintsOn(s.hints);
     const z = this.clampZoom(this.defaultZoom() * s.zoom);
     if (Math.abs(z - this.zoomLevel) > 0.001) {
       this.zoomLevel = z;

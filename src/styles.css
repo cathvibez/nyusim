@@ -814,3 +814,13 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
 .nyc-pin.here span { text-align: left; line-height: 1.15; padding: 3px 7px; }
 .nyc-pin.here span b { display: block; }
 .nyc-pin.here span small { display: block; font-size: 10px; font-weight: 600; opacity: .85; }
+
+/* ---------------------------------------------------------------- one-line controls hint (keyboard or touch) */
+.controls-hint { position: absolute; left: calc(12px + var(--safe-l)); bottom: calc(12px + var(--safe-b)); max-width: min(420px, calc(100vw - 24px)); background: rgba(255,255,255,.94); border: 2px solid var(--ink); border-radius: 12px; padding: 6px 10px; font-size: 13px; line-height: 1.5; box-shadow: 0 3px 0 rgba(46,42,58,.18); pointer-events: none; transition: opacity .6s ease, transform .6s ease; }
+.controls-hint kbd { font-size: 11px; padding: 1px 5px; }
+.controls-hint.fading { opacity: 0; transform: translateY(6px); }
+.controls-hint.hidden { display: none; }
+/* on touch the stick owns the bottom-left corner: sit just above it */
+#ui.touch .controls-hint { bottom: calc(156px + var(--safe-b)); max-width: 220px; font-size: 12px; }
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) { #ui.touch .controls-hint { bottom: calc(138px + var(--safe-b)); } }
+#ui.no-hints .controls-hint, #ui.hud-hidden .controls-hint, #ui.map-mode .controls-hint { display: none; }

@@ -19,7 +19,7 @@ export class Hud {
   private objective = el('div', { className: 'hud-objective hidden' });
   private actionBtn: HTMLButtonElement;
   private prompt = el('div', { className: 'hud-prompt hidden' });
-  readonly stick = { x: 0, y: 0, sprint: false };
+  readonly stick = { x: 0, y: 0 };
 
   constructor(cb: HudCallbacks) {
     const top = el('div', { className: 'hud-top' }, [
@@ -37,7 +37,7 @@ export class Hud {
     uiRoot.classList.toggle('touch', isTouch());
     uiRoot.append(top, el('div', { className: 'hud-right' }, [el('div', { className: 'hud-row' }, [pauseBtn, mapBtn, phoneBtn]), zoom]), this.objective, this.prompt, this.actionBtn);
     if (isTouch()) this.buildJoystick();
-    else this.buildControlsCard();
+    this.buildHint();
     on('state', () => this.refresh());
     // iOS can leave the page scrolled after the keyboard closes or the toolbar resizes,
     // pushing the top-right buttons off screen; the game never scrolls, so snap back.
@@ -58,40 +58,55 @@ export class Hud {
   private paintRun() {
     if (!this.runBtn) return;
     this.runBtn.classList.toggle('on', session.autoRun);
-    this.runBtn.innerHTML = isTouch()
-      ? `<span class="rb-icon">🏃</span><span class="rb-label">${session.autoRun ? 'RUNNING' : 'RUN OFF'}</span>`
-      : `🏃 <b>${session.autoRun ? 'Running: ON' : 'Run: OFF'}</b>`;
+    this.runBtn.innerHTML = `<span class="rb-icon">🏃</span><span class="rb-label">${session.autoRun ? 'RUNNING' : 'RUN OFF'}</span>`;
   }
 
-  /** Desktop: an always-visible keycap legend (collapsible), with the run toggle inside it. */
-  private buildControlsCard() {
+  /** Bottom-left one-line controls hint for the device in use (keyboard or touch).
+   *  Switches on the last input, fades after you've moved for a few seconds, and stays gone after that. */
+  private hint = el('div', { className: 'controls-hint hidden', attrs: { role: 'note' } });
+  private hintMode: 'keys' | 'touch' = isTouch() ? 'touch' : 'keys';
+  private movedFor = 0;
+
+  private buildHint() {
+    uiRoot.append(this.hint);
+    if (save.settings.hints && !save.flags.controlsHintDone) this.hint.classList.remove('hidden');
+    this.paintHint();
+    window.addEventListener('keydown', () => this.setHintMode('keys'), true);
+    window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') this.setHintMode('touch'); }, true);
+  }
+
+  private setHintMode(m: 'keys' | 'touch') {
+    if (m === this.hintMode) return;
+    this.hintMode = m;
+    this.paintHint();
+  }
+
+  private paintHint() {
     const key = (k: string) => `<kbd>${k}</kbd>`;
-    const rows: [string, string][] = [
-      [`${key('W')}${key('A')}${key('S')}${key('D')}`, 'Move'],
-      [`hold ${key('Shift')}`, '<b>Sprint</b>'],
-      [`${key('R')}`, 'Toggle run on/off'],
-      [`${key('E')}`, 'Talk / play'],
-      [`${key('P')} ${key('M')} ${key('Esc')}`, 'Phone · Map · Pause'],
-    ];
-    this.runBtn = el('button', { className: 'run-btn', attrs: { 'aria-label': 'Toggle run (R)' }, onClick: () => this.toggleRun() });
-    const body = el('div', { className: 'cc-body' }, [
-      el('table', {}, rows.map(([k, v]) => el('tr', {}, [el('td', { html: k }), el('td', { html: v })]))),
-      this.runBtn,
-    ]);
-    const setOpen = (open: boolean) => {
-      save.settings.hints = open;
-      uiRoot.classList.toggle('no-hints', !open);
-      persist();
-    };
-    const card = el('div', { className: 'controls-card' }, [
-      el('div', { className: 'cc-head' }, [
-        el('b', { text: '⌨️ Controls' }),
-        el('button', { className: 'cc-toggle', attrs: { 'aria-label': 'Show or hide controls' }, onClick: () => setOpen(uiRoot.classList.contains('no-hints')) }),
-      ]),
-      body,
-    ]);
-    uiRoot.append(card);
-    this.paintRun();
+    this.hint.innerHTML = this.hintMode === 'keys'
+      ? `${key('WASD')} move · hold ${key('Shift')} run · ${key('E')} talk · ${key('P')} phone · ${key('M')} map`
+      : 'Drag the stick to move · tap 💬 to talk';
+  }
+
+  /** Called every frame with the player's movement; fades the hint once they've got the hang of it. */
+  noteMoving(dt: number) {
+    if (save.flags.controlsHintDone || this.hint.classList.contains('hidden')) return;
+    this.movedFor += dt;
+    if (this.movedFor < 4) return;
+    save.flags.controlsHintDone = true;
+    persist();
+    this.hint.classList.add('fading');
+    setTimeout(() => this.hint.classList.add('hidden'), 700);
+  }
+
+  /** Settings toggle: turning hints back on shows the hint again. */
+  private hintsOn = save.settings.hints;
+  setHintsOn(on: boolean) {
+    const was = this.hintsOn;
+    this.hintsOn = on;
+    if (on === was) return; // only react to the player flipping the setting, not to startup
+    if (on) { save.flags.controlsHintDone = false; this.movedFor = 0; this.hint.classList.remove('fading', 'hidden'); }
+    else this.hint.classList.add('hidden');
   }
 
   refresh() {
@@ -192,7 +207,6 @@ export class Hud {
       knob.style.transform = `translate(${dx}px, ${dy}px)`;
       this.stick.x = dx / R;
       this.stick.y = dy / R;
-      this.stick.sprint = d > R * 1.25; // pushing past the edge sprints while held
     };
     base.addEventListener('pointermove', move);
     const end = (e: PointerEvent) => {
@@ -200,7 +214,6 @@ export class Hud {
       id = null;
       knob.style.transform = '';
       this.stick.x = this.stick.y = 0;
-      this.stick.sprint = false;
     };
     base.addEventListener('pointerup', end);
     base.addEventListener('pointercancel', end);
