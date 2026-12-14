@@ -22,3 +22,30 @@ Always follow these user design preferences across all scenes, mini-games, and U
 ## 4. Visual Polish & Art Consistency
 - Reuse existing pixel-art sprites and match the game's warm palette + crisp `#2e2a3a` outlines.
 - Keep camera perspective (front-on 3/4 oblique), lighting (top-left light, SE shadows), pixel density, and landmark proportions consistent — avoid tilted isometric sprites sliding on straight streets or undersized hero landmarks.
+
+## 5. Working in this repository
+
+- Read the [game README](README.md), check `git status --short` and preserve unrelated changes. Use the [documentation index](docs/README.md) for plans and references. Compare the [park concepts](docs/concepts/README.md) before changing the art.
+- Give players one clear next action. Use the same names across the HUD and phone. Make actions discoverable on touch as well as keyboard.
+- Follow the existing strict TypeScript style. Keep dialogue and definitions in `src/content/`, game rules in `src/game/` and DOM controls in `src/ui/`.
+- Keep one simulation in [WorldScene](src/scenes/WorldScene.ts). Both views share movement, collisions, the clock and NPC state. Keep the player's position and route intact when switching views. Keep the [fountain playground](compare.html) separate from saved gameplay.
+- Use meters for movement and travel. Phaser converts meters to pixels with `S` from `src/config.ts`. Three.js maps the ground to the XZ plane with Y up.
+- Preserve the save key, supply defaults for older saves and migrate changed fields in `src/game/state.ts`. Keep transient UI and renderer objects out of saves.
+- Restore input and HUD visibility on exit. Release owned listeners, timers, textures and graphics resources when a feature shuts down.
+- Use relative asset URLs for GitHub Pages. Update `scripts/bake-map.mjs` for map import changes, review the generated JSON diff and preserve attribution.
+
+## 6. Verification
+
+- Use Node 22.12+ and `npm ci` for a clean install. Run `npm run typecheck` while iterating and `npm run build` before handing off code changes. The build includes the type check.
+- Run `npm test` for changes to rendering, loading or input. It builds the game and runs the [browser tests](scripts/views.test.mjs). See the [setup instructions](README.md#run-locally) for browser installation.
+- Play through the affected flow in `npm run dev`. Use a temporary browser profile for a fresh save, then reload to verify progress.
+- For rendering and input changes, test both views on desktop and a narrow touch viewport. Switch views while walking, zoom, tap an NPC, sit on a bench, open the map and return from the subway. Check for stuck keys, hidden controls, duplicate canvases and console errors.
+- Reload once in each view. The loading window should stay up until the selected view has drawn its first frame. Check that the last choice survives a normal visit without a `view` parameter and that losing WebGL restores Classic.
+- For asset or loading changes, use `npm run preview` after building. Verify the game and `compare.html` load their assets. Report what you tested and any gaps.
+
+## 7. Commits and reviews
+
+- Keep each commit focused on one change that can be reviewed and reverted independently. Stage files deliberately and check `git diff --cached` and `git diff --cached --check`.
+- Write a short imperative subject naming the behavior and where it changes. Examples include `Keep NPC taps aligned when zooming the park camera` and `Restore the park HUD after leaving W 4 St`. Avoid vague subjects like `Fix bugs` or lists of unrelated edits.
+- For nontrivial work, leave a blank line after the subject. Explain the problem, why the approach works and any save compatibility or performance tradeoffs. Include the checks that passed.
+- Give reviewers reproduction steps and before and after screenshots for visual changes when possible. Pushes to `main` deploy to GitHub Pages.
