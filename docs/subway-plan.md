@@ -38,6 +38,6 @@
    - a MetroCard that won't swipe ("Swipe again at this turnstile")
    - an OMNY cap: after 12 taps in 7 days, rides are free, like the real fare cap
 
-## Open questions
-- Should the found MetroCard be the *only* unlock, with the station hard-locked until you find it? For now, any way to pay also unlocks it.
-- MetroCards were retired for OMNY in real life. Keep the MetroCard as a nostalgic in-game item, or add a joke line about it?
+## Decisions (2026-12-13)
+- **No hard lock.** You don't need the found MetroCard first: tapping a card, the machine, the floor or the swipe guy all get you through, like real life. Finding the card is just the friendly intro.
+- **The MetroCard stays** as a nostalgic in-game item, even though OMNY replaced it in real life. A rotating line at the turnstile and the machine's fine print joke about the fare always going up ($1.50 → $2.75 → $2.90 → $3.00).

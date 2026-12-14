@@ -18,6 +18,14 @@ const T: Record<Lang, Record<string, string>> = {
   fr: { title: 'Distributeur de MetroCard', pick: 'Choisissez une option', single: 'Trajet simple', add20: 'Ajouter 20 $', week: 'Illimité 7 jours', pay: 'Payer', paid: 'Merci. Veuillez prendre votre MetroCard.', broke: 'Carte refusée. Fonds insuffisants.', back: 'Retour', lang: 'Langue' },
 };
 
+// ---------------------------------------------------------------- the fare only goes one way
+const FARE_JOKES = [
+  `Fare: $${FARE.toFixed(2)}. It was $2.90 last year. $2.75 before that. $1.50 when your parents were here. It only goes up.`,
+  `🔊 “Attention passengers: the fare is now $${FARE.toFixed(2)}. Please hold on to your wallets as the fare increases.”`,
+  `Fare: $${FARE.toFixed(2)}. Somewhere, a subway token from 1953 that cost 15¢ is laughing at you.`,
+  `Fare: $${FARE.toFixed(2)}, for now. Rumor has it the next hike is already penciled in.`,
+];
+
 // ---------------------------------------------------------------- the lines at W 4 St
 const LINES: { id: string; color: string; dark?: boolean }[] = [
   { id: 'A', color: '#0039a6' }, { id: 'C', color: '#0039a6' }, { id: 'E', color: '#0039a6' },
@@ -70,6 +78,7 @@ export function openSubway(onDone: () => void) {
       head('W 4 St–Washington Sq', 'Downtown & Brooklyn · Uptown & Queens'),
       wallet(),
       msg ? el('p', { className: 'sub-msg', text: msg }) : el('span'),
+      el('p', { className: 'sub-fare', text: FARE_JOKES[Math.floor(Math.random() * FARE_JOKES.length)] }),
       el('div', { className: 'travel-opts' }, [
         opt('🎫', 'Swipe your MetroCard', s.card ? (cardCanPay() ? `$${FARE.toFixed(2)} a ride` : 'Not enough on it. Top it up at the machine.') : 'You don’t have one yet', () => { if (cardPay()) platform('MetroCard swiped. GO.'); }, !cardCanPay()),
         opt('💳', 'Tap your credit card', `OMNY · $${FARE.toFixed(2)}`, () => {
@@ -123,6 +132,7 @@ export function openSubway(onDone: () => void) {
             el('button', { className: 'mvm-btn alt', text: `🌐 ${t.lang}`, onClick: () => machine('lang') }),
           ]),
           el('small', { className: 'mvm-fine', text: `💵 $${save.money.toFixed(2)} · ${cardLabel()}${sub().card ? '' : ' · new card fee $1'}` }),
+          el('small', { className: 'mvm-fine', text: 'Prices subject to change. (They will change. Upward.)' }),
         ]),
       ]),
       el('div', { className: 'btn-row' }, [el('button', { text: `← ${t.back}`, onClick: () => gate() })]),

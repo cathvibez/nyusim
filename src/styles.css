@@ -857,3 +857,4 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
 .unlock-badge { font-size: 54px; animation: wm-pulse .6s ease-in-out 4 alternate; }
 .wm-pin .wm-emoji { font-style: normal; font-size: 22px; width: 30px; height: 30px; display: grid; place-items: center; background: #fff; border: 2px solid #4a3524; border-radius: 50%; box-shadow: 0 2px 0 rgba(74,53,36,.4); }
 .nyc-stn { font: 700 10px var(--font); fill: #4a3524; }
+.sub-fare { font-size: 13px; font-style: italic; opacity: .75; margin: 4px 0 8px; }
