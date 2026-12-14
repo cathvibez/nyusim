@@ -1,5 +1,5 @@
 // Procedural crisp canvas textures for the Three.js Washington Square Park playground
-// (hexagonal park pavers, sunlit lawn, asphalt + crosswalk, marble blocks, and lit-at-night brick facades).
+// (hexagonal park pavers, sunlit lawn, asphalt + crosswalk and marble blocks).
 import * as THREE from 'three';
 
 function makeTex(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void, repeatX = 1, repeatY = 1, nearest = false) {
@@ -101,62 +101,6 @@ export function makeMarbleTexture() {
       ctx.stroke();
     }
   }, 2, 2);
-}
-
-/** Greenwich Village brick facade + matching emissive window mask (lights up automatically at night!). */
-export function makeFacadeTextures(baseHex: string, seed: number) {
-  const albedo = makeTex(128, 192, (ctx) => {
-    ctx.fillStyle = baseHex;
-    ctx.fillRect(0, 0, 128, 192);
-    // Subtle brick courses
-    ctx.fillStyle = 'rgba(46, 42, 58, 0.08)';
-    for (let y = 0; y < 192; y += 8) ctx.fillRect(0, y, 128, 1);
-    // Stone lintels & window frames
-    for (let row = 0; row < 4; row++) {
-      const wy = 24 + row * 40;
-      for (let col = 0; col < 3; col++) {
-        const wx = 18 + col * 36;
-        // White stone lintel + sill
-        ctx.fillStyle = '#e8dfd0';
-        ctx.fillRect(wx - 2, wy - 4, 24, 4);
-        ctx.fillRect(wx - 2, wy + 24, 24, 3);
-        // Dark window glass by day
-        ctx.fillStyle = '#334057';
-        ctx.fillRect(wx, wy, 20, 24);
-        // Window muntin crossbars
-        ctx.fillStyle = '#e8dfd0';
-        ctx.fillRect(wx + 9, wy, 2, 24);
-        ctx.fillRect(wx, wy + 11, 20, 2);
-      }
-    }
-    // Classic brownstone front door
-    ctx.fillStyle = '#472d21';
-    ctx.fillRect(52, 162, 24, 30);
-    ctx.fillStyle = '#e8dfd0';
-    ctx.fillRect(49, 158, 30, 4);
-  });
-
-  // Emissive map: ~65% of apartment windows glow warm cozy gold at night!
-  const emissive = makeTex(128, 192, (ctx) => {
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, 128, 192);
-    for (let row = 0; row < 4; row++) {
-      const wy = 24 + row * 40;
-      for (let col = 0; col < 3; col++) {
-        const hash = ((row * 13 + col * 7 + seed * 19) % 10);
-        if (hash < 3) continue; // some apartments dark for realistic NYC skyline
-        const wx = 18 + col * 36;
-        ctx.fillStyle = hash % 2 === 0 ? '#ffd275' : '#ffba52';
-        ctx.fillRect(wx + 1, wy + 1, 18, 22);
-        // Dark muntin silhouette against the warm lit room
-        ctx.fillStyle = '#3a2c1d';
-        ctx.fillRect(wx + 9, wy, 2, 24);
-        ctx.fillRect(wx, wy + 11, 20, 2);
-      }
-    }
-  });
-
-  return { albedo, emissive };
 }
 
 /** Crisp 16-bit style spritesheet slice texture loader (for 2D & 2.5D HD-2D standees!). */

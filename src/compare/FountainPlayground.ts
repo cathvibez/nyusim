@@ -2,8 +2,12 @@
 // between 2D Cozy Pixel, 2.5D HD-2D Diorama, and 3D Stylized Cozy Miniature + Day-to-Night cycle.
 import * as THREE from 'three';
 import { DayNightController } from './dayNight';
+import { WING_BRICK, WING_HEIGHT } from '../world/northSide';
+import { facadeTexture, Masonry } from '../world/three/masonry';
+import { oneFifth, parkWing, townhouses, twoFifth, villageBlock } from '../world/three/fifthAvenue';
+import { disposeScene } from '../world/three/disposeScene';
 import {
-  makeHexPaverTexture, makeGrassTexture, makeMarbleTexture, makeFacadeTextures, loadPixelTexture,
+  makeHexPaverTexture, makeGrassTexture, makeMarbleTexture, loadPixelTexture,
 } from './textures';
 
 export type VisualMode = '2d' | '2.5d' | '3d';
@@ -98,7 +102,7 @@ export class FountainPlayground {
   private keys = new Set<string>();
   private raycaster = new THREE.Raycaster();
   private groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  private clock = new THREE.Clock();
+  private clock = new THREE.Timer();
   private raf = 0;
   private promptCb?: (text: string | null) => void;
   private toastCb?: (text: string) => void;
@@ -115,7 +119,7 @@ export class FountainPlayground {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(host.clientWidth, host.clientHeight);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     host.append(this.renderer.domElement);
@@ -131,7 +135,7 @@ export class FountainPlayground {
     this.buildGroundAndRoad();
     this.buildFountain();
     this.buildArch();
-    this.buildRowHouses();
+    this.buildWashingtonSquareNorth();
     this.buildBenches();
     this.buildLampposts();
     this.buildTrees();
@@ -165,7 +169,7 @@ export class FountainPlayground {
       this.orbitZoom = 1;
     } else if (mode === '2.5d') {
       this.orbitYaw = 0;
-      this.perspCam.fov = 33;
+      this.perspCam.fov = 37;
       this.perspCam.updateProjectionMatrix();
     } else {
       this.perspCam.fov = 42;
@@ -450,40 +454,34 @@ export class FountainPlayground {
     this.layerOnly2d.add(arch2d);
   }
 
-  private buildRowHouses() {
-    const colors = ['#a85842', '#c78a65', '#964c3b', '#bfa584', '#b0644a', '#8e4a3d'];
-    const heights = [11.5, 13.5, 10.8, 14.2, 12.0, 11.2];
-    const xs = [-23, -15, -7.8, 8.2, 15.6, 23.2];
-
-    xs.forEach((bx, i) => {
-      const h = heights[i];
-      const { albedo, emissive } = makeFacadeTextures(colors[i], i + 1);
-      const frontMat = new THREE.MeshStandardMaterial({
-        map: albedo,
-        emissiveMap: emissive,
-        emissive: new THREE.Color(0xffcf70),
-        emissiveIntensity: 0,
-        roughness: 0.88,
-      });
-      this.dayNight.registerWindowMaterial(frontMat);
-
-      const sideMat = new THREE.MeshStandardMaterial({ color: colors[i], roughness: 0.92 });
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0x6e655e, roughness: 0.95 });
-
-      const bldg = new THREE.Mesh(
-        new THREE.BoxGeometry(6.8, h, 5.5),
-        [sideMat, sideMat, roofMat, roofMat, frontMat, sideMat],
-      );
-      bldg.position.set(bx, h / 2, -29.2);
-      bldg.castShadow = true;
-      bldg.receiveShadow = true;
-      this.scene.add(bldg);
-
-      // Cornice cap on roof edge
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(7.1, 0.45, 5.8), new THREE.MeshStandardMaterial({ color: 0xe6dcc8, roughness: 0.85 }));
-      cap.position.set(bx, h + 0.2, -29.2);
-      this.scene.add(cap);
+  private buildWashingtonSquareNorth() {
+    // Same architecture as the park, at miniature scale. This scene owns
+    // its own meshes, lighting and street layout and never imports the save.
+    const block = new Masonry();
+    block.volume([[13, -20], [79, -20], [79, 0], [13, 0]], 0, 14.7, 0xa14c38, 0x72625d,
+      wall => { if (wall.dx < 0) townhouses(wall, 14.7, 7); });
+    block.volume([[-78, -60], [-13, -60], [-13, 0], [-78, 0]], 0, WING_HEIGHT, WING_BRICK, 0x856e5c,
+      wall => { if (wall.dx < 0) parkWing(wall, WING_HEIGHT); });
+    twoFifth(block, [[-58, -57], [-19, -57], [-19, -19], [-58, -19]], WING_HEIGHT, 32);
+    oneFifth(block, 28, -64);
+    for (const [x, h] of [[-84, 20], [-62, 23], [-40, 26], [12, 21], [45, 19], [67, 23]]) {
+      villageBlock(block, x, x > 40 ? -41 : -87, 22, h);
+    }
+    block.face(0xd8d0c1, [-78, 0, 0], [79, 0, 0], [79, 0, -115], [-78, 0, -115]);
+    block.face(0x525562, [-6, 0.07, 7], [6, 0.07, 7], [6, 0.07, -136], [-6, 0.07, -136]);
+    for (let z = 4; z > -135; z -= 6) {
+      block.face(0xffce7a, [-0.16, 0.1, z], [0.16, 0.1, z], [0.16, 0.1, z - 3], [-0.16, 0.1, z - 3]);
+    }
+    const material = new THREE.MeshStandardMaterial({
+      vertexColors: true, map: facadeTexture(false), emissiveMap: facadeTexture(true),
+      emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.88,
     });
+    this.dayNight.registerWindowMaterial(material);
+    const north = new THREE.Mesh(block.geometry(), material);
+    north.scale.setScalar(0.48);
+    north.position.z = -26.6;
+    north.castShadow = north.receiveShadow = true;
+    this.scene.add(north);
   }
 
   private buildBenches() {
@@ -967,8 +965,9 @@ export class FountainPlayground {
   // ---------------------------------------------------------------- Main Animation Loop
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop);
+    this.clock.update();
     const dt = Math.min(0.05, this.clock.getDelta());
-    const elapsed = this.clock.elapsedTime;
+    const elapsed = this.clock.getElapsed();
 
     this.updatePlayer(dt);
     this.updateAmbient(dt, elapsed);
@@ -1096,12 +1095,13 @@ export class FountainPlayground {
       return;
     }
 
-    const dist = (this.mode === '2.5d' ? 30 : 25) * this.orbitZoom;
-    const height = (this.mode === '2.5d' ? 16.5 : 15.0) * this.orbitZoom;
+    // Keep the crown of One Fifth in the composition above the Arch.
+    const dist = (this.mode === '2.5d' ? 34.5 : 25) * this.orbitZoom;
+    const height = (this.mode === '2.5d' ? 15.2 : 15.0) * this.orbitZoom;
     const cx = focusX + Math.sin(this.orbitYaw) * dist;
     const cz = focusZ + Math.cos(this.orbitYaw) * dist;
     this.perspCam.position.lerp(new THREE.Vector3(cx, height, cz), 0.12);
-    this.perspCam.lookAt(focusX, 2.2, focusZ - 3.2);
+    this.perspCam.lookAt(focusX, this.mode === '2.5d' ? 4.85 : 2.2, focusZ - 3.2);
   }
 
   private updatePrompt() {
@@ -1118,9 +1118,11 @@ export class FountainPlayground {
 
   destroy() {
     cancelAnimationFrame(this.raf);
+    this.clock.dispose();
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
+    disposeScene(this.scene);
     this.renderer.dispose();
   }
 }
