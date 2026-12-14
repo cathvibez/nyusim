@@ -6,6 +6,7 @@ import Phaser from 'phaser';
 import { S, WALK_SPEED, SPRINT_SPEED, COLORS } from '../config';
 import { Character, Look } from '../world/character';
 import { STUDENT_SHEETS } from '../world/sprites';
+import { ensureBenchTextures, BENCH_TEX_H } from '../world/benchArt';
 import { save, session, addMoney, persist, fmtDayClock, syncClockDay, on } from '../game/state';
 import { FARE, sub, giveCard, cardShortLabel } from '../game/subway';
 import { LINES, LINE_BY_ID, LineId, SubwayDir, routeOutcome, returnOutcome } from '../minigames/subway/subwayData';
@@ -768,12 +769,12 @@ export class SubwayScene extends Phaser.Scene {
       backgroundColor: '#ffd166', padding: { x: 4, y: 1.5 }, resolution: 2,
     }).setOrigin(0.5, 1).setDepth(300);
 
-    // Existing world props reused on the platform: benches & trash can!
+    // Crisp front-on NYC benches & trash can on the platform!
+    ensureBenchTextures(this);
     for (const bx of [25.8, 35.4]) {
       const X = bx * S;
       const Y = 13.2 * S;
-      this.add.ellipse(X, Y + 1, 38, 10, 0x000000, 0.2).setDepth(Y - 1);
-      this.add.image(X, Y + 2, 'prop_bench').setOrigin(0.5, 1).setScale(0.76).setDepth(Y);
+      this.add.image(X, Y + 4, BENCH_TEX_H).setOrigin(0.5, 0.85).setDepth(Y);
     }
     const ptx = 32.0 * S;
     const pty = 13.1 * S;

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BIKE_SPEED, REAL_WALK_SPEED, REAL_RUN_SPEED, S, WALK_SPEED, SPRINT_SPEED, PLAYER_RADIUS, INTERACT_RANGE, TIME_SCALE, COLORS, CHAR_SCALE } from '../config';
-import { MapRenderer } from '../world/mapRenderer';
+import { MapRenderer, BenchSpot } from '../world/mapRenderer';
 import { Character, Look } from '../world/character';
 import { preloadSprites, postprocessSprites, STUDENT_SHEETS } from '../world/sprites';
 import { Ambient } from '../world/ambient';
@@ -84,6 +84,8 @@ export class WorldScene extends Phaser.Scene {
   race!: RaceController;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private nearest: Npc | null = null;
+  private nearestBench: BenchSpot | null = null;
+  private sitting: { bench: BenchSpot; returnPos: Pt; thoughtCd: number } | null = null;
   private overview = false;
   private traveling = false;
   private zoomLevel = 1;
@@ -633,6 +635,26 @@ export class WorldScene extends Phaser.Scene {
       dx = this.hud.stick.x;
       dy = this.hud.stick.y;
     }
+    if (this.sitting) {
+      if (Math.hypot(dx, dy) > 0.15) {
+        this.standUp();
+      } else {
+        session.stamina = Phaser.Math.Clamp(session.stamina + 0.55 * dt, 0, 1);
+        this.player.moving = false;
+        this.sitting.thoughtCd -= dt;
+        if (this.sitting.thoughtCd <= 0 && !session.busy) {
+          this.sitting.thoughtCd = 7 + Math.random() * 5;
+          const thoughts = [
+            'Good spot to people-watch.',
+            'That pigeon just locked eyes with me.',
+            'Five minutes before class…',
+            'Best seat in the Square.',
+          ];
+          this.player.say(thoughts[Math.floor(Math.random() * thoughts.length)], 2600);
+        }
+        return;
+      }
+    }
     let auto = false;
     if (Math.hypot(dx, dy) > 0.1) this.stopWalk(); // any manual input takes over
     else {
@@ -784,6 +806,12 @@ export class WorldScene extends Phaser.Scene {
 
   private updateInteractPrompt() {
     if (session.busy) { this.hud.setPrompt(null); return; }
+    if (this.sitting) {
+      this.nearest = null;
+      this.nearestBench = this.sitting.bench;
+      this.hud.setPrompt('Stand up');
+      return;
+    }
     let best: Npc | null = null;
     let bd = INTERACT_RANGE;
     for (const n of this.npcs) {
@@ -792,20 +820,80 @@ export class WorldScene extends Phaser.Scene {
       if (d < bd) { bd = d; best = n; }
     }
     this.nearest = best;
+    let bestBench: BenchSpot | null = null;
+    let bbd = 2.3;
+    if (!best) {
+      for (const b of this.map.benchSpots) {
+        const d = Math.hypot(b.x - this.player.x, b.y - this.player.y);
+        if (d < bbd) { bbd = d; bestBench = b; }
+      }
+    }
+    this.nearestBench = bestBench;
     const r = this.race.promptOverride();
     if (r) { this.hud.setPrompt(r); return; }
-    this.hud.setPrompt(best ? (best.def.prop ? `${best.def.verb ?? 'Use'} ${best.def.name}` : `Talk to ${best.def.name}`) : null);
+    if (best) {
+      this.hud.setPrompt(best.def.prop ? `${best.def.verb ?? 'Use'} ${best.def.name}` : `Talk to ${best.def.name}`);
+    } else if (bestBench) {
+      this.hud.setPrompt('Sit on bench');
+    } else {
+      this.hud.setPrompt(null);
+    }
   }
 
   interact() {
     if (session.busy || this.overview) return;
+    if (this.sitting) { this.standUp(); return; }
     if (this.race.tryInteract()) return;
     const n = this.nearest;
-    if (!n?.def.talk) return;
-    n.ch.facing = this.player.x < n.ch.x ? -1 : 1;
-    this.player.face(n.ch.x - this.player.x, n.ch.y - this.player.y);
+    if (n?.def.talk) {
+      n.ch.facing = this.player.x < n.ch.x ? -1 : 1;
+      this.player.face(n.ch.x - this.player.x, n.ch.y - this.player.y);
+      this.player.moving = false;
+      n.def.talk(this.hooks);
+      return;
+    }
+    if (this.nearestBench) {
+      this.sitOnBench(this.nearestBench);
+    }
+  }
+
+  private sitOnBench(bench: BenchSpot) {
+    this.stopWalk();
+    const returnPos: Pt = [this.player.x, this.player.y];
+    this.sitting = { bench, returnPos, thoughtCd: 6 };
+    this.player.seated = true;
+    this.player.seatDepth = bench.y * S + 1.5;
     this.player.moving = false;
-    n.def.talk(this.hooks);
+    if (bench.facing === 'south') {
+      this.player.x = bench.x;
+      this.player.y = bench.y - 0.1;
+      this.player.face(0, 1);
+    } else {
+      this.player.x = bench.x + (bench.facing === 'east' ? 0.18 : -0.18);
+      this.player.y = bench.y + 0.05;
+      this.player.face(bench.facing === 'east' ? 1 : -1, 0);
+    }
+    this.player.sync();
+    this.player.say('Taking a breather…', 2000);
+  }
+
+  private standUp() {
+    if (!this.sitting) return;
+    const { bench, returnPos } = this.sitting;
+    this.sitting = null;
+    this.player.seated = false;
+    this.player.seatDepth = undefined;
+    // Step cleanly off the front of the bench if returnPos is right on top of the seat
+    const d = Math.hypot(returnPos[0] - bench.x, returnPos[1] - bench.y);
+    if (d > 0.6 && !this.blocked(returnPos[0], returnPos[1])) {
+      this.player.x = returnPos[0];
+      this.player.y = returnPos[1];
+    } else {
+      const stepX = bench.facing === 'east' ? bench.x + 1.1 : bench.facing === 'west' ? bench.x - 1.1 : bench.x;
+      const stepY = bench.facing === 'south' ? bench.y + 1.0 : bench.y;
+      if (!this.blocked(stepX, stepY)) { this.player.x = stepX; this.player.y = stepY; }
+    }
+    this.player.sync();
   }
 
   private anchorCache?: ReturnType<WorldScene['anchors']>;
@@ -1145,6 +1233,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   teleportPlayer(p: Pt) {
+    this.standUp();
     this.stopWalk();
     this.player.x = p[0];
     this.player.y = p[1];

@@ -7,6 +7,13 @@ import { Pt, Poly, centroid } from './geometry';
 import {
   collision, MAP_W, MAP_H, areas, roads, paths, buildings, trees, benches, lamps, tables, Building, fountain,
 } from './mapData';
+import { ensureBenchTextures, BENCH_TEX_H, BENCH_TEX_E, BENCH_TEX_W } from './benchArt';
+
+export interface BenchSpot {
+  x: number;
+  y: number;
+  facing: 'south' | 'east' | 'west';
+}
 
 const CHUNK = 1024;
 
@@ -94,6 +101,7 @@ function buildingColor(b: Building): number {
 export class MapRenderer {
   buildingSprites: BuildingSprite[] = [];
   treeSprites: TreeSprite[] = [];
+  benchSpots: BenchSpot[] = [];
   readonly widthPx = MAP_W * S;
   readonly heightPx = MAP_H * S;
 
@@ -165,15 +173,7 @@ export class MapRenderer {
       else if (p.kind === 'steps') thickLine(g, p.line, p.w, 0xd4c9b6);
     }
 
-    // benches, lamps, chess tables (flat props)
-    for (const [x, y] of benches) {
-      g.fillStyle(0x000000, 0.12);
-      g.fillRoundedRect(x * S - 9, y * S - 2, 20, 8, 2);
-      g.fillStyle(0x7a5a3c, 1);
-      g.fillRoundedRect(x * S - 10, y * S - 4, 20, 7, 2);
-      g.fillStyle(0x9b7650, 1);
-      g.fillRect(x * S - 9, y * S - 3, 18, 2);
-    }
+    // chess table & lamp ground shadows (benches are now depth-sorted sit-able sprites in placeProps)
     for (const [x, y] of tables) g.fillStyle(0x000000, 0.12).fillEllipse(x * S, y * S + 2, 40, 12);
     for (const [x, y] of lamps) g.fillStyle(0x000000, 0.15).fillEllipse(x * S + 2, y * S + 1, 12, 5);
 
@@ -462,8 +462,36 @@ export class MapRenderer {
   }
 
   private placeProps() {
+    ensureBenchTextures(this.scene);
     for (const [x, y] of lamps) this.scene.add.image(x * S, y * S + 2, 'prop_nyu_lamppost').setOrigin(0.5, 1).setScale(0.95).setDepth(y * S);
     for (const [x, y] of tables) this.scene.add.image(x * S, y * S + 6, 'prop_chess_table_set').setOrigin(0.5, 1).setScale(0.62).setDepth(y * S);
+    this.placeBenches();
+  }
+
+  /** Spawns properly scaled, walkway-oriented, depth-sorted NYC benches that the player can sit on. */
+  private placeBenches() {
+    const kept: Pt[] = [];
+    for (const [x, y] of benches) {
+      if (collision.hitsCircle(x, y, 0.6)) continue;
+      if (tables.some(([tx, ty]) => Math.hypot(tx - x, ty - y) < 2.6)) continue;
+      if (kept.some(([kx, ky]) => Math.hypot(kx - x, ky - y) < 4.2)) continue;
+      kept.push([x, y]);
+    }
+    for (const [x, y] of kept) {
+      // Infer row orientation from the nearest original bench neighbor
+      let bestD = Infinity;
+      let ndx = 1;
+      let ndy = 0;
+      for (const [bx, by] of benches) {
+        const d = Math.hypot(bx - x, by - y);
+        if (d > 0.3 && d < 8 && d < bestD) { bestD = d; ndx = bx - x; ndy = by - y; }
+      }
+      const vertical = bestD < 8 && Math.abs(ndy) > Math.abs(ndx) * 1.35;
+      const facing: BenchSpot['facing'] = vertical ? (x < fountain[0] ? 'east' : 'west') : 'south';
+      const tex = facing === 'south' ? BENCH_TEX_H : facing === 'east' ? BENCH_TEX_E : BENCH_TEX_W;
+      this.scene.add.image(x * S, y * S + 4, tex).setOrigin(0.5, 0.85).setDepth(y * S);
+      this.benchSpots.push({ x, y, facing });
+    }
   }
 
   private placeFountain() {

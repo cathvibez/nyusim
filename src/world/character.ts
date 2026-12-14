@@ -134,6 +134,8 @@ export class Character {
   private animT = 0;
   private contentH: number;
   moving = false;
+  seated = false;
+  seatDepth?: number;
   facing = 1;
   dir: Dir = 'south';
 
@@ -197,10 +199,12 @@ export class Character {
   sync() {
     const px = this.x * S, py = this.y * S;
     const bob = this.moving && this.art?.kind !== 'sheet' ? Math.abs(Math.sin(this.animT * 22)) * 1.5 : 0;
-    this.sprite.setPosition(px, py - bob).setDepth(py);
-    this.shadow.setPosition(px, py).setDepth(py - 0.5);
-    this.tag?.setPosition(px, py - this.height - 4).setDepth(py + 1000).setVisible(Character.showTags && this.sprite.visible);
-    this.bubble?.setPosition(px, py - this.height - (this.tag && Character.showTags ? 24 : 6)).setDepth(py + 2000);
+    const seatDrop = this.seated ? 3 : 0;
+    const depth = this.seated && this.seatDepth !== undefined ? this.seatDepth : py;
+    this.sprite.setPosition(px, py - bob + seatDrop).setDepth(depth);
+    this.shadow.setPosition(px, py).setDepth(py - 0.5).setVisible(!this.seated && this.sprite.visible);
+    this.tag?.setPosition(px, py - this.height - 4 + seatDrop).setDepth(depth + 1000).setVisible(Character.showTags && this.sprite.visible);
+    this.bubble?.setPosition(px, py - this.height - (this.tag && Character.showTags ? 24 : 6) + seatDrop).setDepth(depth + 2000);
   }
 
   /** World-pixel y of the top of the speech bubble, or null when not speaking. */
