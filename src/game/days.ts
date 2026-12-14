@@ -2,7 +2,8 @@
 // snapshot, Redo Day, 8:00 AM mornings). Only runs when the dayRetry feature is on (game/features.ts).
 // At midnight, or when you sleep at Goddard Hall: unfinished must-dos replay the day from its
 // start (redoDay + back to where you stood); otherwise the next day starts (advanceToNextDay).
-import { save, session, persist, emit, currentDay, redoDay, advanceToNextDay, snapshotDayStart, setMidnightGuard } from './state';
+import { save, session, persist, emit, on, currentDay, redoDay, advanceToNextDay, snapshotDayStart, setMidnightGuard } from './state';
+import { say, endTalk } from '../ui/dialogue';
 import { METRICS } from './reminders';
 import { TASKS, DayTask } from '../content/days';
 import { feature, featureMode } from './features';
@@ -39,6 +40,49 @@ export const lunchRushLocked = () => daysOn() && currentDay() < 2;
 /** In-character lines for what's still undone, each naming the next step. */
 const missedLines = (left: DayTask[]) => left.map((t) => t.missed ?? `Dang it, I never got to: ${t.text}.`);
 
+// ---------------------------------------------------------------- replaying a day undoes that day's must-dos
+/** Story flags that must-dos set. Replaying a day puts them back to how the day started. */
+const TASK_FLAGS = ['nyuId', 'goddardCheckin', 'foundSilver'];
+
+function captureDayTasks() {
+  save.dayTasks = {
+    day: currentDay(),
+    flags: Object.fromEntries(TASK_FLAGS.map((k) => [k, !!save.flags[k]])),
+    halalOrders: save.halalOrders,
+    albertRuns: save.albert.runs,
+  };
+  persist();
+}
+
+/** Undo must-dos finished since the day started (lunch must be eaten again, ID and check-in redone).
+ *  What you learned stays: Lost & Found finds, photos, friendships. */
+function restoreDayTasks() {
+  const t = save.dayTasks;
+  if (!t || t.day !== currentDay()) return;
+  for (const k of TASK_FLAGS) {
+    if (t.flags[k]) save.flags[k] = true;
+    else delete save.flags[k];
+  }
+  save.halalOrders = Math.min(save.halalOrders, t.halalOrders);
+  save.albert.runs = Math.min(save.albert.runs, t.albertRuns);
+  persist();
+  emit('todo');
+}
+
+const YOU = { name: 'You', color: '#57068c', emoji: '🙂', portrait: 'sprites/portrait_student.png' };
+
+/** Pause menu "Start Day N+1" with the switch on: same check as going to bed at Goddard. */
+export async function askToEndDay() {
+  if (!daysOn() || ending) return;
+  const warn = sleepWarning();
+  if (warn) {
+    const c = await say(YOU, warn, [`Sleep anyway (redo Day ${currentDay()})`, 'Not yet']);
+    endTalk();
+    if (c !== 0) return;
+  }
+  endDay();
+}
+
 let ending = false;
 let warnedDay = 0;
 let teleport: (p: Pt) => void = () => {};
@@ -56,6 +100,9 @@ export function initDays(hooks: { teleport: (p: Pt) => void; rememberSpot: () =>
     snapshotDayStart(session.clock);
     persist();
   }
+  if (save.dayTasks?.day !== currentDay()) captureDayTasks();
+  on('day-changed', () => captureDayTasks());
+  on('day-redo', () => restoreDayTasks());
   setMidnightGuard(() => {
     endDay();
     return true; // hold the rollover until the player picks an option
