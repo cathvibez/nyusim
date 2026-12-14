@@ -3,11 +3,14 @@
 import { MAP_W, MAP_H, areas, buildings, park, paths, roads, trees, arch } from '../world/mapData';
 import { Pt } from '../world/geometry';
 import { el, uiRoot } from './dom';
+import { subwayUnlocked } from '../game/subway';
 
-export interface MapPin { label: string; pin: string; p: Pt }
+export interface MapPin { label: string; pin: string; p: Pt; pulse?: boolean }
 export interface WorldMapOpts {
   pins: MapPin[];
   player: Pt;
+  /** Open centered on this pin's label, with the pin pulsing. */
+  focus?: string;
   /** Pins can't be used (e.g. mid-race); shown as a note. */
   locked?: string;
   onPick: (pin: MapPin) => void;
@@ -56,7 +59,9 @@ export function openWorldMap(o: WorldMapOpts) {
     kMax = Math.max(contain * 5, 7);
     // an upright phone would leave the map a thin strip: start bigger, centered on you, and let you drag
     k = w < h ? Math.min(contain * 1.9, (h - TOP - 12) / (by1 - by0)) : contain;
-    const cx = w < h ? o.player[0] : (bx0 + bx1) / 2, cy = w < h ? o.player[1] : (by0 + by1) / 2;
+    const f = o.focus ? o.pins.find((p) => p.label === o.focus) : undefined;
+    if (f) k = Math.max(k, contain * 1.6);
+    const cx = f ? f.p[0] : w < h ? o.player[0] : (bx0 + bx1) / 2, cy = f ? f.p[1] : w < h ? o.player[1] : (by0 + by1) / 2;
     ox = w / 2 - cx * k;
     oy = TOP + (h - TOP) / 2 - cy * k;
     clampView();
@@ -212,10 +217,11 @@ export function openWorldMap(o: WorldMapOpts) {
     for (const p of o.pins) {
       const [x, y] = toScreen(p.p);
       const b = el('button', { className: 'wm-pin', attrs: { 'aria-label': p.label }, onClick: (e) => { e.stopPropagation(); if (!o.locked) o.onPick(p); } }, [
-        el('img', { attrs: { src: `sprites/${p.pin}.png`, alt: '' } }),
+        p.pin.startsWith('emoji:') ? el('i', { className: 'wm-emoji', text: p.pin.slice(6) }) : el('img', { attrs: { src: `sprites/${p.pin}.png`, alt: '' } }),
         el('span', { text: p.label }),
       ]);
       if (o.locked) b.classList.add('off');
+      if (p.pulse || p.label === o.focus) b.classList.add('pulse');
       b.style.left = `${x}px`; b.style.top = `${y}px`;
       layer.append(b);
       pinEls.push(b);
@@ -279,6 +285,7 @@ function openNyc(host: HTMLElement) {
       <path d="M176 420 L182 372 L198 346 L216 332 L242 322 L320 302 V420 Z" fill="#e7d3a2" stroke="#4a3524" stroke-width="2"/>
       <path d="M118 394 L104 370 L108 330 L122 280 L140 230 L160 180 L182 130 L204 80 L222 40 L236 14 L250 20 L248 50 L238 90 L226 140 L212 190 L196 240 L178 290 L164 330 L152 366 L136 394 Z" fill="#f3e3bb" stroke="#4a3524" stroke-width="2.5"/>
       <path d="M190 146 L206 106 L218 112 L203 152 Z" fill="#8fca6a" stroke="#4a3524" stroke-width="1.5"/>
+      ${subwayUnlocked() ? '<path d="M146 326 L150 340 L166 350 L184 360 L196 372" fill="none" stroke="#ff6319" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 7"/><circle cx="140" cy="326" r="4" fill="#fff" stroke="#4a3524" stroke-width="2"/><text x="96" y="318" class="nyc-stn">W 4 St 🚇</text>' : ''}
       <text x="40" y="200" class="nyc-water">Hudson</text>
       <text x="214" y="249" class="nyc-water" text-anchor="middle" transform="rotate(-75 214 245)">East River</text>
       <text x="160" y="250" class="nyc-land" transform="rotate(-64 160 250)">MANHATTAN</text>
@@ -300,6 +307,12 @@ function openNyc(host: HTMLElement) {
   for (const sp of NYC_SPOTS) {
     const b = el('button', { className: `nyc-pin${sp.here ? ' here' : ''}`, onClick: () => {
       if (sp.here) { ro.disconnect(); panel.remove(); return; }
+      if (sp.name === 'DUMBO') {
+        note.textContent = subwayUnlocked()
+          ? '🚇 DUMBO: take the subway from W 4 St station (west end of W 4th St). Which train? That’s on you.'
+          : '🚇 DUMBO is a subway ride away. Find a way through the turnstile at W 4 St station first.';
+        return;
+      }
       note.textContent = `🚧 ${sp.name} is coming soon. For now, the Square is the whole world.`;
     } }, [el('i'), sp.here ? el('span', {}, [el('b', { text: sp.name }), el('small', { text: 'you are here' })]) : el('span', { text: sp.name })]);
     b.style.left = `${(sp.x / 320) * 100}%`; b.style.top = `${(sp.y / 420) * 100}%`;

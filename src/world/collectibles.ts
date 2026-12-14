@@ -2,8 +2,9 @@
 import Phaser from 'phaser';
 import { S, PLAYER_RADIUS } from '../config';
 import { COLLECTIBLES, Collectible, collect, isFound, SET_TITLE } from '../content/collectibles';
-import { save } from '../game/state';
-import { toast } from '../ui/dom';
+import { save, session, on } from '../game/state';
+import { toast, modal, el } from '../ui/dom';
+import { giveCard, FOUND_BALANCE } from '../game/subway';
 import { Pt, centroid } from './geometry';
 import { arch, areas, chessTables, collision, findBuilding, fountain, park, parkBounds, pois, trees } from './mapData';
 
@@ -92,19 +93,26 @@ export class Collectibles {
   private items: Placed[] = [];
   private sparkleTimer?: Phaser.Time.TimerEvent;
 
+  private spots: Record<string, Pt>;
+
   constructor(private scene: Phaser.Scene) {
-    const spots = collectibleSpots();
+    this.spots = collectibleSpots();
+    this.spawnMissing();
+    on('day-redo', () => this.spawnMissing());
+    // findable ones glint now and then, so a corner poking out from behind a building gives them away
+    this.sparkleTimer = scene.time.addEvent({ delay: 2600, loop: true, callback: () => this.sparkle() });
+    if (import.meta.env.DEV) (window as unknown as { __lost: unknown }).__lost = { spots: this.spots, items: this.items, self: this };
+  }
+
+  private spawnMissing() {
     for (const c of COLLECTIBLES) {
-      if (isFound(c.id)) continue;
-      const p = spots[c.id];
+      if (isFound(c.id) || this.items.some((it) => it.c.id === c.id)) continue;
+      const p = this.spots[c.id];
       const hard = c.tier === 'hard';
-      const img = scene.add.text(p[0] * S, p[1] * S + 4, c.emoji, { fontSize: hard ? '15px' : '19px', resolution: 2 })
+      const img = this.scene.add.text(p[0] * S, p[1] * S + 4, c.emoji, { fontSize: hard ? '15px' : '19px', resolution: 2 })
         .setOrigin(0.5, 1).setDepth(p[1] * S).setAlpha(hard ? 0.92 : 1);
       this.items.push({ c, p, img });
     }
-    // findable ones glint now and then, so a corner poking out from behind a building gives them away
-    this.sparkleTimer = scene.time.addEvent({ delay: 2600, loop: true, callback: () => this.sparkle() });
-    if (import.meta.env.DEV) (window as unknown as { __lost: unknown }).__lost = { spots, items: this.items, self: this };
   }
 
   private sparkle() {
@@ -135,8 +143,38 @@ export class Collectibles {
     chime(r.complete);
     toast(`${it.c.emoji} Found ${r.count} / ${COLLECTIBLES.length} · ${it.c.name}  +$${r.reward}`, 'good', 3600);
     setTimeout(() => toast(it.c.fact, 'info', 6000), 500);
+    if (it.c.id === 'metrocard') {
+      giveCard('found', FOUND_BALANCE);
+      setTimeout(() => subwayUnlockedModal(this.scene), 900);
+    }
     if (r.complete) setTimeout(() => toast(`🏅 Full set! You're officially a ${SET_TITLE}. Check 🧳 Lost & Found on your phone.`, 'good', 6000), 1200);
   }
 
   destroy() { this.sparkleTimer?.remove(); this.items.forEach((it) => it.img.destroy()); this.items = []; }
+}
+
+function subwayUnlockedModal(scene: Phaser.Scene) {
+  session.busy = true;
+  let goMap = false;
+  const m = modal('subway unlock', () => { session.busy = false; if (goMap) scene.events.emit('show-on-map', 'W 4 St station'); });
+  const cards: { icon: string; title: string; line: string; btn: string }[] = [
+    { icon: '🚇', title: 'Subway unlocked!', line: 'This old MetroCard still works.', btn: 'Nice →' },
+    { icon: '💳', title: `$${FOUND_BALANCE.toFixed(2)} left on it`, line: 'Enough for one ride. Maybe two, if you’re lucky.', btn: 'Where do I ride? →' },
+    { icon: '📍', title: 'W 4 St station', line: 'A short walk west of the park.', btn: 'Show me on the map' },
+  ];
+  const show = (i: number) => {
+    const c = cards[i];
+    m.card.replaceChildren(
+      el('div', { className: 'unlock-badge', text: c.icon }),
+      el('h2', { text: c.title }),
+      el('p', { text: c.line }),
+      el('div', { className: 'unlock-dots' }, cards.map((_, j) => el('i', { className: j === i ? 'on' : '' }))),
+      el('div', { className: 'btn-row' }, [el('button', { className: 'primary', text: c.btn, onClick: () => {
+        if (i < cards.length - 1) return show(i + 1);
+        goMap = true;
+        m.close();
+      } })]),
+    );
+  };
+  show(0);
 }

@@ -1,6 +1,6 @@
 // Heads-up display: clock, money, stamina, objective, action button, phone, joystick.
 import { el, uiRoot, isTouch } from './dom';
-import { save, session, on, fmtClock, persist } from '../game/state';
+import { save, session, on, fmtDayClock, syncClockDay, persist } from '../game/state';
 
 export interface HudCallbacks {
   onAction(): void;
@@ -116,7 +116,8 @@ export class Hud {
   tick() {
     // self-heal: if a mini-game closed without restoring the HUD, bring the buttons back
     if (!session.busy && uiRoot.classList.contains('hud-hidden')) this.setVisible(true);
-    this.clockEl.textContent = fmtClock(session.clock);
+    syncClockDay();
+    this.clockEl.textContent = fmtDayClock(session.clock);
     this.staminaFill.style.width = `${Math.round(session.stamina * 100)}%`;
     const buffed = performance.now() < session.halalBuffUntil;
     this.staminaFill.classList.toggle('buffed', buffed);

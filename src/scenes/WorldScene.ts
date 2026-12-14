@@ -6,7 +6,7 @@ import { preloadSprites, postprocessSprites, STUDENT_SHEETS } from '../world/spr
 import { Ambient } from '../world/ambient';
 import { openPause } from '../ui/pause';
 import {
-  MAP_W, MAP_H, collision, findBuilding, chessTables, fountain, arch, parkBounds, parkCenter, Building,
+  MAP_W, MAP_H, collision, findBuilding, chessTables, fountain, arch, parkBounds, parkCenter, Building, pois,
 } from '../world/mapData';
 import { Pt, centroid } from '../world/geometry';
 import { npcDefs, NpcDef, GameHooks, STUDENT_LOOKS, STUDENT_BARKS } from '../content/npcs';
@@ -28,9 +28,18 @@ import { openLookalike } from '../minigames/lookalike/lookalike';
 import { openSquirrelWhisperer } from '../minigames/squirrel/whisperer';
 import { SquirrelHeist } from '../minigames/squirrel/heist';
 import { Collectibles } from '../world/collectibles';
+import { sub } from '../game/subway';
+import { openSnap } from '../ui/polaroid';
 
 /** How far you can pull the camera back from the (close) default: 30%. */
 const MIN_ZOOM_REL = 0.7;
+
+/** The W 4 St–Washington Sq entrance closest to the park, as mapped in OpenStreetMap. */
+function subwayEntrance(): Pt {
+  const ents = pois.filter((p) => p.kind === 'subway_entrance').map((p) => p.p as Pt);
+  if (!ents.length) return [70, 215];
+  return ents.sort((a, b) => Math.hypot(a[0] - parkCenter[0], a[1] - parkCenter[1]) - Math.hypot(b[0] - parkCenter[0], b[1] - parkCenter[1]))[0];
+}
 
 interface Npc {
   def: NpcDef;
@@ -112,6 +121,8 @@ export class WorldScene extends Phaser.Scene {
       openPianoClass: () => this.runModal((done) => openPianoClass(done)),
       openLookalike: () => this.runModal((done) => openLookalike(done)),
       openSquirrelWhisperer: () => this.runModal((done) => openSquirrelWhisperer(done)),
+      openSubway: () => this.enterSubway(),
+      snapPhoto: (id) => this.runModal((done) => openSnap(id, done)),
       startHeist: () => this.heist.start([this.player.x, this.player.y]),
       heistActive: () => this.heist.active,
       startRace: () => this.race.start(),
@@ -136,6 +147,7 @@ export class WorldScene extends Phaser.Scene {
     this.player = new Character(this, 'player', PLAYER_LOOK, start[0], start[1], undefined, { kind: 'sheet', key: 'student' });
     this.ambient = new Ambient(this);
     this.lost = new Collectibles(this);
+    this.events.on('show-on-map', (label: string) => this.showOnMap(label));
 
     const cam = this.cameras.main;
     cam.setBounds(0, 0, MAP_W * S, MAP_H * S);
@@ -431,7 +443,7 @@ export class WorldScene extends Phaser.Scene {
     const ac = centroid(arch.poly);
     return {
       silverGuard: this.doorOutside(silver, 1.4),
-      halalCart: [270, 199.8] as Pt,
+      halalCart: [420, 199.8] as Pt,
       chess: [chessSeat(0), chessSeat(Math.floor(tablesSorted.length / 2)), chessSeat(tablesSorted.length - 1)],
       piano: [fountain[0] + 2, fountain[1] + 15.5] as Pt,
       arch: [ac[0], ac[1]] as Pt,
@@ -439,15 +451,18 @@ export class WorldScene extends Phaser.Scene {
       bobst: this.doorOutside(bobst, 1.3),
       pless: this.doorOutside(pless, 1.6),
       fountain,
+      // W 4 St–Washington Sq station: the real entrance at 6th Ave & W 3rd St (from OpenStreetMap)
+      subway: this.freeSpotNear(subwayEntrance()),
+      archPhoto: this.freeSpotNear([ac[0] + 7, ac[1] + 13]),
     };
   }
 
   private spawnProps() {
     // halal cart (pixel sprite)
-    const cx = 273.2 * S, cy = 201.4 * S;
+    const cx = 423.2 * S, cy = 201.4 * S;
     this.add.ellipse(cx, cy - 2, 46, 12, 0x000000, 0.18).setDepth(cy - 1);
     this.add.image(cx, cy, 'prop_halal_cart').setOrigin(0.5, 1).setScale(0.78).setDepth(cy);
-    collision.add([[271.4, 199.9], [275, 199.9], [275, 201.4], [271.4, 201.4]]);
+    collision.add([[421.4, 199.9], [425, 199.9], [425, 201.4], [421.4, 201.4]]);
 
     // the piano is part of the piano guy's sprite; just block it
     collision.add([[fountain[0] + 0.2, fountain[1] + 14.6], [fountain[0] + 3.6, fountain[1] + 14.6], [fountain[0] + 3.6, fountain[1] + 15.3], [fountain[0] + 0.2, fountain[1] + 15.3]]);
@@ -464,6 +479,10 @@ export class WorldScene extends Phaser.Scene {
           backgroundColor: '#ffd166', padding: { x: 6, y: 3 },
         }).setOrigin(0.5, 1).setDepth(1e6 + 5);
       }
+      if (def.prop === 'subway' || def.prop === 'photo') {
+        ch.setVisible(false);
+        npc.prop = this.drawProp(def.prop, x * S, y * S);
+      }
       if (def.prop === 'kiosk') {
         ch.setVisible(false);
         const X = x * S, Y = y * S;
@@ -475,6 +494,46 @@ export class WorldScene extends Phaser.Scene {
       }
       this.npcs.push(npc);
     }
+  }
+
+  /** Drawn props: the subway entrance (green globes, railings, sign) and the Arch photo spot. */
+  private drawProp(kind: 'subway' | 'photo', X: number, Y: number): Phaser.GameObjects.Image {
+    const key = `prop_drawn_${kind}`;
+    if (!this.textures.exists(key)) {
+      const g = this.make.graphics({ x: 0, y: 0 }, false);
+      if (kind === 'subway') {
+        // 80 x 70: railings around a stairwell, two green globe lamps, the station sign on top
+        g.fillStyle(0x000000, 0.18).fillEllipse(40, 66, 78, 10);
+        g.fillStyle(0x3b3b3b).fillRect(8, 36, 64, 28);
+        g.fillStyle(0x5a5a5a); for (let i = 0; i < 6; i++) g.fillRect(12, 40 + i * 4, 56, 2);
+        g.lineStyle(3, 0x1f5f3a).strokeRect(8, 34, 64, 30);
+        g.fillStyle(0x1f5f3a).fillRect(6, 20, 3, 44).fillRect(71, 20, 3, 44);
+        g.fillStyle(0x7ee081).fillCircle(7, 17, 6).fillCircle(72, 17, 6);
+        g.lineStyle(1.5, 0x1f5f3a).strokeCircle(7, 17, 6).strokeCircle(72, 17, 6);
+        g.fillStyle(0x111111).fillRect(14, 2, 52, 14);
+      } else {
+        // 34 x 46: a little sign on a post with a camera
+        g.fillStyle(0x000000, 0.18).fillEllipse(17, 43, 26, 6);
+        g.fillStyle(0x6b4f3a).fillRect(15, 18, 4, 26);
+        g.fillStyle(0xfff8e6).fillRoundedRect(2, 2, 30, 20, 4);
+        g.lineStyle(2, 0x4a3524).strokeRoundedRect(2, 2, 30, 20, 4);
+        g.fillStyle(0x2e2a3a).fillRoundedRect(9, 7, 16, 11, 2);
+        g.fillStyle(0xffd166).fillCircle(17, 12.5, 3.5);
+      }
+      g.generateTexture(key, kind === 'subway' ? 80 : 34, kind === 'subway' ? 70 : 46);
+      g.destroy();
+    }
+    const img = this.add.image(X, Y + 6, key).setOrigin(0.5, 1).setDepth(Y);
+    if (kind === 'subway') {
+      this.add.text(X, Y + 6 - 61, 'W 4 St', { fontFamily: 'Helvetica, Arial, sans-serif', fontSize: '10px', color: '#ffffff', fontStyle: '700' }).setOrigin(0.5, 0.5).setDepth(Y + 0.1);
+      const lines = ['A', 'C', 'E', 'B', 'D', 'F', 'M'];
+      lines.forEach((l, i) => {
+        const cx = X - 24 + i * 8, cy = Y + 6 - 74;
+        this.add.circle(cx, cy, 3.6, i < 3 ? 0x0039a6 : 0xff6319).setDepth(Y + 0.1);
+        this.add.text(cx, cy, l, { fontFamily: 'Helvetica, Arial, sans-serif', fontSize: '6px', color: '#fff', fontStyle: '700' }).setOrigin(0.5).setDepth(Y + 0.2);
+      });
+    }
+    return img;
   }
 
   private markTreesCoveringNpcs() {
@@ -735,7 +794,7 @@ export class WorldScene extends Phaser.Scene {
     this.nearest = best;
     const r = this.race.promptOverride();
     if (r) { this.hud.setPrompt(r); return; }
-    this.hud.setPrompt(best ? (best.def.prop ? `Use ${best.def.name}` : `Talk to ${best.def.name}`) : null);
+    this.hud.setPrompt(best ? (best.def.prop ? `${best.def.verb ?? 'Use'} ${best.def.name}` : `Talk to ${best.def.name}`) : null);
   }
 
   interact() {
@@ -871,6 +930,15 @@ export class WorldScene extends Phaser.Scene {
     g.fillStyle(0xffd166, 1).fillTriangle(px - w, tipY - h, px + w, tipY - h, px, tipY);
   }
 
+  /** Open the map centered on one destination, with its pin pulsing (e.g. "Show me" the station). */
+  showOnMap(label: string) {
+    if (this.overview) this.toggleOverview();
+    this.mapFocus = label;
+    this.toggleOverview();
+    this.mapFocus = null;
+  }
+  private mapFocus: string | null = null;
+
   toggleOverview() {
     if (session.busy && !this.overview) return;
     if (this.choosing) return; // the walk/run/bike chooser is open
@@ -881,6 +949,7 @@ export class WorldScene extends Phaser.Scene {
       this.mapUi = openWorldMap({
         pins: this.destinations(),
         player: [this.player.x, this.player.y],
+        focus: this.mapFocus ?? undefined,
         locked: this.race.active ? 'No travel mid-race. Close the map to keep running.' : undefined,
         onPick: (d) => this.chooseTravel(d.p, d.label),
         onClose: () => this.overview && this.toggleOverview(),
@@ -967,7 +1036,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   // ---------------------------------------------------------------- fast travel
-  private destinations(): { label: string; pin: string; p: Pt; below?: boolean }[] {
+  private destinations(): { label: string; pin: string; p: Pt; below?: boolean; pulse?: boolean }[] {
     const a = this.anchors();
     return [
       { label: "Sami's cart", pin: 'pin_halal', p: [a.halalCart[0] - 2, a.halalCart[1] + 0.6] },
@@ -977,6 +1046,7 @@ export class WorldScene extends Phaser.Scene {
       { label: 'Silver', pin: 'pin_silver', p: a.silverGuard },
       { label: 'Bobst', pin: 'pin_bobst', p: a.bobst },
       { label: 'Kimmel', pin: 'pin_kimmel', p: a.kimmel, below: true },
+      { label: 'W 4 St station', pin: 'emoji:🚇', p: [a.subway[0], a.subway[1] + 1.5], pulse: !sub().visited },
     ];
   }
 
@@ -1040,6 +1110,31 @@ export class WorldScene extends Phaser.Scene {
       session.busy = false;
       this.hud.setVisible(true);
       persist();
+    });
+  }
+
+  enterSubway() {
+    if (session.busy || this.traveling) return;
+    this.stopWalk();
+    session.busy = true;
+    this.hud.setVisible(false);
+    const cam = this.cameras.main;
+    cam.fadeOut(220, 22, 25, 34);
+    cam.once('camerafadeoutcomplete', () => {
+      this.scene.sleep('world');
+      this.scene.launch('subway', {
+        onExit: (msg?: string) => {
+          this.scene.wake('world');
+          this.input.keyboard?.resetKeys();
+          session.busy = false;
+          this.hud.setVisible(true);
+          this.hud.refresh();
+          this.rememberSpot();
+          persist();
+          this.cameras.main.fadeIn(240, 22, 25, 34);
+          if (msg) toast(msg, 'good', 3800);
+        },
+      });
     });
   }
 
