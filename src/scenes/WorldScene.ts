@@ -14,6 +14,8 @@ import { session, save, persist, emit, Settings } from '../game/state';
 import { Hud } from '../ui/hud';
 import { openPhone } from '../ui/phone';
 import { checkReminders } from '../game/reminders';
+import { checkContactTexts, spotsRevealed } from '../game/contacts';
+import { hasPhoto } from '../content/photos';
 import { initDays, checkDay, daysOn, setStoryFlag, lunchRushLocked } from '../game/days';
 import { toast, uiRoot, isTouch, modal, el } from '../ui/dom';
 import { openWorldMap } from '../ui/worldMap';
@@ -607,6 +609,7 @@ export class WorldScene extends Phaser.Scene {
       const ff = this.walk?.ff;
       if (!ff) session.clock += (dt * TIME_SCALE) / 60;
       checkReminders();
+      checkContactTexts();
       checkDay();
       this.storyTriggers();
       if (ff) this.fastForwardStep(dt, ff);
@@ -1082,6 +1085,8 @@ export class WorldScene extends Phaser.Scene {
       { label: 'Bobst', pin: 'pin_bobst', p: a.bobst },
       { label: 'Kimmel', pin: 'pin_kimmel', p: a.kimmel, below: true },
       { label: 'W 4 St station', pin: 'emoji:🚇', p: [a.subway[0], a.subway[1] + 1.5], pulse: !sub().visited },
+      // Tourist Dad's list marks the Arch photo spot once you have his number
+      ...(spotsRevealed() && !hasPhoto('arch') ? [{ label: 'Arch photo spot', pin: 'emoji:📸', p: a.archPhoto, below: true }] : []),
       ...(daysOn() ? [{ label: 'Goddard (your dorm)', pin: 'emoji:🛏️', p: a.goddard }, { label: 'NYU ID desk', pin: 'emoji:🪪', p: a.idDesk, below: true }] : []),
     ];
   }

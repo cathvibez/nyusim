@@ -68,7 +68,7 @@ export function takePhoto(id: string): boolean {
 }
 
 /** A polaroid card: the picture plus a handwritten caption. */
-export function polaroidHtml(p: PhotoSpot, got = true) {
+export function polaroidHtml(p: PhotoSpot, got = true, known = got) {
   const pic = got && p.svg ? `<svg viewBox="0 0 200 160" preserveAspectRatio="xMidYMid slice">${p.svg}</svg>` : `<div class="pol-blank">?</div>`;
-  return `<div class="pol-pic">${pic}</div><div class="pol-cap">${got ? p.title : '???'}</div>`;
+  return `<div class="pol-pic">${pic}</div><div class="pol-cap">${known ? p.title : '???'}</div>`;
 }

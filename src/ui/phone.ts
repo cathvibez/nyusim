@@ -3,6 +3,7 @@ import { COLLECTIBLES, foundCount, isFound, SET_TITLE } from '../content/collect
 // The in-game phone: hub for mini-games, stats and help.
 import { el, modal, isTouch } from './dom';
 import { save, session, resetSave, fmtClock, fmtDayClock, currentDay } from '../game/state';
+import { CONTACT_INFO, savedContacts, textsFrom, unreadCount, markRead, spotKnown, spotsRevealed, type ContactId } from '../game/contacts';
 import { daysOn, mustDos, isDone, blockedBy, todoLeft, setStoryFlag } from '../game/days';
 import { reminders, addReminder, toggleReminder, deleteReminder, clearDone, overdueCount, isOverdue, dueLabel, SUGGESTIONS, type AutoKey } from '../game/reminders';
 
@@ -62,6 +63,8 @@ export function openPhone(apps: PhoneApps) {
     app('🗺️', 'Map & Bike', '#2a9d8f', () => { close(); apps.map(); });
     const late = overdueCount();
     app('🔔', 'Reminders', '#ffb703', remindersPage, late ? String(late) : undefined);
+    const unread = unreadCount();
+    app('📇', 'Contacts', '#264653', contacts, unread ? String(unread) : undefined);
     app('📷', 'Polaroids', '#e76f51', album, photoCount() ? `${photoCount()}/${PHOTO_SPOTS.length}` : undefined);
     app('🧳', 'Lost & Found', '#8d6e63', lostFound, foundCount() ? `${foundCount()}/${COLLECTIBLES.length}` : undefined);
     app('📊', 'Stats', '#f4a261', stats);
@@ -174,17 +177,48 @@ export function openPhone(apps: PhoneApps) {
     const n = photoCount();
     const body = el('div', { className: 'phone-body album' });
     body.append(el('p', { className: 'lost-head', text: `Welcome Week album · ${n} / ${PHOTO_SPOTS.length}` }));
-    if (!n) body.append(el('p', { className: 'fine', text: 'Snap five famous NYC spots. Start at the 📸 sign by the Arch, then take the subway.' }));
+    if (!n) body.append(el('p', { className: 'fine', text: spotsRevealed() ? 'Tourist Dad’s list: five famous NYC spots. Start at the 📸 sign by the Arch.' : 'Five famous NYC spots. Tourists always have a list. Ask the dad by the Arch.' }));
     const grid = el('div', { className: 'album-grid' });
     for (const p of PHOTO_SPOTS) {
-      const got = hasPhoto(p.id);
+      const got = hasPhoto(p.id), known = spotKnown(p.id);
       grid.append(el('div', { className: `album-cell${got ? ' got' : ''}` }, [
-        el('div', { className: 'polaroid', html: polaroidHtml(p, got) }),
-        el('small', { text: got ? p.where : p.hint }),
+        el('div', { className: 'polaroid', html: polaroidHtml(p, got, known) }),
+        el('small', { text: got ? p.where : known ? p.hint : 'Somewhere famous. Who’d have a list?' }),
       ]));
     }
     body.append(grid);
     page('Polaroids', body);
+  };
+
+  const contacts = () => {
+    const body = el('div', { className: 'phone-body contacts' });
+    const ids = savedContacts();
+    if (!ids.length) body.append(el('p', { className: 'fine', text: 'No numbers yet. Talk to people. Some of them will give you theirs.' }));
+    for (const id of ids) {
+      const info = CONTACT_INFO[id];
+      const last = textsFrom(id).at(-1);
+      const n = unreadCount(id);
+      body.append(el('button', { className: `contact-row${n ? ' unread' : ''}`, onClick: () => thread(id) }, [
+        el('span', { className: 'contact-av', text: info.emoji, attrs: { style: `background:${info.color}` } }),
+        el('span', { className: 'contact-main' }, [el('b', { text: info.name }), el('small', { text: last ? last.text : 'No texts yet' })]),
+        ...(n ? [el('span', { className: 'contact-dot', text: String(n) })] : []),
+      ]));
+    }
+    page('Contacts', body);
+  };
+
+  const thread = (id: ContactId) => {
+    markRead(id);
+    const info = CONTACT_INFO[id];
+    const body = el('div', { className: 'phone-body thread' });
+    const texts = textsFrom(id);
+    if (!texts.length) body.append(el('p', { className: 'fine', text: `${info.name} hasn’t texted yet.` }));
+    for (const t of texts) body.append(el('div', { className: 'bubble' }, [el('span', { text: t.text }), el('small', { text: fmtClock(t.at) })]));
+    screen.innerHTML = '';
+    screen.append(
+      el('div', { className: 'phone-page-head' }, [el('button', { className: 'back', text: '‹ Contacts', onClick: contacts }), el('b', { text: `${info.emoji} ${info.name}` })]),
+      body,
+    );
   };
 
   const lostFound = () => {

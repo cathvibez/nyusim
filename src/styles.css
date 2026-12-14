@@ -918,6 +918,16 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
 .sub-cut-pa .sub-bullet { width: 32px; height: 32px; font-size: 18px; flex: none; }
 .sub-cut-pa-txt { display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.3; }
 .sub-cut-pa-txt small { font-size: 10px; letter-spacing: .06em; color: #ffd166; font-weight: 700; }
+/* Contacts */
+.contact-row { color: #1d1b26 !important; display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: #fff; border: 0; border-bottom: 1px solid #eee; padding: 9px 4px; font: inherit; color: inherit; cursor: pointer; }
+.contact-av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 18px; flex: none; }
+.contact-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.contact-main small { opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.contact-row.unread .contact-main small { opacity: 1; font-weight: 600; }
+.contact-dot { background: #e63946; color: #fff; border-radius: 10px; min-width: 20px; padding: 1px 6px; font-size: 12px; font-weight: 700; text-align: center; }
+.thread { display: flex; flex-direction: column; gap: 8px; }
+.bubble { color: #1d1b26; white-space: pre-line; align-self: flex-start; max-width: 88%; background: #e9e9ee; border-radius: 16px 16px 16px 4px; padding: 8px 11px; line-height: 1.35; }
+.bubble small { display: block; font-size: 10px; opacity: .55; margin-top: 3px; }
 .day-end .modal-card { text-align: center; max-width: 320px; }
 .day-end-badge { font-size: 40px; line-height: 1; margin: 4px 0 6px; }
 .phone-btn { position: relative; }
