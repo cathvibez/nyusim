@@ -71,7 +71,7 @@ export function checkDay() {
   const left = unfinishedToday();
   if (!left.length) return;
   warnedDay = day;
-  toast(`⏰ 11 PM. ${missedLines(left)[0]}`, 'info', 8000);
+  toast(`⏰ 11 PM. ${todoLine(left[0])}`, 'info', 8000);
 }
 
 /** Sleep at your dorm (Goddard Hall): ends the day now. */
@@ -79,11 +79,12 @@ export function goToSleep() {
   if (daysOn()) endDay();
 }
 
-/** What you say at Goddard if you try to sleep with must-dos left (null if nothing is left). */
+const todoLine = (t: DayTask) => t.todo ?? `Wait, I still have to: ${t.text}.`;
+
+/** What you think at Goddard if you try to sleep with must-dos left (null if nothing is left). */
 export function sleepWarning(): string | null {
   const left = unfinishedToday();
-  if (!left.length) return null;
-  return `${missedLines(left)[0]} If I sleep now, I'll have to redo Day ${currentDay()}.`;
+  return left.length ? todoLine(left[0]) : null;
 }
 
 function endDay() {

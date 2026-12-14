@@ -5,6 +5,7 @@ import type { Pt } from '../world/geometry';
 import { say, endTalk, Speaker } from '../ui/dialogue';
 import { save, session, addMoney, bumpFriend, persist } from '../game/state';
 import { toast } from '../ui/dom';
+import { currentDay } from '../game/state';
 import { daysOn, goToSleep, sleepWarning, setStoryFlag, blockedBy, taskById, lunchRushLocked, unfinishedToday } from '../game/days';
 import { questStep } from '../game/pianoQuest';
 
@@ -450,7 +451,7 @@ async function dormTalk() {
     return;
   }
   const warn = sleepWarning();
-  const c = await say(warn ? SPEAKERS.you : SPEAKERS.dorm, warn ?? 'Your room. Your roommate is already asleep. Call it a day?', [warn ? 'Sleep anyway' : 'Sleep 💤', 'Not yet']);
+  const c = await say(warn ? SPEAKERS.you : SPEAKERS.dorm, warn ?? 'Your room. Your roommate is already asleep. Call it a day?', [warn ? `Sleep anyway (redo Day ${currentDay()})` : 'Sleep 💤', 'Not yet']);
   endTalk();
   if (c === 0) goToSleep();
 }
