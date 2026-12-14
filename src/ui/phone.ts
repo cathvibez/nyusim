@@ -2,7 +2,9 @@ import { PHOTO_SPOTS, photoCount, hasPhoto, polaroidHtml } from '../content/phot
 import { COLLECTIBLES, foundCount, isFound, SET_TITLE } from '../content/collectibles';
 // The in-game phone: hub for mini-games, stats and help.
 import { el, modal, isTouch } from './dom';
-import { save, session, resetSave, fmtClock, fmtDayClock } from '../game/state';
+import { save, session, resetSave, fmtClock, fmtDayClock, currentDay } from '../game/state';
+import { CONTACT_INFO, savedContacts, textsFrom, unreadCount, markRead, spotKnown, spotsRevealed, type ContactId } from '../game/contacts';
+import { daysOn, mustDos, isDone, blockedBy, todoLeft, setStoryFlag } from '../game/days';
 import { reminders, addReminder, toggleReminder, deleteReminder, clearDone, overdueCount, isOverdue, dueLabel, SUGGESTIONS, type AutoKey } from '../game/reminders';
 
 export interface PhoneApps {
@@ -13,8 +15,20 @@ export interface PhoneApps {
 
 export function openPhone(apps: PhoneApps) {
   session.busy = true;
-  const { card, close } = modal('phone', () => (session.busy = false));
+  // Put the phone away: the ✕, tapping outside the phone, or P / Esc on a keyboard
+  const onKey = (e: KeyboardEvent) => {
+    if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
+    if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { e.preventDefault(); e.stopPropagation(); close(); }
+  };
+  const { backdrop, card, close } = modal('phone', () => {
+    session.busy = false;
+    window.removeEventListener('keydown', onKey, true);
+  });
+  window.addEventListener('keydown', onKey, true);
+  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+  if (daysOn() && save.flags.todoIntro) setStoryFlag('phoneSeen');
   card.classList.add('phone-card');
+  card.append(el('button', { className: 'phone-x', text: '✕', attrs: { 'aria-label': 'Put phone away', title: 'Put phone away (P)' }, onClick: close }));
   const screen = el('div', { className: 'phone-screen' });
   card.append(el('div', { className: 'phone-notch' }), screen);
 
@@ -43,17 +57,20 @@ export function openPhone(apps: PhoneApps) {
       if (badge) b.append(el('span', { className: 'app-badge', text: badge }));
       grid.append(b);
     };
+    if (daysOn() && save.flags.todoIntro) app('✅', 'To-do', '#2a9d8f', todoPage, todoLeft() ? String(todoLeft()) : undefined);
     app('🗓️', 'Albert', '#57068c', () => { close(); apps.albert(); }, save.albert.runs ? undefined : '!');
     app('⏱️', 'Next Class', '#e63946', () => { close(); apps.race(); });
     app('🗺️', 'Map & Bike', '#2a9d8f', () => { close(); apps.map(); });
     const late = overdueCount();
     app('🔔', 'Reminders', '#ffb703', remindersPage, late ? String(late) : undefined);
+    const unread = unreadCount();
+    app('📇', 'Contacts', '#264653', contacts, unread ? String(unread) : undefined);
     app('📷', 'Polaroids', '#e76f51', album, photoCount() ? `${photoCount()}/${PHOTO_SPOTS.length}` : undefined);
     app('🧳', 'Lost & Found', '#8d6e63', lostFound, foundCount() ? `${foundCount()}/${COLLECTIBLES.length}` : undefined);
     app('📊', 'Stats', '#f4a261', stats);
     app('❓', 'How to play', '#457b9d', help);
     app('⚙️', 'Settings', '#6c757d', settings);
-    screen.append(grid, el('button', { className: 'phone-home', text: 'Close', onClick: close }));
+    screen.append(grid, el('button', { className: 'phone-home', text: 'Put phone away', onClick: close }));
   };
 
   const page = (title: string, body: HTMLElement) => {
@@ -62,6 +79,28 @@ export function openPhone(apps: PhoneApps) {
       el('div', { className: 'phone-page-head' }, [el('button', { className: 'back', text: '‹ Back', onClick: home }), el('b', { text: title })]),
       body,
     );
+  };
+
+  /** Orientation Week checklist (behind ?dayretry): today's must-dos, where to go, and what's blocked. */
+  const todoPage = () => {
+    const day = currentDay();
+    const must = mustDos(day);
+    const body = el('div', { className: 'phone-body todo' });
+    body.append(el('p', { className: 'todo-day', text: `Day ${day} · Welcome Week` }));
+    const ul = el('ul', { className: 'todo-list' });
+    for (const t of must) {
+      const done = isDone(t);
+      const wait = !done ? blockedBy(t) : undefined;
+      ul.append(el('li', { className: `todo-item${done ? ' done' : ''}${wait ? ' wait' : ''}` }, [
+        el('span', { className: 'todo-check', text: done ? '✓' : '' }),
+        el('div', { className: 'todo-text' }, [
+          el('span', { text: t.text }),
+          el('small', { text: done ? 'Done' : wait ? `After: ${wait.text}` : (t.where ?? '') }),
+        ]),
+      ]));
+    }
+    body.append(ul, el('small', { className: 'todo-foot', text: must.every(isDone) ? 'All done! Sleep at Goddard whenever you like.' : 'Finish these, then sleep at Goddard Hall. Miss one by midnight and you redo the day.' }));
+    page('To-do', body);
   };
 
   const remindersPage = () => {
@@ -138,17 +177,48 @@ export function openPhone(apps: PhoneApps) {
     const n = photoCount();
     const body = el('div', { className: 'phone-body album' });
     body.append(el('p', { className: 'lost-head', text: `Welcome Week album · ${n} / ${PHOTO_SPOTS.length}` }));
-    if (!n) body.append(el('p', { className: 'fine', text: 'Snap five famous NYC spots. Start at the 📸 sign by the Arch, then take the subway.' }));
+    if (!n) body.append(el('p', { className: 'fine', text: spotsRevealed() ? 'Tourist Dad’s list: five famous NYC spots. Start at the 📸 sign by the Arch.' : 'Five famous NYC spots. Tourists always have a list. Ask the dad by the Arch.' }));
     const grid = el('div', { className: 'album-grid' });
     for (const p of PHOTO_SPOTS) {
-      const got = hasPhoto(p.id);
+      const got = hasPhoto(p.id), known = spotKnown(p.id);
       grid.append(el('div', { className: `album-cell${got ? ' got' : ''}` }, [
-        el('div', { className: 'polaroid', html: polaroidHtml(p, got) }),
-        el('small', { text: got ? p.where : p.hint }),
+        el('div', { className: 'polaroid', html: polaroidHtml(p, got, known) }),
+        el('small', { text: got ? p.where : known ? p.hint : 'Somewhere famous. Who’d have a list?' }),
       ]));
     }
     body.append(grid);
     page('Polaroids', body);
+  };
+
+  const contacts = () => {
+    const body = el('div', { className: 'phone-body contacts' });
+    const ids = savedContacts();
+    if (!ids.length) body.append(el('p', { className: 'fine', text: 'No numbers yet. Talk to people. Some of them will give you theirs.' }));
+    for (const id of ids) {
+      const info = CONTACT_INFO[id];
+      const last = textsFrom(id).at(-1);
+      const n = unreadCount(id);
+      body.append(el('button', { className: `contact-row${n ? ' unread' : ''}`, onClick: () => thread(id) }, [
+        el('span', { className: 'contact-av', text: info.emoji, attrs: { style: `background:${info.color}` } }),
+        el('span', { className: 'contact-main' }, [el('b', { text: info.name }), el('small', { text: last ? last.text : 'No texts yet' })]),
+        ...(n ? [el('span', { className: 'contact-dot', text: String(n) })] : []),
+      ]));
+    }
+    page('Contacts', body);
+  };
+
+  const thread = (id: ContactId) => {
+    markRead(id);
+    const info = CONTACT_INFO[id];
+    const body = el('div', { className: 'phone-body thread' });
+    const texts = textsFrom(id);
+    if (!texts.length) body.append(el('p', { className: 'fine', text: `${info.name} hasn’t texted yet.` }));
+    for (const t of texts) body.append(el('div', { className: 'bubble' }, [el('span', { text: t.text }), el('small', { text: fmtClock(t.at) })]));
+    screen.innerHTML = '';
+    screen.append(
+      el('div', { className: 'phone-page-head' }, [el('button', { className: 'back', text: '‹ Contacts', onClick: contacts }), el('b', { text: `${info.emoji} ${info.name}` })]),
+      body,
+    );
   };
 
   const lostFound = () => {

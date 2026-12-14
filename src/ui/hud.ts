@@ -1,5 +1,6 @@
 // Heads-up display: clock, money, stamina, objective, action button, phone, joystick.
 import { el, uiRoot, isTouch } from './dom';
+import { todoLeft, daysOn } from '../game/days';
 import { save, session, on, fmtDayClock, syncClockDay, persist } from '../game/state';
 
 export interface HudCallbacks {
@@ -26,7 +27,7 @@ export class Hud {
       el('div', { className: 'hud-pill' }, [this.clockEl, this.moneyEl]),
       el('div', { className: 'stamina-row' }, [el('div', { className: 'stamina' }, [this.staminaFill]), this.buffIcon]),
     ]);
-    const phoneBtn = el('button', { className: 'hud-btn phone-btn', html: '<img class="px-icon" src="sprites/item_smartphone.png" alt=""><span>Phone</span>', attrs: { 'aria-label': 'Open phone (P)' }, onClick: cb.onPhone });
+    const phoneBtn = this.phoneBtn = el('button', { className: 'hud-btn phone-btn', html: '<img class="px-icon" src="sprites/item_smartphone.png" alt=""><span>Phone</span>', attrs: { 'aria-label': 'Open phone (P)' }, onClick: cb.onPhone });
     const zoom = el('div', { className: 'zoom-btns' }, [
       el('button', { className: 'hud-btn small', text: '+', attrs: { 'aria-label': 'Zoom in' }, onClick: () => cb.onZoom(1) }),
       el('button', { className: 'hud-btn small', text: '−', attrs: { 'aria-label': 'Zoom out' }, onClick: () => cb.onZoom(-1) }),
@@ -39,6 +40,8 @@ export class Hud {
     if (isTouch()) this.buildJoystick();
     this.buildHint();
     on('state', () => this.refresh());
+    on('todo', () => this.refreshTodo());
+    this.refreshTodo();
     // iOS can leave the page scrolled after the keyboard closes or the toolbar resizes,
     // pushing the top-right buttons off screen; the game never scrolls, so snap back.
     const unscroll = () => { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); document.documentElement.scrollTop = document.body.scrollTop = 0; };
@@ -109,7 +112,19 @@ export class Hud {
     else this.hint.classList.add('hidden');
   }
 
+  private phoneBtn!: HTMLButtonElement;
+  private phoneBadge = el('b', { className: 'phone-badge hidden' });
+  /** Orientation Week to-do: how many must-dos are left, and a glow until the phone is opened after Jess's intro. */
+  refreshTodo() {
+    if (!this.phoneBadge.parentElement) this.phoneBtn.append(this.phoneBadge);
+    const left = todoLeft();
+    this.phoneBadge.textContent = String(left);
+    this.phoneBadge.classList.toggle('hidden', !left);
+    this.phoneBtn.classList.toggle('glow', !!save.flags.todoIntro && !save.flags.phoneSeen && daysOn());
+  }
+
   refresh() {
+    this.refreshTodo();
     this.moneyEl.textContent = `$${save.money.toFixed(0)}`;
   }
 
