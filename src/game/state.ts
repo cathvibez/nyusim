@@ -20,6 +20,8 @@ export interface DaySnapshot {
   card: MetroCard | null;
   /** Whether the park's Soggy MetroCard collectible was already picked up at day start. */
   hadFoundCard: boolean;
+  /** Where the player stood at the start of the day (used when a missed must-do replays the day). */
+  spot?: { x: number; y: number };
 }
 
 export interface SaveData {
@@ -44,6 +46,8 @@ export interface SaveData {
   squirrel: { heistWins: number; heistBest: number; whisperRuns: number; bestTamed: number; dex: string[] };
   seenIntro: boolean;
   flags: Record<string, boolean>;
+  /** Orientation Week (behind ?dayretry): must-do progress at the start of the current day, undone by a replay. */
+  dayTasks?: { day: number; flags: Record<string, boolean>; halalOrders: number; albertRuns: number };
   /** Phone Reminders app to-dos. */
   reminders?: Reminder[];
   /** Lost & Found collectibles: id -> timestamp first found. */
@@ -205,12 +209,18 @@ export function snapshotDayStart(clock = session.clock) {
     money: save.money,
     card: cloneCard(save.subway?.card),
     hadFoundCard: !!save.collectibles?.metrocard,
+    spot: save.spot ? { x: save.spot.x, y: save.spot.y } : undefined,
   };
 }
+
+/** Optional check that can hold the midnight rollover (Orientation Week must-dos). Returns true to hold. */
+let midnightGuard: (() => boolean) | null = null;
+export function setMidnightGuard(fn: (() => boolean) | null) { midnightGuard = fn; }
 
 /** If the clock rolled past midnight, advance the day counter and snapshot the new day. */
 export function syncClockDay() {
   if (session.clock < 24 * 60) return;
+  if (midnightGuard?.()) return;
   const extraDays = Math.floor(session.clock / (24 * 60));
   session.clock = session.clock % (24 * 60);
   save.day = currentDay() + extraDays;
