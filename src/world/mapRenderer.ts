@@ -54,13 +54,77 @@ function shade(color: number, f: number): number {
   return Phaser.Display.Color.GetColor(k(c.red), k(c.green), k(c.blue));
 }
 
-function fillPoly(g: Phaser.GameObjects.Graphics, poly: Poly, color: number, alpha = 1) {
+/** The few drawing calls the ground uses (Phaser Graphics names, pixel coordinates). */
+interface Painter {
+  fillStyle(color: number, alpha?: number): Painter;
+  fillRect(x: number, y: number, w: number, h: number): Painter;
+  fillPoints(points: Phaser.Types.Math.Vector2Like[], closeShape?: boolean): Painter;
+  fillTriangle(x0: number, y0: number, x1: number, y1: number, x2: number, y2: number): Painter;
+  fillCircle(x: number, y: number, r: number): Painter;
+  fillEllipse(x: number, y: number, w: number, h: number): Painter;
+}
+
+type Op = (ctx: CanvasRenderingContext2D) => void;
+interface GroundTile { i: number; x: number; y: number; w: number; h: number; ops: Op[]; shadowOps: Op[]; style?: string; shadowStyle?: string }
+
+const css = (color: number, alpha: number) => `rgba(${(color >> 16) & 255},${(color >> 8) & 255},${color & 255},${alpha})`;
+
+/**
+ * Records ground shapes per 1024 px tile, keeping only the shapes that overlap each tile, so a
+ * tile can be painted later with the plain 2D canvas. The ground used to be drawn on the GPU into
+ * 28 render targets, with every shape of the map replayed into each one; that was most of the
+ * game's startup time.
+ */
+class TilePainter implements Painter {
+  private style = 'rgba(0,0,0,1)';
+  constructor(private tiles: GroundTile[], private layer: 'ops' | 'shadowOps') {}
+  private to(x0: number, y0: number, x1: number, y1: number, op: Op) {
+    const sk = this.layer === 'ops' ? 'style' : 'shadowStyle';
+    for (const t of this.tiles) {
+      if (x1 < t.x - 4 || x0 > t.x + t.w + 4 || y1 < t.y - 4 || y0 > t.y + t.h + 4) continue;
+      if (t[sk] !== this.style) {
+        const style = this.style;
+        t[this.layer].push((ctx) => { ctx.fillStyle = style; });
+        t[sk] = style;
+      }
+      t[this.layer].push(op);
+    }
+    return this;
+  }
+  fillStyle(color: number, alpha = 1) { this.style = css(color, alpha); return this; }
+  fillRect(x: number, y: number, w: number, h: number) { return this.to(x, y, x + w, y + h, (c) => c.fillRect(x, y, w, h)); }
+  fillPoints(points: Phaser.Types.Math.Vector2Like[]) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const pts = points.map((p) => [p.x ?? 0, p.y ?? 0] as Pt);
+    for (const [x, y] of pts) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    return this.to(x0, y0, x1, y1, (c) => {
+      c.beginPath();
+      c.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+      c.closePath();
+      c.fill();
+    });
+  }
+  fillTriangle(ax: number, ay: number, bx: number, by: number, cx: number, cy: number) {
+    return this.to(Math.min(ax, bx, cx), Math.min(ay, by, cy), Math.max(ax, bx, cx), Math.max(ay, by, cy), (c) => {
+      c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.lineTo(cx, cy); c.closePath(); c.fill();
+    });
+  }
+  fillCircle(x: number, y: number, r: number) {
+    return this.to(x - r, y - r, x + r, y + r, (c) => { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); });
+  }
+  fillEllipse(x: number, y: number, w: number, h: number) {
+    return this.to(x - w / 2, y - h / 2, x + w / 2, y + h / 2, (c) => { c.beginPath(); c.ellipse(x, y, w / 2, h / 2, 0, 0, Math.PI * 2); c.fill(); });
+  }
+}
+
+function fillPoly(g: Painter, poly: Poly, color: number, alpha = 1) {
   g.fillStyle(color, alpha);
   g.fillPoints(poly.map(([x, y]) => new Phaser.Math.Vector2(x * S, y * S)), true);
 }
 
 /** Thick polyline built from quads + round joints (meters in, px out). */
-function thickLine(g: Phaser.GameObjects.Graphics, line: Poly, w: number, color: number, alpha = 1) {
+function thickLine(g: Painter, line: Poly, w: number, color: number, alpha = 1) {
   g.fillStyle(color, alpha);
   const hw = (w * S) / 2;
   for (let i = 0; i < line.length - 1; i++) {
@@ -120,7 +184,8 @@ export class MapRenderer {
   treeSprites: TreeSprite[] = [];
   benchSpots: BenchSpot[] = [];
   private groundReady = false;
-  private groundTiles: Phaser.GameObjects.RenderTexture[] = [];
+  /** The painted ground, one image per tile; a WebGL reset repaints them in place. */
+  readonly groundImages: Phaser.GameObjects.Image[] = [];
   readonly props: Phaser.GameObjects.Image[] = [];
   readonly widthPx = MAP_W * S;
   readonly heightPx = MAP_H * S;
@@ -155,18 +220,39 @@ export class MapRenderer {
   }
 
   // ---------------------------------------------------------------- ground
-  // Phaser restores the render targets after a GPU reset, but their contents
-  // are blank. Reuse the same tiles when Classic next needs them.
+  // Phaser restores the textures after a GPU reset, but not always their contents.
+  // Repaint the tiles when Classic next needs them.
   invalidateGround() {
     this.groundReady = false;
   }
 
-  ensureGround() {
+  /** Records the ground and paints it: the tiles in view first, the rest over the next frames. */
+  ensureGround(view?: Phaser.Geom.Rectangle) {
     if (this.groundReady) return;
     const renderer = this.scene.game.renderer;
     if ('contextLost' in renderer && renderer.contextLost) return;
-    const g = this.scene.make.graphics({ x: 0, y: 0 }, false);
-    const shadowG = this.scene.make.graphics({ x: 0, y: 0 }, false);
+    this.groundReady = true;
+    this.stopPainting?.();
+    this.bakeGround();
+    if (!view) {
+      const cam = this.scene.cameras.main;
+      view = new Phaser.Geom.Rectangle(cam.worldView.x - 300, cam.worldView.y - 300, cam.worldView.width + 600, cam.worldView.height + 600);
+    }
+    this.paintGround(view);
+  }
+
+  private bakeGround() {
+    const tiles: GroundTile[] = [];
+    for (let cx = 0; cx < this.widthPx; cx += CHUNK) {
+      for (let cy = 0; cy < this.heightPx; cy += CHUNK) {
+        // 2px overlap hides seams from texture filtering at chunk edges
+        const w = Math.min(CHUNK + 2, Math.ceil(this.widthPx - cx));
+        const h = Math.min(CHUNK + 2, Math.ceil(this.heightPx - cy));
+        tiles.push({ i: tiles.length, x: cx, y: cy, w, h, ops: [], shadowOps: [] });
+      }
+    }
+    const g = new TilePainter(tiles, 'ops');
+    const shadowG = new TilePainter(tiles, 'shadowOps');
 
     // base sidewalk
     g.fillStyle(COLORS.ground, 1);
@@ -213,32 +299,86 @@ export class MapRenderer {
     // street name labels
     const labels = this.streetLabels();
 
-    // bake into chunks; shadows go through a scratch texture first so overlaps don't double-darken
-    const shadowRT = this.scene.make.renderTexture({ x: 0, y: 0, width: CHUNK + 2, height: CHUNK + 2 }, false).setOrigin(0, 0).setAlpha(0.17);
-    let index = 0;
-    for (let cx = 0; cx < this.widthPx; cx += CHUNK) {
-      for (let cy = 0; cy < this.heightPx; cy += CHUNK) {
-        // 2px overlap hides seams from texture filtering at chunk edges
-        const w = Math.min(CHUNK + 2, Math.ceil(this.widthPx - cx));
-        const h = Math.min(CHUNK + 2, Math.ceil(this.heightPx - cy));
-        const rt = this.groundTiles[index++] ??= this.scene.add.renderTexture(cx, cy, w, h).setOrigin(0, 0).setDepth(-100000);
-        shadowRT.clear();
-        shadowRT.draw(shadowG, -cx, -cy);
-        rt.beginDraw();
-        rt.batchDraw(g, -cx, -cy);
-        rt.batchDraw(shadowRT, 0, 0);
-        for (const t of labels) rt.batchDraw(t, t.x - cx, t.y - cy);
-        rt.endDraw();
-      }
-    }
-    g.destroy();
-    shadowG.destroy();
-    shadowRT.destroy();
-    labels.forEach((t) => t.destroy());
-    this.groundReady = true;
+    this.groundTiles = tiles;
+    this.groundLabels = labels;
   }
 
-  private dashedLine(g: Phaser.GameObjects.Graphics, line: Poly, w: number, dash: number, gap: number, color: number, alpha: number) {
+  private groundTiles: GroundTile[] = [];
+  private groundLabels: Phaser.GameObjects.Text[] = [];
+  private shadowCanvas?: HTMLCanvasElement;
+  private stopPainting?: () => void;
+
+  /**
+   * Paints the ground tiles: the ones in view now, so the park shows straight away, and the rest
+   * one per frame after that.
+   */
+  private paintGround(view: Phaser.Geom.Rectangle) {
+    const inView = (t: GroundTile) => t.x < view.right && t.x + t.w > view.x && t.y < view.bottom && t.y + t.h > view.y;
+    const cx = view.centerX, cy = view.centerY;
+    const later = this.groundTiles.filter((t) => !inView(t));
+    later.sort((a, b) => Math.hypot(a.x + a.w / 2 - cx, a.y + a.h / 2 - cy) - Math.hypot(b.x + b.w / 2 - cx, b.y + b.h / 2 - cy));
+    for (const t of this.groundTiles) if (inView(t)) this.paintTile(t);
+    if (!later.length) return this.finishGround();
+    const step = () => {
+      const t = later.shift();
+      if (t) this.paintTile(t);
+      if (!later.length) this.finishGround();
+    };
+    this.stopPainting = () => {
+      this.scene.events.off(Phaser.Scenes.Events.POST_UPDATE, step);
+      this.stopPainting = undefined;
+    };
+    this.scene.events.on(Phaser.Scenes.Events.POST_UPDATE, step);
+  }
+
+  private paintTile(t: GroundTile) {
+    const canvas = document.createElement('canvas');
+    canvas.width = t.w;
+    canvas.height = t.h;
+    const ctx = canvas.getContext('2d')!;
+    ctx.translate(-t.x, -t.y);
+    for (const op of t.ops) op(ctx);
+    // shadows go through a scratch canvas first so overlaps don't double-darken
+    if (t.shadowOps.length) {
+      const sc = (this.shadowCanvas ??= document.createElement('canvas'));
+      sc.width = CHUNK + 2;
+      sc.height = CHUNK + 2;
+      const sx = sc.getContext('2d')!;
+      sx.translate(-t.x, -t.y);
+      for (const op of t.shadowOps) op(sx);
+      ctx.globalAlpha = 0.17;
+      ctx.drawImage(sc, t.x, t.y);
+      ctx.globalAlpha = 1;
+    }
+    for (const label of this.groundLabels) {
+      const r = Math.max(label.width, label.height);
+      if (label.x + r < t.x || label.x - r > t.x + t.w || label.y + r < t.y || label.y - r > t.y + t.h) continue;
+      ctx.save();
+      ctx.translate(label.x, label.y);
+      ctx.rotate(label.rotation);
+      ctx.globalAlpha = label.alpha;
+      ctx.drawImage(label.canvas, -label.width * label.originX, -label.height * label.originY, label.width, label.height);
+      ctx.restore();
+    }
+    t.ops = [];
+    t.shadowOps = [];
+    const key = `ground-${t.i}`;
+    if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
+    this.scene.textures.addCanvas(key, canvas);
+    const image = this.groundImages[t.i];
+    if (image) image.setTexture(key);
+    else this.groundImages[t.i] = this.scene.add.image(t.x, t.y, key).setOrigin(0, 0).setDepth(-100000);
+  }
+
+  private finishGround() {
+    this.stopPainting?.();
+    this.groundLabels.forEach((t) => t.destroy());
+    this.groundLabels = [];
+    this.groundTiles = [];
+    this.shadowCanvas = undefined;
+  }
+
+  private dashedLine(g: Painter, line: Poly, w: number, dash: number, gap: number, color: number, alpha: number) {
     let carry = 0;
     for (let i = 0; i < line.length - 1; i++) {
       const [ax, ay] = line[i];
@@ -256,7 +396,7 @@ export class MapRenderer {
     }
   }
 
-  private crosswalk(g: Phaser.GameObjects.Graphics, line: Poly) {
+  private crosswalk(g: Painter, line: Poly) {
     g.fillStyle(0xf7f5ef, 0.92);
     for (let i = 0; i < line.length - 1; i++) {
       const [ax, ay] = line[i];
@@ -279,16 +419,17 @@ export class MapRenderer {
     }
   }
 
-  private speckle(g: Phaser.GameObjects.Graphics, poly: Poly, color: number, r: number, density: number) {
+  private speckle(g: Painter, poly: Poly, color: number, r: number, density: number) {
     const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
     const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
     const n = Math.min(400, Math.floor((maxX - minX) * (maxY - minY) * density));
     g.fillStyle(color, 1);
     let seed = hash(poly.length + ':' + minX);
     const rnd = () => (seed = (seed * 9301 + 0.49297) % 1);
+    const shape = new Phaser.Geom.Polygon(poly.flat());
     for (let i = 0; i < n; i++) {
       const x = minX + rnd() * (maxX - minX), y = minY + rnd() * (maxY - minY);
-      if (Phaser.Geom.Polygon.Contains(new Phaser.Geom.Polygon(poly.flat()), x, y)) g.fillCircle(x * S, y * S, r * S);
+      if (Phaser.Geom.Polygon.Contains(shape, x, y)) g.fillCircle(x * S, y * S, r * S);
     }
   }
 
@@ -302,7 +443,7 @@ export class MapRenderer {
     });
   }
 
-  private castShadow(g: Phaser.GameObjects.Graphics, poly: Poly, len: number) {
+  private castShadow(g: Painter, poly: Poly, len: number) {
     const ox = len * S * 0.8, oy = -len * S * 0.55;
     const pts = poly.map(px);
     g.fillPoints(pts.map(([x, y]) => new Phaser.Math.Vector2(x + ox, y + oy)), true);

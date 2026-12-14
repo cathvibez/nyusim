@@ -61,6 +61,18 @@
 }
 .loading-window strong { display: block; margin: 12px 0 4px; font-size: 23px; }
 #loading-status { font-size: 14px; color: #755583; }
+/* src/ui/boot.ts moves the bar as the sprites download. */
+.loading-bar {
+  width: 70%;
+  height: 12px;
+  margin: 10px auto 0;
+  overflow: hidden;
+  border: 3px solid #281c38;
+  border-radius: 10px;
+  background: #eadcf0;
+}
+.loading-bar .fill { height: 100%; width: 8%; border-radius: 6px; background: #57068c; transition: width .25s; }
+.loading-bar .fill.wait { animation: loading-wait 1.6s ease-in-out infinite alternate; }
 #loading-classic {
   margin-top: 14px;
   padding: 9px 16px;
@@ -71,9 +83,10 @@
   font: inherit;
   cursor: pointer;
 }
+@keyframes loading-wait { from { width: 6%; } to { width: 30%; } }
 @keyframes loading-walk { to { background-position-x: -256px; } }
 @keyframes loading-hop { 0%, 30%, 100% { transform: translateY(0); } 15% { transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) {
-  .loading-park::before, .loading-park::after { animation: none; }
+  .loading-park::before, .loading-park::after, .loading-bar .fill.wait { animation: none; }
   #loading, #loading.ready { transition: none; }
 }

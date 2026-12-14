@@ -31,7 +31,14 @@ const game = new Phaser.Game({
   backgroundColor: '#d9d2c3',
   scale: { mode: Phaser.Scale.RESIZE, width: window.innerWidth, height: window.innerHeight },
   render: { antialias: true, roundPixels: false },
+  // No pre/post FX are used; skipping them saves shader compiles and render targets at startup
+  disablePreFX: true,
+  disablePostFX: true,
   input: { activePointers: 3 },
+  // load images as plain <img>, so the sprites index.html preloads are reused instead of fetched again
+  loader: { imageLoadType: 'HTMLImageElement' },
+  // the game makes its own sounds with Web Audio; skip Phaser's sound system at startup
+  audio: { noAudio: true },
   scene: [WorldScene, SubwayScene, SubwayCutscene],
 });
 (window as unknown as { __game: Phaser.Game }).__game = game;

@@ -131,10 +131,14 @@ test('Classic repaints its ground after Phaser restores the WebGL context', asyn
   const page = await newPage(t);
   await page.goto(url);
   await ready(page, 'classic');
-  const sample = () => page.evaluate(() => new Promise(resolve => {
-    const tiles = window.__game.scene.keys.world.map.groundTiles;
-    tiles[0].snapshotPixel(12, 12, color => resolve([tiles.length, color.alpha]));
-  }));
+  // Wait for the frame-by-frame painting to finish, then check every tile has pixels.
+  const sample = () => page.waitForFunction(() => {
+    const map = window.__game.scene.keys.world.map;
+    if (map.groundTiles.length) return false;
+    const images = map.groundImages;
+    const painted = images.filter(i => i.texture.key.startsWith('ground-') && i.texture.getSourceImage().getContext('2d').getImageData(12, 12, 1, 1).data[3] > 0);
+    return images.length > 0 && painted.length === images.length && [images.length, 255];
+  }).then(h => h.jsonValue());
   const before = await sample();
   assert.ok(before[0] > 0 && before[1] > 0);
   await page.evaluate(() => {
