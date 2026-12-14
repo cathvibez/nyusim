@@ -1,6 +1,6 @@
 import { COLLECTIBLES, foundCount, isFound, SET_TITLE } from '../content/collectibles';
 // The in-game phone: hub for mini-games, stats and help.
-import { el, modal } from './dom';
+import { el, modal, isTouch } from './dom';
 import { save, session, resetSave, fmtClock } from '../game/state';
 import { reminders, addReminder, toggleReminder, deleteReminder, clearDone, overdueCount, isOverdue, dueLabel, SUGGESTIONS, type AutoKey } from '../game/reminders';
 
@@ -152,10 +152,9 @@ export function openPhone(apps: PhoneApps) {
 
   const help = () => {
     page('How to play', el('div', { className: 'phone-body', html: `
-      <p><b>Move:</b> WASD / arrows, or the joystick on mobile. <b>Shift</b> or 🏃 to sprint (uses stamina).</p>
-      <p><b>Talk:</b> walk up to someone and press <b>E</b> (or tap 💬).</p>
+      ${isTouch() ? '<p><b>Move:</b> drag the stick. Tap 🏃 to run (uses energy).</p>\n      <p><b>Talk:</b> walk up to someone and tap 💬.</p>' : '<p><b>Move:</b> WASD / arrows. Hold <b>Shift</b> to run (uses energy).</p>\n      <p><b>Talk:</b> walk up to someone and press <b>E</b>.</p>'}
       <p><b>♟️ Chess:</b> the hustlers in the southwest corner of the park play for money.</p>
-      <p><b>⏱️ Next Class:</b> race across the Square before the clock hits :00. Dodge tourists and TikTokers. Sami's halal boosts your sprint.</p>
+      <p><b>⏱️ Next Class:</b> race across the Square before the clock hits :00. Dodge tourists and TikTokers. Sami's halal boosts your run.</p>
       <p><b>🗓️ Albert:</b> log in at Bobst (or from here) and survive registration day.</p>
       <p><b>🧳 Lost &amp; Found:</b> 8 things are hidden around the Square, some behind buildings. Walk over one to grab it.</p>
       <p><b>🔔 Reminders:</b> jot to-dos with an in-game time and your phone pings you when it's due. Suggested tasks check themselves off.</p>

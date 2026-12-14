@@ -131,7 +131,7 @@ export function openClassDash(onDone: () => void) {
         el('p', { html: `You have <b>${fmtLeft(allotted)}</b> to get to <b>${route.to}</b>${route.floor ? `, floor ${route.floor}` : ''}.` }),
       ]),
       el('ul', { className: 'lr-rules' }, [
-        el('li', { html: isTouch() ? '<b>Tap left / right</b> to switch lanes. <b>Hold the middle</b> to sprint.' : '<kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> switch lanes · hold <kbd>↑</kbd> / <kbd>W</kbd> / <kbd>Shift</kbd> to sprint.' }),
+        el('li', { html: isTouch() ? '<b>Tap left / right</b> to switch lanes. <b>Hold the middle</b> to run.' : '<kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> switch lanes · hold <kbd>↑</kbd> / <kbd>W</kbd> / <kbd>Shift</kbd> to run.' }),
         el('li', { html: 'Dodge tour groups, TikTokers (they <i>will</i> drift into your lane), pigeons, Citi Bikes and steam stacks.' }),
         el('li', { html: '☕ Iced coffee = speed boost. 🥙 Sami\'s halal = full stamina.' }),
         el('li', { html: route.gate === 'reggie' ? 'At Silver, tap your ID for Reggie. Then: elevator or stairs?' : route.gate === 'turnstile' ? 'At Bobst: turnstile tap, then elevator or stairs.' : route.floor ? 'Then climb to your floor.' : 'Lecture hall is on the ground floor. Just get there.' },),
@@ -160,7 +160,7 @@ export function openClassDash(onDone: () => void) {
     let hits = 0;
     const scenery = Array.from({ length: 40 }, (_, i) => ({ d: i * 30 + rand(0, 12), side: i % 2 ? 1 : -1, kind: pick(['plane', 'plane', 'oak', 'maple'] as const), s: rand(0.9, 1.25) }));
 
-    const sprintBtn = el('div', { className: 'dash-touch' }, [el('div', { className: 'dash-zone', text: '◀' }), el('div', { className: 'dash-zone mid', text: 'HOLD TO SPRINT' }), el('div', { className: 'dash-zone', text: '▶' })]);
+    const sprintBtn = el('div', { className: 'dash-touch' }, [el('div', { className: 'dash-zone', text: '◀' }), el('div', { className: 'dash-zone mid', text: 'HOLD TO RUN' }), el('div', { className: 'dash-zone', text: '▶' })]);
     card.replaceChildren(
       el('div', { className: 'dash-top' }, [hudTime, el('div', { className: 'dash-stam' }, [stamFill]), hudDist]),
       el('div', { className: 'dash-stage' }, [canvas, toastEl, ...(isTouch() ? [sprintBtn] : [])]),
@@ -503,7 +503,7 @@ export function openClassDash(onDone: () => void) {
         el('div', { className: 'lr-stat' }, [el('b', { text: String(hits) }), el('span', { text: 'Collisions' })]),
         el('div', { className: 'lr-stat' }, [el('b', { text: onTime ? `+$${reward}` : '$0' }), el('span', { text: 'Reward' })]),
       ]),
-      el('p', { className: 'fine', text: onTime ? (hits === 0 ? 'Flawless run bonus +$2.' : 'Fewer collisions and more spare time = more money.') : 'Tip: sprint in open stretches, save stamina for the end, grab ☕.' }),
+      el('p', { className: 'fine', text: onTime ? (hits === 0 ? 'Flawless run bonus +$2.' : 'Fewer collisions and more spare time = more money.') : 'Tip: run in open stretches, save stamina for the end, grab ☕.' }),
       el('div', { className: 'btn-row' }, [
         el('button', { className: 'primary', text: 'Another class', onClick: () => { close(); setTimeout(() => window.dispatchEvent(new CustomEvent('nyusim:race')), 250); } }),
         el('button', { text: 'Back to the Square', onClick: close }),

@@ -41,14 +41,8 @@ function intro() {
   card.append(
     el('div', { className: 'intro-badge', text: 'NYU SIM' }),
     el('h1', { text: 'Survive the Square' }),
-    el('p', { text: 'Washington Square Park, mapped at real street scale. You\'re a student with $40, a cracked phone, and a 10:41 AM that is rapidly becoming 11:00.' }),
-    el('ul', { className: 'intro-list', html: `
-      <li>♟️ <b>Chess corner</b> (southwest of the park): beat the hustlers for cash</li>
-      <li>⏱️ <b>Next Class</b> (📱 phone): race across the Square before :00</li>
-      <li>🗓️ <b>Albert</b> (Bobst computer or 📱): survive registration day</li>
-      <li>🥙 <b>Sami's cart</b> on Washington Sq South: food is fuel</li>
-      <li>🛡️ <b>Officer Reggie</b> at Silver: he'll warm up to you</li>` }),
-    el('p', { className: 'fine', text: 'WASD/arrows to move · Shift sprint · E talk · P phone · M map. On mobile: joystick + buttons.' }),
+    el('p', { text: 'It\'s orientation week. You just got to NYU.' }),
+    el('p', { text: 'The park is the middle of everything.' }),
     el('button', { className: 'primary big-btn', text: 'Walk into the park →', onClick: close }),
   );
 }

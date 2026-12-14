@@ -45,7 +45,7 @@ export class SquirrelHeist {
     this.pickTarget();
     this.img = this.scene.add.image(this.x * S, this.y * S, 'critter_squirrel').setOrigin(0.5, 1).setScale(0.75);
     this.pods = this.scene.add.image(0, 0, 'item_earbuds').setOrigin(0.5, 1).setScale(0.45);
-    toast('🐿️ GET THAT SQUIRREL! Sprint to catch it.', 'bad', 2400);
+    toast('🐿️ GET THAT SQUIRREL! Run to catch it.', 'bad', 2400);
   }
 
   private pickTarget() {
