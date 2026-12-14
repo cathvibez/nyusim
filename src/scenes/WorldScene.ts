@@ -14,6 +14,7 @@ import { session, save, persist, emit, Settings } from '../game/state';
 import { Hud } from '../ui/hud';
 import { openPhone } from '../ui/phone';
 import { checkReminders } from '../game/reminders';
+import { initDays, checkDay, daysOn } from '../game/days';
 import { toast, uiRoot, isTouch, modal, el } from '../ui/dom';
 import { openWorldMap } from '../ui/worldMap';
 import { findPath } from '../world/pathfind';
@@ -200,6 +201,7 @@ export class WorldScene extends Phaser.Scene {
     this.time.addEvent({ delay: 4000, loop: true, callback: () => this.rememberSpot() });
     const onHide = () => { this.rememberSpot(); persist(); };
     window.addEventListener('pagehide', onHide);
+    initDays({ teleport: (p) => this.teleportPlayer(p), rememberSpot: () => this.rememberSpot() });
     document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && onHide());
 
     emit('world-ready');
@@ -450,6 +452,7 @@ export class WorldScene extends Phaser.Scene {
       kimmel: [this.doorOutside(kimmel, 2)[0], parkBounds.maxY - 1.6] as Pt, // park-side curb across from Kimmel
       bobst: this.doorOutside(bobst, 1.3),
       pless: this.doorOutside(pless, 1.6),
+      goddard: this.doorOutside(findBuilding('Paulette Goddard Hall'), 1.3),
       fountain,
       // W 4 St–Washington Sq station: the real entrance at 6th Ave & W 3rd St (from OpenStreetMap)
       subway: this.freeSpotNear(subwayEntrance()),
@@ -490,6 +493,13 @@ export class WorldScene extends Phaser.Scene {
         const g = this.add.image(X, Y + 4, 'prop_bobst_computer').setOrigin(0.5, 1).setScale(0.62).setDepth(Y);
         npc.prop = g;
         this.add.text(X, Y - 36, 'ALBERT', { fontFamily: 'Fredoka Variable, sans-serif', fontSize: '12px', color: '#fff', backgroundColor: '#57068c', padding: { x: 4, y: 1 }, fontStyle: '700' })
+          .setOrigin(0.5, 1).setDepth(1e6);
+      }
+      if (def.prop === 'dorm') {
+        ch.setVisible(false);
+        const X = x * S, Y = y * S;
+        this.add.ellipse(X, Y - 2, 40, 12, 0x57068c, 0.22).setDepth(Y - 1); // doormat
+        this.add.text(X, Y - 18, '🛏️ GODDARD', { fontFamily: 'Fredoka Variable, sans-serif', fontSize: '12px', color: '#fff', backgroundColor: '#57068c', padding: { x: 4, y: 1 }, fontStyle: '700' })
           .setOrigin(0.5, 1).setDepth(1e6);
       }
       this.npcs.push(npc);
@@ -593,6 +603,7 @@ export class WorldScene extends Phaser.Scene {
       const ff = this.walk?.ff;
       if (!ff) session.clock += (dt * TIME_SCALE) / 60;
       checkReminders();
+      checkDay();
       if (ff) this.fastForwardStep(dt, ff);
       else this.movePlayer(dt);
       this.lost.update(this.player.x, this.player.y);
@@ -1047,6 +1058,7 @@ export class WorldScene extends Phaser.Scene {
       { label: 'Bobst', pin: 'pin_bobst', p: a.bobst },
       { label: 'Kimmel', pin: 'pin_kimmel', p: a.kimmel, below: true },
       { label: 'W 4 St station', pin: 'emoji:🚇', p: [a.subway[0], a.subway[1] + 1.5], pulse: !sub().visited },
+      ...(daysOn() ? [{ label: 'Goddard (your dorm)', pin: 'emoji:🛏️', p: a.goddard }] : []),
     ];
   }
 

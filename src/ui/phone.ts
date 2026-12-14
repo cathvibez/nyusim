@@ -2,7 +2,8 @@ import { PHOTO_SPOTS, photoCount, hasPhoto, polaroidHtml } from '../content/phot
 import { COLLECTIBLES, foundCount, isFound, SET_TITLE } from '../content/collectibles';
 // The in-game phone: hub for mini-games, stats and help.
 import { el, modal, isTouch } from './dom';
-import { save, session, resetSave, fmtClock, fmtDayClock } from '../game/state';
+import { save, session, resetSave, fmtClock, fmtDayClock, currentDay } from '../game/state';
+import { daysOn, mustDos, isDone } from '../game/days';
 import { reminders, addReminder, toggleReminder, deleteReminder, clearDone, overdueCount, isOverdue, dueLabel, SUGGESTIONS, type AutoKey } from '../game/reminders';
 
 export interface PhoneApps {
@@ -68,6 +69,15 @@ export function openPhone(apps: PhoneApps) {
     const body = el('div', { className: 'phone-body rem' });
     const draw = () => {
       body.innerHTML = '';
+      // ---- today's must-dos (Orientation Week days, behind ?dayretry)
+      const must = daysOn() ? mustDos(currentDay()) : [];
+      if (must.length) {
+        body.append(el('div', { className: 'rem-today' }, [
+          el('b', { text: `Day ${currentDay()} must-dos` }),
+          el('ul', {}, must.map((t) => el('li', { className: isDone(t) ? 'done' : '', text: `${isDone(t) ? '✓' : '○'} ${t.text}` }))),
+          el('small', { text: 'Finish these, then sleep at Goddard Hall (your dorm). Miss one by midnight and you replay the day.' }),
+        ]));
+      }
       // ---- add form
       const input = el('input', { className: 'rem-input', attrs: { type: 'text', maxlength: '80', placeholder: 'e.g. Return Bobst book', 'aria-label': 'New reminder' } }) as HTMLInputElement;
       const now = session.clock;

@@ -5,6 +5,8 @@ import type { Pt } from '../world/geometry';
 import { say, endTalk, Speaker } from '../ui/dialogue';
 import { save, session, addMoney, bumpFriend, persist } from '../game/state';
 import { toast } from '../ui/dom';
+import { daysOn, unfinishedToday, goToSleep } from '../game/days';
+import { currentDay } from '../game/state';
 import { questStep } from '../game/pianoQuest';
 
 /** Hooks the scripts can call back into the game. */
@@ -44,7 +46,7 @@ export interface NpcDef {
   wanderRadius?: number;
   speed?: number;
   /** Draw as an object instead of a person. */
-  prop?: 'kiosk' | 'subway' | 'photo';
+  prop?: 'kiosk' | 'subway' | 'photo' | 'dorm';
   /** Prompt verb for props, e.g. 'Enter' → "Enter W 4 St station". Default 'Use'. */
   verb?: string;
   /** Shows a bobbing "game here" badge above the NPC, e.g. '🥙 Lunch Rush'. */
@@ -68,6 +70,7 @@ export const SPEAKERS = {
   tourist: { name: 'Tourist Dad', color: '#e76f51', emoji: '📸', portrait: 'sprites/portrait_tourist_dad.png' },
   frosh: { name: 'Maya, first-year', color: '#8900e1', emoji: '🎒', portrait: 'sprites/portrait_maya.png' },
   you: { name: 'You', color: '#57068c', emoji: '🙂', portrait: 'sprites/portrait_student.png' },
+  dorm: { name: 'Goddard Hall (your dorm)', color: '#57068c', emoji: '🛏️' },
   bobst: { name: 'Bobst public computer', color: '#a9533e', emoji: '🖥️', portrait: 'sprites/portrait_bobst.png' },
   host: { name: 'Contest Host (megaphone)', color: '#e76f51', emoji: '🎤', portrait: 'sprites/portrait_host.png' },
   ari: { name: 'Ari', color: '#e76f51', emoji: '🎧', portrait: 'sprites/portrait_ari.png' },
@@ -426,6 +429,16 @@ async function froshTalk(h: GameHooks) {
   endTalk();
 }
 
+async function dormTalk() {
+  const left = unfinishedToday();
+  const line = left.length
+    ? `Your bed is right there. But you still have to: ${left.map((t) => t.text).join(', ')}. Sleep now and you'll replay Day ${currentDay()}.`
+    : 'Your dorm. Your roommate is already asleep. Call it a day?';
+  const c = await say(SPEAKERS.dorm, line, [left.length ? 'Sleep anyway' : 'Sleep 💤', 'Not yet']);
+  endTalk();
+  if (c === 0) goToSleep();
+}
+
 async function bobstTalk(h: GameHooks) {
   if (h.raceActive()) {
     await say(SPEAKERS.bobst, 'This computer is reserved for students who are not currently late to class.');
@@ -468,9 +481,9 @@ export const STUDENT_LOOKS: Look[] = [
 
 // ---------------------------------------------------------------- definitions
 export function npcDefs(anchors: {
-  silverGuard: Pt; halalCart: Pt; chess: Pt[]; piano: Pt; arch: Pt; kimmel: Pt; bobst: Pt; fountain: Pt; pless: Pt; subway: Pt; archPhoto: Pt;
+  silverGuard: Pt; halalCart: Pt; chess: Pt[]; piano: Pt; arch: Pt; kimmel: Pt; bobst: Pt; fountain: Pt; pless: Pt; subway: Pt; archPhoto: Pt; goddard: Pt;
 }): NpcDef[] {
-  return [
+  const defs: NpcDef[] = [
     {
       id: 'guard', name: 'Officer Reggie', behavior: 'static', at: () => anchors.silverGuard, speaker: SPEAKERS.guard, talk: guardTalk,
       art: { kind: 'image', key: 'npc_reggie' },
@@ -566,4 +579,10 @@ export function npcDefs(anchors: {
       look: { skin: 0, hair: 0, top: 0, bottom: 0 }, prop: 'photo',
     },
   ];
+  // Orientation Week days (behind ?dayretry): your dorm, where you sleep to end the day
+  if (daysOn()) defs.push({
+    id: 'goddard', name: 'Goddard Hall', behavior: 'static', at: () => anchors.goddard, speaker: SPEAKERS.dorm, verb: 'Sleep at', talk: dormTalk,
+    look: { skin: 0, hair: 0, top: 0, bottom: 0 }, prop: 'dorm',
+  });
+  return defs;
 }
