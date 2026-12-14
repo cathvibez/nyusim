@@ -15,7 +15,7 @@ export interface Reminder {
   auto?: { key: AutoKey; base: number };
 }
 
-const METRICS = {
+export const METRICS = {
   albert: () => save.albert.runs,
   chess: () => save.chess.wins,
   race: () => save.race.onTime,

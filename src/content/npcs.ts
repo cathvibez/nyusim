@@ -5,6 +5,8 @@ import type { Pt } from '../world/geometry';
 import { say, endTalk, Speaker } from '../ui/dialogue';
 import { save, session, addMoney, bumpFriend, persist } from '../game/state';
 import { toast } from '../ui/dom';
+import { currentDay } from '../game/state';
+import { daysOn, goToSleep, sleepWarning, setStoryFlag, blockedBy, taskById, lunchRushLocked, unfinishedToday } from '../game/days';
 import { questStep } from '../game/pianoQuest';
 
 /** Hooks the scripts can call back into the game. */
@@ -44,7 +46,9 @@ export interface NpcDef {
   wanderRadius?: number;
   speed?: number;
   /** Draw as an object instead of a person. */
-  prop?: 'kiosk' | 'subway' | 'photo';
+  prop?: 'kiosk' | 'subway' | 'photo' | 'desk';
+  /** Sign drawn over a 'desk' prop, e.g. '🛏️ GODDARD'. */
+  sign?: string;
   /** Prompt verb for props, e.g. 'Enter' → "Enter W 4 St station". Default 'Use'. */
   verb?: string;
   /** Shows a bobbing "game here" badge above the NPC, e.g. '🥙 Lunch Rush'. */
@@ -68,6 +72,9 @@ export const SPEAKERS = {
   tourist: { name: 'Tourist Dad', color: '#e76f51', emoji: '📸', portrait: 'sprites/portrait_tourist_dad.png' },
   frosh: { name: 'Maya, first-year', color: '#8900e1', emoji: '🎒', portrait: 'sprites/portrait_maya.png' },
   you: { name: 'You', color: '#57068c', emoji: '🙂', portrait: 'sprites/portrait_student.png' },
+  dorm: { name: 'Goddard Hall front desk', color: '#57068c', emoji: '🛏️' },
+  idDesk: { name: 'NYU ID desk', color: '#57068c', emoji: '🪪' },
+  leader: { name: 'Jess (orientation leader)', color: '#8900e1', emoji: '💜' },
   bobst: { name: 'Bobst public computer', color: '#a9533e', emoji: '🖥️', portrait: 'sprites/portrait_bobst.png' },
   host: { name: 'Contest Host (megaphone)', color: '#e76f51', emoji: '🎤', portrait: 'sprites/portrait_host.png' },
   ari: { name: 'Ari', color: '#e76f51', emoji: '🎧', portrait: 'sprites/portrait_ari.png' },
@@ -146,7 +153,8 @@ async function halalTalk(h: GameHooks) {
     opening = `My friend! The usual? ${item.label}, extra white sauce?`;
   }
   const opts = MENU.map((m) => `${m.label} ($${m.price})`);
-  opts.push('Just looking', 'Ask Sami about the park', '🥙 Need a hand? (Lunch Rush)');
+  opts.push('Just looking', 'Ask Sami about the park');
+  if (!lunchRushLocked()) opts.push('🥙 Need a hand? (Lunch Rush)');
   const c = await say(s, opening, opts);
   if (c === MENU.length + 2) {
     await say(s, save.lunch.runs ? 'You came back! Good, good. Apron is on the hook.' : 'Actually... yes! My cousin is late again. You know the menu? You will learn fast.');
@@ -426,6 +434,56 @@ async function froshTalk(h: GameHooks) {
   endTalk();
 }
 
+// ---------------------------------------------------------------- Orientation Week (behind ?dayretry)
+/** Goddard Hall: check in first (needs your NYU ID), then it's where you sleep to end the day. */
+async function dormTalk() {
+  if (!save.flags.goddardCheckin) {
+    const t = taskById('checkin')!;
+    if (blockedBy(t)) {
+      await say(SPEAKERS.you, t.blocked!);
+      endTalk();
+      return;
+    }
+    await say(SPEAKERS.dorm, 'Welcome to Goddard! NYU ID? ...Perfect. Room 4B. Your roommate already took the bed by the window.');
+    endTalk();
+    setStoryFlag('goddardCheckin');
+    toast('🧳 Checked in at Goddard. You can finally put your luggage down.', 'good', 4000);
+    return;
+  }
+  const warn = sleepWarning();
+  const c = await say(warn ? SPEAKERS.you : SPEAKERS.dorm, warn ?? 'Your room. Your roommate is already asleep. Call it a day?', [warn ? `Sleep anyway (redo Day ${currentDay()})` : 'Sleep 💤', 'Not yet']);
+  endTalk();
+  if (c === 0) goToSleep();
+}
+
+/** The NYU ID desk at Kimmel. */
+async function idDeskTalk() {
+  if (save.flags.nyuId) {
+    await say(SPEAKERS.idDesk, "You've got your ID. Don't lose it: replacements are $25 and a very long line.");
+    endTalk();
+    return;
+  }
+  await say(SPEAKERS.idDesk, 'Welcome to NYU! Look at the camera... and smile. 📸');
+  await say(SPEAKERS.idDesk, "Here's your NYU ID. It opens your dorm, the library, and a lot of doors you don't know about yet.");
+  endTalk();
+  setStoryFlag('nyuId');
+  toast('🪪 Got your NYU ID', 'good', 3400);
+}
+
+/** Jess, the Welcome Week orientation leader near the fountain: hands you your checklist (the phone's To-do app). */
+async function leaderTalk() {
+  if (!save.flags.todoIntro) {
+    await say(SPEAKERS.leader, 'Hey! You must be new. Welcome to NYU! 💜');
+    await say(SPEAKERS.leader, "Here's your Welcome Week checklist. It's on your phone now.");
+    endTalk();
+    setStoryFlag('todoIntro');
+    return;
+  }
+  const next = unfinishedToday().find((t) => !blockedBy(t)) ?? unfinishedToday()[0];
+  await say(SPEAKERS.leader, next ? `Next on your list: ${next.text.replace(/^\S+ /, '')}. ${next.where ?? ''}` : "You're all done for today! Go explore. 💜");
+  endTalk();
+}
+
 async function bobstTalk(h: GameHooks) {
   if (h.raceActive()) {
     await say(SPEAKERS.bobst, 'This computer is reserved for students who are not currently late to class.');
@@ -468,9 +526,9 @@ export const STUDENT_LOOKS: Look[] = [
 
 // ---------------------------------------------------------------- definitions
 export function npcDefs(anchors: {
-  silverGuard: Pt; halalCart: Pt; chess: Pt[]; piano: Pt; arch: Pt; kimmel: Pt; bobst: Pt; fountain: Pt; pless: Pt; subway: Pt; archPhoto: Pt;
+  silverGuard: Pt; halalCart: Pt; chess: Pt[]; piano: Pt; arch: Pt; kimmel: Pt; bobst: Pt; fountain: Pt; pless: Pt; subway: Pt; archPhoto: Pt; goddard: Pt; idDesk: Pt; leader: Pt;
 }): NpcDef[] {
-  return [
+  const defs: NpcDef[] = [
     {
       id: 'guard', name: 'Officer Reggie', behavior: 'static', at: () => anchors.silverGuard, speaker: SPEAKERS.guard, talk: guardTalk,
       art: { kind: 'image', key: 'npc_reggie' },
@@ -566,4 +624,22 @@ export function npcDefs(anchors: {
       look: { skin: 0, hair: 0, top: 0, bottom: 0 }, prop: 'photo',
     },
   ];
+  // Orientation Week days (behind ?dayretry)
+  if (daysOn()) defs.push(
+    {
+      id: 'goddard', name: 'Goddard Hall', behavior: 'static', at: () => anchors.goddard, speaker: SPEAKERS.dorm, talk: dormTalk,
+      get verb() { return save.flags.goddardCheckin ? 'Sleep at' : 'Check in at'; },
+      look: { skin: 0, hair: 0, top: 0, bottom: 0 }, prop: 'desk', sign: '🛏️ GODDARD',
+    },
+    {
+      id: 'iddesk', name: 'the NYU ID desk', behavior: 'static', at: () => anchors.idDesk, speaker: SPEAKERS.idDesk, verb: 'Visit', talk: idDeskTalk,
+      look: { skin: 0, hair: 0, top: 0, bottom: 0 }, prop: 'desk', sign: '🪪 NYU ID',
+    },
+    {
+      id: 'leader', name: 'Jess', behavior: 'static', at: () => anchors.leader, speaker: SPEAKERS.leader, talk: leaderTalk,
+      look: { skin: 0x8d5524, hair: 0x2b1b12, top: 0x8900e1, bottom: 0x2c3e50, hairStyle: 'long' },
+      barks: ['Welcome to NYU! 💜', 'New student? Come say hi!'],
+    },
+  );
+  return defs;
 }

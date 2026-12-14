@@ -2,6 +2,7 @@
 import { el, modal, isTouch, toast } from './dom';
 import { save, session, persist, resetSave, Settings, currentDay, fmtDayClock, redoDay, advanceToNextDay } from '../game/state';
 import { cardLabel, isCardUnlimited, unlimitedDaysLeft } from '../game/subway';
+import { daysOn, askToEndDay } from '../game/days';
 
 export interface PauseCallbacks {
   /** Called once when the menu closes (resume). */
@@ -105,6 +106,7 @@ export function openPause(cb: PauseCallbacks) {
         el('button', {
           html: `<span>🌅</span>Start Day ${d + 1}`,
           onClick: () => {
+            if (daysOn()) { resume(); void askToEndDay(); return; }
             if (!confirm(`End Day ${d} and start Day ${d + 1} at 8:00 AM?\n\nYour current wallet ($${save.money.toFixed(2)}) and MetroCard (${cardLabel()}) will carry over as Day ${d + 1}’s starting values.`)) return;
             const nd = advanceToNextDay();
             const passNote = isCardUnlimited()
