@@ -6,8 +6,24 @@
     <meta name="theme-color" content="#57068c" />
     <title>NYU Sim: Survive the Square</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%2357068c'/><path d='M14 52V30a18 18 0 0 1 36 0v22h-9V31a9 9 0 0 0-18 0v21z' fill='white'/></svg>" />
+    <style>
+      /* Shown by the HTML itself, before the game's code arrives; src/ui/boot.ts fades it out. */
+      #boot{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#57068c;color:#fff;font-family:system-ui,-apple-system,sans-serif;transition:opacity .4s}
+      #boot.done{opacity:0;pointer-events:none}
+      #boot svg{width:84px;height:84px;filter:drop-shadow(0 4px 0 #2e2a3a)}
+      #boot .t{font-size:22px;font-weight:700;letter-spacing:.5px}
+      #boot .bar{width:min(240px,60vw);height:12px;border:3px solid #2e2a3a;border-radius:10px;background:#3b0560;overflow:hidden}
+      #boot .fill{height:100%;width:8%;background:#ffd166;border-radius:6px;transition:width .25s}
+      #boot .fill.wait{animation:bootwait 1.6s ease-in-out infinite alternate}
+      @keyframes bootwait{from{width:6%}to{width:30%}}
+    </style>
   </head>
   <body>
+    <div id="boot" aria-label="Loading">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 52V30a18 18 0 0 1 36 0v22h-9V31a9 9 0 0 0-18 0v21z" fill="#fff" stroke="#2e2a3a" stroke-width="3"/></svg>
+      <div class="t">Survive the Square</div>
+      <div class="bar"><div class="fill wait"></div></div>
+    </div>
     <div id="game"></div>
     <div id="ui"></div>
     <script type="module" src="/src/main.ts"></script>

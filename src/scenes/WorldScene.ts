@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { bootProgress, bootDone } from '../ui/boot';
 import { BIKE_SPEED, REAL_WALK_SPEED, REAL_RUN_SPEED, S, WALK_SPEED, SPRINT_SPEED, PLAYER_RADIUS, INTERACT_RANGE, TIME_SCALE, COLORS, CHAR_SCALE } from '../config';
 import { MapRenderer, BenchSpot } from '../world/mapRenderer';
 import { Character, Look } from '../world/character';
@@ -110,6 +111,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   preload() {
+    // sprites are the first ~80% of the bar; drawing the park is the rest
+    this.load.on(Phaser.Loader.Events.PROGRESS, (v: number) => bootProgress(v * 0.8));
     preloadSprites(this);
   }
 
@@ -160,6 +163,9 @@ export class WorldScene extends Phaser.Scene {
     cam.startFollow(this.player.sprite, true, 0.12, 0.12, 0, 20);
     this.zoomLevel = this.clampZoom(this.defaultZoom() * save.settings.zoom);
     cam.setZoom(this.zoomLevel);
+    // paint the ground around the player now (with a margin for the camera catching up), the rest over the next frames
+    const vw = this.scale.width / this.zoomLevel + 600, vh = this.scale.height / this.zoomLevel + 600;
+    this.map.paintGround(new Phaser.Geom.Rectangle(this.player.x - vw / 2, this.player.y - vh / 2, vw, vh));
     this.scale.on('resize', () => {
       // phones rotate: re-derive the zoom for the new shape, keeping the player's zoom preference
       this.zoomLevel = this.clampZoom(this.defaultZoom() * save.settings.zoom);
@@ -209,6 +215,7 @@ export class WorldScene extends Phaser.Scene {
     document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && onHide());
 
     emit('world-ready');
+    this.game.events.once(Phaser.Core.Events.POST_RENDER, () => bootDone());
   }
 
   defaultZoom() {
