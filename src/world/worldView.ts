@@ -1,5 +1,6 @@
 import { save, persist, type WorldView } from '../game/state';
 import { toast } from '../ui/dom';
+import { scaleUiWithView } from '../ui/uiScale';
 import type { WorldScene, Npc } from '../scenes/WorldScene';
 import type { SubwayScene } from '../scenes/SubwayScene';
 import type { Pt } from './geometry';
@@ -59,6 +60,7 @@ export class WorldViews {
       world.events.off('destroy', dispose);
       this.closeStation?.();
       this.renderer?.dispose();
+      scaleUiWithView(false);
     };
     window.addEventListener('pagehide', releasePage);
     world.game.renderer.on('restorewebgl', restore);
@@ -152,6 +154,7 @@ export class WorldViews {
     if (this.renderer) this.renderer.element.hidden = !this.active || this.world.sys.isSleeping();
     // An alpha-zero camera still ticks its effects and receives pointer input.
     this.world.cameras.main.setAlpha(this.active ? 0 : 1);
+    scaleUiWithView(!!this.active);
     this.world.hud.setView(this.requested);
     this.rememberView();
   }

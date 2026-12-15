@@ -8,6 +8,7 @@ import type { StationRenderer } from '../worldView';
 import { Cutouts } from './actors';
 import { disposeScene } from './disposeScene';
 import { chevron, drawFade, projectPoint } from './overlay';
+import { uiZoom } from '../../ui/uiScale';
 import { addStation } from './stationArt';
 import { addSubwayFixtures } from './subwayFixtures';
 import { addSubwayTrain } from './subwayTrain';
@@ -115,20 +116,20 @@ export class ThreeStation implements StationRenderer {
     const { width } = this.station.scale;
     const p = this.project(ch.x, ch.y);
     if (p.x < -10 || p.x > width + 10) return;
-    const g = this.g;
+    const g = this.g, z = uiZoom();
     let y = p.y - p.scale * ch.height / S * actorScale - 6;
     const hero = ch === player ? p : this.project(player.x, player.y);
     if (ch === player) {
-      chevron(g, p.x, y + bob);
-      y -= 24;
+      chevron(g, p.x, y + bob, z);
+      y -= 24 * z;
     } else {
       if (Math.abs(p.x - hero.x) < 75 && Math.abs(ch.y - player.y) < 5) {
-        y = Math.min(y, hero.y - hero.scale * player.height / S * actorScale - 30);
+        y = Math.min(y, hero.y - hero.scale * player.height / S * actorScale - 30 * z);
       }
     }
     for (const label of [ch.tag, ch.bubble]) {
       if (!label?.visible) continue;
-      const k = label === ch.tag ? 1.38 : 1.58;
+      const k = (label === ch.tag ? 1.38 : 1.58) * z;
       const w = label.displayWidth * k, h = label.displayHeight * k;
       // Keep the swipe offer on the side away from the player, especially
       // in landscape where the player's entrance is just left of the seller.
@@ -136,17 +137,17 @@ export class ThreeStation implements StationRenderer {
       const x = THREE.MathUtils.clamp(p.x - w * anchor, 4, width - w - 4);
       g.save();
       g.beginPath();
-      g.roundRect(x, y - h, w, h, 7);
+      g.roundRect(x, y - h, w, h, 7 * z);
       g.clip();
       g.drawImage(label.canvas, x, y - h, w, h);
       g.restore();
-      y -= h + 4;
+      y -= h + 4 * z;
     }
   }
 
   private doors({ service: train, z }: TrainModel) {
     if (!train.isBoarding()) return;
-    const up = train.dir === 'up', g = this.g;
+    const up = train.dir === 'up', g = this.g, k = uiZoom();
     const { width } = this.station.scale;
     const middle = train.doorXs.reduce((a, b) =>
       Math.abs(b - this.camera.position.x) < Math.abs(a - this.camera.position.x) ? b : a);
@@ -154,18 +155,18 @@ export class ThreeStation implements StationRenderer {
       const { x, y } = this.project(dx, z, 2.78);
       if (x < 10 || x > width - 10) continue;
       // One direction label per train. At the other doors just point out the opening.
-      const label = dx === middle && x > 60 && x < width - 60;
-      const radius = label ? (up ? 44 : 55) : 12;
-      this.markers.push({ x, y, radius: radius + 6, at: [dx, train.trackY] });
+      const label = dx === middle && x > 60 * k && x < width - 60 * k;
+      const radius = (label ? (up ? 44 : 55) : 12) * k;
+      this.markers.push({ x, y, radius: radius + 6 * k, at: [dx, train.trackY] });
       g.fillStyle = '#135444';
       g.strokeStyle = '#dcffdf';
-      g.lineWidth = 2;
+      g.lineWidth = 2 * k;
       g.beginPath();
-      g.roundRect(x - radius, y - 12, radius * 2, 24, 12);
+      g.roundRect(x - radius, y - 12 * k, radius * 2, 24 * k, 12 * k);
       g.fill();
       g.stroke();
       g.fillStyle = '#fffef4';
-      g.font = '600 14px "Fredoka Variable", sans-serif';
+      g.font = `600 ${14 * k}px "Fredoka Variable", sans-serif`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText(up ? (label ? '▲ Uptown' : '▲') : (label ? '▼ Downtown' : '▼'), x, y);

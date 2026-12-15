@@ -3,6 +3,7 @@ import type Phaser from 'phaser';
 import { S } from '../../config';
 import type { WorldScene, Npc } from '../../scenes/WorldScene';
 import type { Direction } from '../worldView';
+import { uiZoom } from '../../ui/uiScale';
 
 interface ScreenPoint { x: number; y: number; scale: number }
 
@@ -54,13 +55,16 @@ export class Overlay {
   }
 
   private label(text: string, x: number, bottom: number, color: string, fg = '#2e2a3a') {
-    const g = this.g;
+    const g = this.g, k = uiZoom();
     g.font = '600 13px "Fredoka Variable", sans-serif';
     const width = Math.ceil(g.measureText(text).width) + 14;
-    x = THREE.MathUtils.clamp(x, width / 2 + 4, this.world.scale.width - width / 2 - 4);
+    x = THREE.MathUtils.clamp(x, width * k / 2 + 4, this.world.scale.width - width * k / 2 - 4);
+    g.save();
+    g.translate(x, bottom);
+    g.scale(k, k);
     g.fillStyle = color;
     g.beginPath();
-    g.roundRect(x - width / 2, bottom - 21, width, 21, 9);
+    g.roundRect(-width / 2, -21, width, 21, 9);
     g.strokeStyle = '#33213755';
     g.lineWidth = 2;
     g.stroke();
@@ -68,7 +72,8 @@ export class Overlay {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillStyle = fg;
-    g.fillText(text, x, bottom - 11);
+    g.fillText(text, 0, -11);
+    g.restore();
   }
 
   private character(npc: Npc, player: ScreenPoint) {
@@ -80,7 +85,7 @@ export class Overlay {
     if (p.scale <= 0 || p.x < 0 || p.x > width || p.y < 0 || p.y > height + p.scale * 8) return;
     if (def.talk) this.hits.set(npc, p);
     if (dist > 30) return;
-    const g = this.g;
+    const g = this.g, k = uiZoom();
     // Tuck the pianist's caption beside the instrument, out of the spray.
     const piano = def.id === 'piano' && p.x + 115 < width;
     const x = Math.round(p.x + (piano ? Math.min(72, 2.8 * p.scale) : 0));
@@ -94,10 +99,10 @@ export class Overlay {
     if ((ch.tag?.visible && dist < 14) || def.prop === 'kiosk' || def.prop === 'desk') {
       if (def.prop) this.label(def.sign ?? 'ALBERT', x, bottom, '#57068c', '#fff');
       else this.label(def.name, x, bottom, '#fffef5f5');
-      bottom -= 24;
+      bottom -= 24 * k;
     }
     if (ch.bubble?.visible) {
-      const { canvas, displayWidth: w, displayHeight: h } = ch.bubble;
+      const { canvas } = ch.bubble, w = ch.bubble.displayWidth * k, h = ch.bubble.displayHeight * k;
       g.drawImage(canvas, THREE.MathUtils.clamp(x - w / 2, 4, width - w - 4), bottom - h, w, h);
       bottom -= h + 3;
     }
@@ -111,14 +116,14 @@ export class Overlay {
 
   private marker(p: ScreenPoint, direction: Direction | null) {
     const { player, time, saveData } = this.world;
-    const g = this.g;
+    const g = this.g, k = uiZoom();
     const h = player.height / S * p.scale;
     if (player.bubble?.visible) {
-      const { canvas, displayWidth: w, displayHeight: h } = player.bubble;
-      g.drawImage(canvas, p.x - w / 2, p.y - player.height / S * p.scale - h - 26, w, h);
+      const { canvas } = player.bubble, w = player.bubble.displayWidth * k, h = player.bubble.displayHeight * k;
+      g.drawImage(canvas, p.x - w / 2, p.y - player.height / S * p.scale - h - 26 * k, w, h);
     }
     const bob = saveData.settings.reduceFlashing ? 0 : Math.sin(time.now / 250) * 3;
-    chevron(g, p.x, p.y - h - 8 + bob);
+    chevron(g, p.x, p.y - h - 8 + bob, k);
     if (!direction) return;
     const [x, z] = direction.target;
     const dx = x - player.x, dz = z - player.y;
@@ -173,9 +178,10 @@ export class Overlay {
   }
 }
 
-export function chevron(g: CanvasRenderingContext2D, x: number, y: number) {
+export function chevron(g: CanvasRenderingContext2D, x: number, y: number, scale = 1) {
   g.save();
   g.translate(x, y);
+  g.scale(scale, scale);
   g.beginPath();
   g.moveTo(-9, -10);
   g.lineTo(9, -10);
