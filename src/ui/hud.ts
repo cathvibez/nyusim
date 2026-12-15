@@ -1,9 +1,10 @@
 // Heads-up display: clock, money, stamina, objective, action button, phone, joystick.
 import { el, uiRoot, isTouch } from './dom';
 import { todoLeft, daysOn } from '../game/days';
-import { save, session, on, fmtDayClock, syncClockDay, persist, type WorldView } from '../game/state';
+import { save, session, on, fmtDayClock, persist, type WorldView } from '../game/state';
 
 export interface HudCallbacks {
+  onWait(): void;
   onAction(): void;
   onPhone(): void;
   onZoom(dir: 1 | -1): void;
@@ -19,6 +20,7 @@ export class Hud {
   private staminaFill = el('div', { className: 'stamina-fill' });
   private buffIcon = el('img', { className: 'px-icon buff-icon hidden', attrs: { src: 'sprites/item_halal_platter.png', alt: 'Halal buff', title: 'Fueled by Sami\'s halal' } });
   private objective = el('div', { className: 'hud-objective hidden' });
+  private waitBtn: HTMLButtonElement;
   private actionBtn: HTMLButtonElement;
   private prompt = el('div', { className: 'hud-prompt hidden' });
   readonly stick = { x: 0, y: 0 };
@@ -49,6 +51,8 @@ export class Hud {
     this.viewSwitch.addEventListener('keydown', (e) => {
       if (e.key === ' ' || e.key === 'Enter') e.stopPropagation();
     });
+    this.waitBtn = el('button', { className: 'hud-btn bench-wait hidden', text: isTouch() ? '⏳ Wait' : '⏳ Wait (T)', onClick: cb.onWait });
+    uiRoot.append(this.waitBtn);
     this.actionBtn = el('button', { className: 'action-btn hidden', text: 'E', onClick: cb.onAction });
     const pauseBtn = el('button', { className: 'hud-btn small pause-btn', html: '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><rect x="4" y="3" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="12" y="3" width="4" height="14" rx="1.2" fill="currentColor"/></svg>', attrs: { 'aria-label': 'Pause (Esc)', title: 'Pause (Esc)' }, onClick: cb.onPause });
     const mapBtn = el('button', { className: 'hud-btn map-btn', html: '<i class="hud-ico" aria-hidden="true">🗺️</i><span>Map</span>', attrs: { 'aria-label': 'Map and travel (M)', title: 'Map and travel (M)' }, onClick: cb.onMap });
@@ -74,6 +78,7 @@ export class Hud {
   private runBtn?: HTMLButtonElement;
 
   setView(view: WorldView, loading = false) {
+    uiRoot.classList.toggle('classic-light', view === 'classic');
     this.viewSwitch.setAttribute('aria-busy', String(loading));
     for (const button of this.viewSwitch.querySelectorAll('button')) {
       button.setAttribute('aria-pressed', String(button.dataset.view === view));
@@ -158,12 +163,24 @@ export class Hud {
   tick() {
     // self-heal: if a mini-game closed without restoring the HUD, bring the buttons back
     if (!session.busy && uiRoot.classList.contains('hud-hidden')) this.setVisible(true);
-    syncClockDay();
-    this.clockEl.textContent = fmtDayClock(session.clock);
+    const hour = session.clock / 60;
+    const icon = hour < 6 || hour >= 20 ? '🌙' : hour < 9 ? '🌅' : hour < 17 ? '☀️' : '🌇';
+    const clock = `${icon} ${fmtDayClock()}`;
+    if (this.clockEl.textContent !== clock) {
+      this.clockEl.textContent = clock;
+      const night = Math.min(1, Math.max(0, (hour - 18) / 3, (8 - hour) / 3));
+      const dusk = Math.max(0, 1 - Math.abs(hour - 18) / 2);
+      uiRoot.style.setProperty('--night', String(night * 0.48));
+      uiRoot.style.setProperty('--dusk', String(dusk * 0.22));
+    }
     this.staminaFill.style.width = `${Math.round(session.stamina * 100)}%`;
     const buffed = performance.now() < session.halalBuffUntil;
     this.staminaFill.classList.toggle('buffed', buffed);
     this.buffIcon.classList.toggle('hidden', !buffed);
+  }
+
+  setWaiting(visible: boolean) {
+    this.waitBtn.classList.toggle('hidden', !visible);
   }
 
   setPrompt(text: string | null) {

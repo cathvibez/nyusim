@@ -5,6 +5,7 @@
 //   Easy   "When the Saints Go Marching In" (traditional)
 //   Medium "Puttin' on the Ritz" (Irving Berlin, 1929; from the 1929 Irving Berlin Inc. edition)
 //   Hard   "Rhapsody in Blue" slow theme (George Gershwin, 1924; from Gershwin's solo-piano version)
+import { finishActivity, minutes, bedtime } from '../../game/activities';
 import { save, addMoney, persist, bumpFriend } from '../../game/state';
 import { el, modal, isTouch } from '../../ui/dom';
 import { openBigOpening, LINE, PART_OF, PARTS } from './bigOpening';
@@ -433,6 +434,7 @@ export function openJazzHands(onDone: () => void) {
   card.classList.add('jazz-card');
 
   const intro = () => {
+    if (bedtime()) { close(); return; }
     card.replaceChildren(
       el('div', { className: 'jz-brief' }, [
         el('img', { className: 'jz-pg', attrs: { src: 'sprites/portrait_piano_guy.png', alt: 'Piano Guy' } }),
@@ -456,7 +458,7 @@ export function openJazzHands(onDone: () => void) {
           el('span', { className: 'jz-best', text: locked ? '🎓 Prereq: Piano 101' : best ? `Best: ${best}` : 'Not played yet' }),
         ]);
       })),
-      el('p', { className: 'fine', text: '🔊 Sound on! Played live by your browser. All three tunes are public domain.' }),
+      el('p', { className: 'fine', text: `🎹 ${minutes.piano} min per performance · Sound on!` }),
       el('div', { className: 'btn-row' }, [
         el('button', { text: 'Maybe later', onClick: close }),
       ]),
@@ -527,7 +529,7 @@ export function openJazzHands(onDone: () => void) {
     card.replaceChildren(head,
       pg('"Ivory sent you? Ha. She still makes everyone do E♭ F G A B♭, huh. Okay. That’s the start of it. Let’s learn the whole line, one note at a time. No band, no pressure. Well, some pressure. Tourists are watching."'),
       steps,
-      el('div', { className: 'btn-row' }, [el('button', { className: 'primary', text: '🎼 Practice the opening ▶', onClick: practice }), back]),
+      el('div', { className: 'btn-row' }, [el('button', { className: 'primary', text: `🎼 Practice the opening · ${minutes.piano} min`, onClick: practice }), back]),
       codeRow(),
     );
   };
@@ -549,6 +551,7 @@ export function openJazzHands(onDone: () => void) {
       steps: [0, 1, 2, 3].map((p) => ({ say: say[p], notes: part(p), tags: part(p).map(() => PARTS[p]) })),
       onDone: () => {
         stopDrill?.(); stopDrill = null;
+        finishActivity('piano');
         finishPractice();
         unlockRhapsody();
         card.replaceChildren(
@@ -561,7 +564,7 @@ export function openJazzHands(onDone: () => void) {
           ]),
           el('p', { className: 'fine', text: '✅ Side quest complete: Prereq: Piano 101' }),
           el('div', { className: 'btn-row' }, [
-            el('button', { className: 'primary', text: 'Play Rhapsody in Blue ▶', onClick: rhapsodyModes }),
+            el('button', { className: 'primary', attrs: bedtime() ? { disabled: '' } : undefined, text: 'Play Rhapsody in Blue ▶', onClick: rhapsodyModes }),
             el('button', { text: 'Back to the setlist', onClick: intro }),
           ]),
         );
@@ -772,6 +775,7 @@ export function openJazzHands(onDone: () => void) {
     const acc = (perfect + good * 0.6) / total;
     const grade = acc > 0.92 ? 'S' : acc > 0.8 ? 'A' : acc > 0.62 ? 'B' : acc > 0.4 ? 'C' : 'D';
     const tips = Math.round(acc * acc * 16 + Math.min(maxCombo, 40) / 8);
+    finishActivity('piano');
     addMoney(tips);
     save.piano.runs += 1;
     save.piano.bestScore = Math.max(save.piano.bestScore, Math.round(score));
@@ -795,7 +799,7 @@ export function openJazzHands(onDone: () => void) {
       ]),
       el('p', { className: 'fine', text: `${song.title} · best score: ${save.piano.songs?.[song.id] ?? 0}` }),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', text: 'Play it again', onClick: start }),
+        el('button', { className: 'primary', attrs: bedtime() ? { disabled: '' } : undefined, text: 'Play it again', onClick: start }),
         el('button', { text: 'Pick another song', onClick: intro }),
         el('button', { text: 'Back to the park', onClick: close }),
       ]),

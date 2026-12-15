@@ -2,6 +2,7 @@
 // Each round: the "real" celebrity poster flashes for a few seconds, then hides. Five contestants
 // step up; pick the true look-alike and bet on your call. Celebrities are fictional parodies,
 // drawn as procedural pixel portraits (no real likenesses).
+import { finishActivity, minutes, bedtime } from '../../game/activities';
 import { save, addMoney, persist } from '../../game/state';
 import { el, modal } from '../../ui/dom';
 
@@ -164,7 +165,7 @@ export function openLookalike(onDone: () => void) {
       ]),
       el('p', { className: 'fine', text: 'All celebrities are fictional parodies. Any resemblance is the whole joke.' }),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', text: 'Take the judge\'s chair ▶', onClick: nextRound }),
+        el('button', { className: 'primary', text: `Take the judge’s chair · ${minutes.judging} min`, onClick: nextRound }),
         el('button', { text: 'Not today', onClick: close }),
       ]),
     );
@@ -273,6 +274,7 @@ export function openLookalike(onDone: () => void) {
 
   const finish = () => {
     inPlay = false;
+    finishActivity('judging');
     save.lookalike.runs += 1;
     save.lookalike.bestCorrect = Math.max(save.lookalike.bestCorrect, correct);
     save.lookalike.net += net;
@@ -287,7 +289,7 @@ export function openLookalike(onDone: () => void) {
         stat('Correct', `${correct}/${ROUNDS}`), stat('Net winnings', `${net >= 0 ? '+' : '−'}$${Math.abs(net)}`), stat('Best ever', `${save.lookalike.bestCorrect}/${ROUNDS}`),
       ]),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', text: 'Judge again', onClick: () => { round = 0; net = 0; correct = 0; results.length = 0; used.clear(); nextRound(); } }),
+        el('button', { className: 'primary', attrs: bedtime() ? { disabled: '' } : undefined, text: 'Judge again', onClick: () => { round = 0; net = 0; correct = 0; results.length = 0; used.clear(); nextRound(); } }),
         el('button', { text: 'Back to the park', onClick: close }),
       ]),
     );

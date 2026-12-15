@@ -1,6 +1,7 @@
 // Mini-game: Next Class, the arcade dash.
 // A 30–40 second lane runner up a Washington Square path to your building, then the
 // door gauntlet: ID tap (Reggie at Silver / Bobst turnstile) and elevator vs. stairs.
+import { finishActivity, minutes, bedtime } from '../../game/activities';
 import { save, session, addMoney, persist, fmtClock, bumpFriend } from '../../game/state';
 import { el, modal, isTouch } from '../../ui/dom';
 
@@ -23,7 +24,7 @@ const TRACK = 1050; // units to the door
 const BASE_SPEED = 34; // units per real second
 const SPRINT_SPEED = 60;
 const BOOST_SPEED = 68;
-const GAME_PER_REAL = 3; // game seconds per real second (same as the world clock)
+const GAME_PER_REAL = 3; // game seconds per real second (independent arcade timer)
 const PX = 6; // pixels per unit on screen
 
 type ObKind = 'tourist' | 'tiktok' | 'pigeons' | 'bike' | 'steam' | 'coffee' | 'halal';
@@ -91,7 +92,7 @@ export function openClassDash(onDone: () => void) {
   const runAllot = (TRACK / BASE_SPEED) * GAME_PER_REAL; // beatable without sprinting if you dodge well
   const gateAllot = (route.gate !== 'none' ? 12 : 0) + route.floor * 7;
   const allotted = Math.round(runAllot + gateAllot + 12);
-  const classStart = Math.ceil((session.clock + 1) / 60) * 60; // next :00
+  const classStart = session.clock + allotted / 60;
   const startClock = classStart - allotted / 60;
   let gameSec = 0; // game seconds elapsed
 
@@ -125,7 +126,7 @@ export function openClassDash(onDone: () => void) {
         el('div', { className: 'dash-notif' }, [
           el('b', { text: '📅 Calendar · now' }),
           el('div', { text: `${route.course}` }),
-          el('div', { className: 'fine', text: `${route.room} · starts ${fmtClock(classStart)}` }),
+          el('div', { className: 'fine', text: `${route.room} · starts ${fmtClock(classStart)} · ${minutes.class} min` }),
         ]),
         el('h2', { text: `It's ${fmtClock(startClock)}. RUN.` }),
         el('p', { html: `You have <b>${fmtLeft(allotted)}</b> to get to <b>${route.to}</b>${route.floor ? `, floor ${route.floor}` : ''}.` }),
@@ -475,7 +476,7 @@ export function openClassDash(onDone: () => void) {
     inPlay = false;
     const spare = timeLeft();
     const onTime = spare >= 0;
-    session.clock = startClock + gameSec / 60;
+    finishActivity('class');
     save.race.runs++;
     let reward = 0;
     if (onTime) {
@@ -505,7 +506,7 @@ export function openClassDash(onDone: () => void) {
       ]),
       el('p', { className: 'fine', text: onTime ? (hits === 0 ? 'Flawless run bonus +$2.' : 'Fewer collisions and more spare time = more money.') : 'Tip: run in open stretches, save stamina for the end, grab ☕.' }),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', text: 'Another class', onClick: () => { close(); setTimeout(() => window.dispatchEvent(new CustomEvent('nyusim:race')), 250); } }),
+        el('button', { className: 'primary', attrs: bedtime() ? { disabled: '' } : undefined, text: 'Another class', onClick: () => { close(); setTimeout(() => window.dispatchEvent(new CustomEvent('nyusim:race')), 250); } }),
         el('button', { text: 'Back to the Square', onClick: close }),
       ]),
     );

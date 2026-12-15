@@ -1,6 +1,6 @@
 // Contacts: people in the Square give you their number once they like you.
 // Saved numbers live in the phone's 📇 Contacts app, along with the texts they send.
-import { save, session, persist } from './state';
+import { save, session, calendarMinutes, persist } from './state';
 import { toast } from '../ui/dom';
 import { PHOTO_SPOTS, hasPhoto } from '../content/photos';
 
@@ -58,7 +58,7 @@ export function declineOffer(id: ContactId, friendship: number) { cs().offered[i
 
 export function saveNumber(id: ContactId) {
   if (hasNumber(id)) return;
-  cs().saved[id] = session.clock;
+  cs().saved[id] = calendarMinutes();
   persist();
   toast(`📇 Saved ${CONTACT_INFO[id].name}`, 'good');
   const hello = WELCOME[id]();
@@ -90,14 +90,14 @@ const HINTS: { id: string; from: ContactId; when: () => boolean; text: string }[
   },
   {
     id: 'dad_dumbo', from: 'tourist', text: 'We made it to DUMBO! Took the F train from W 4 St. Get the bridge shot on Washington St!!',
-    when: () => !hasPhoto('dumbo') && session.clock - (cs().saved.tourist ?? Infinity) >= 90,
+    when: () => !hasPhoto('dumbo') && calendarMinutes() - (cs().saved.tourist ?? Infinity) >= 90,
   },
 ];
 
 let lastCheck = -1;
 /** Call every frame; it only looks once per in-game minute. */
 export function checkContactTexts() {
-  const minute = Math.floor(session.clock);
+  const minute = Math.floor(calendarMinutes());
   if (minute === lastCheck) return;
   lastCheck = minute;
   if (!save.contacts || unreadCount() > 0) return;

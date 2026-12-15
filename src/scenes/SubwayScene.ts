@@ -7,7 +7,7 @@ import { S, WALK_SPEED, SPRINT_SPEED, COLORS } from '../config';
 import { Character, Look } from '../world/character';
 import { STUDENT_SHEETS } from '../world/sprites';
 import { ensureBenchTextures, BENCH_TEX_H } from '../world/benchArt';
-import { save, session, addMoney, persist, fmtDayClock, syncClockDay, on } from '../game/state';
+import { save, session, addMoney, persist, fmtDayClock, advanceMinutes, on } from '../game/state';
 import { FARE, sub, giveCard, cardShortLabel } from '../game/subway';
 import { LINES, LINE_BY_ID, LineId, SubwayDir, routeOutcome, returnOutcome } from '../minigames/subway/subwayData';
 import { openTurnstileModal, openSwipeGuyModal, openMachineModal, openCountdownModal, openDumboModal, TrainStatus } from '../minigames/subway/subway';
@@ -1154,8 +1154,7 @@ export class SubwayScene extends Phaser.Scene {
   }
 
   private onCutsceneDone(outcome: ReturnType<typeof routeOutcome>) {
-    session.clock += outcome.min;
-    syncClockDay();
+    advanceMinutes(outcome.min);
     persist();
 
     if (outcome.ok) {
@@ -1170,16 +1169,14 @@ export class SubwayScene extends Phaser.Scene {
               outcome: returnOutcome(outcome.line),
               quick: true,
               onComplete: () => {
-                session.clock += minutes;
-                syncClockDay();
+                advanceMinutes(minutes);
                 persist();
                 this.finishAndReturnToWorld(`🚇 Back at W 4 St · ${note}`);
               },
             };
             this.scene.launch('subway-cutscene', ret);
           } else {
-            session.clock += minutes;
-            syncClockDay();
+            advanceMinutes(minutes);
             persist();
             this.finishAndReturnToWorld(`🌉 Back at W 4 St · ${note}`);
           }
@@ -1311,7 +1308,6 @@ export class SubwayScene extends Phaser.Scene {
       try { views.station.render(); }
       catch (error) { views.fallback(error); }
     } else this.drawLocator();
-    syncClockDay();
     if (this.clockEl) this.clockEl.textContent = fmtDayClock(session.clock);
   }
 

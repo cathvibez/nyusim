@@ -1,5 +1,6 @@
 // Mini-game: Squirrel Whisperer. Toss a nut when the squirrel's nerves are calm to tame it,
 // and fill out the Squirrel Dex. Rarer squirrels are twitchier (faster meter, smaller sweet spot).
+import { finishActivity, minutes, bedtime } from '../../game/activities';
 import { save, persist, addMoney, bumpFriend } from '../../game/state';
 import { el, modal, isTouch } from '../../ui/dom';
 
@@ -55,7 +56,7 @@ export function openSquirrelWhisperer(done: () => void) {
       dex(),
       el('div', { className: 'btn-row' }, [
         el('button', { className: 'btn', text: 'Maybe later', onClick: close }),
-        el('button', { className: 'btn primary', text: '🥜 Grab the peanuts', onClick: start }),
+        el('button', { className: 'btn primary', text: `🥜 Grab the peanuts · ${minutes.squirrels} min`, onClick: start }),
       ]),
     );
   };
@@ -141,6 +142,7 @@ export function openSquirrelWhisperer(done: () => void) {
     cleanup();
     save.squirrel.whisperRuns += 1;
     save.squirrel.bestTamed = Math.max(save.squirrel.bestTamed, tamed);
+    finishActivity('squirrels');
     addMoney(earned);
     if (tamed >= 5) bumpFriend('hazel');
     persist();
@@ -152,7 +154,7 @@ export function openSquirrelWhisperer(done: () => void) {
       dex(),
       el('div', { className: 'btn-row' }, [
         el('button', { className: 'btn', text: 'Done', onClick: close }),
-        el('button', { className: 'btn primary', text: '🥜 Another bag ($0)', onClick: start }),
+        el('button', { className: 'btn primary', attrs: bedtime() ? { disabled: '' } : undefined, text: '🥜 Another bag ($0)', onClick: start }),
       ]),
     );
   }

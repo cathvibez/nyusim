@@ -1,8 +1,8 @@
-// Orientation Week must-dos, on top of the day system in game/state.ts (day counter, start-of-day
-// snapshot, Redo Day, 8:00 AM mornings). Only runs when the dayRetry feature is on (game/features.ts).
-// At midnight, or when you sleep at Goddard Hall: unfinished must-dos replay the day from its
-// start (redoDay + back to where you stood); otherwise the next day starts (advanceToNextDay).
-import { save, session, persist, emit, on, currentDay, redoDay, advanceToNextDay, snapshotDayStart, setMidnightGuard } from './state';
+// Daily recap and sleep are always available. Only the optional Orientation Week
+// preview checks unfinished tasks and can require replaying a day.
+import { save, session, persist, emit, on, currentDay, redoDay, advanceToNextDay, snapshotDayStart, dailyStats } from './state';
+import { MIDNIGHT } from '../config';
+import { showRecap } from '../ui/dayCycle';
 import { say, endTalk } from '../ui/dialogue';
 import { METRICS } from './reminders';
 import { TASKS, DayTask } from '../content/days';
@@ -10,7 +10,6 @@ import { feature, featureMode } from './features';
 import { el, modal, toast } from '../ui/dom';
 
 type Pt = [number, number];
-const MIDNIGHT = 24 * 60;
 
 export const daysOn = () => feature('dayRetry');
 
@@ -73,7 +72,8 @@ const YOU = { name: 'You', color: '#57068c', emoji: '🙂', portrait: 'sprites/p
 
 /** Pause menu "Start Day N+1" with the switch on: same check as going to bed at Goddard. */
 export async function askToEndDay() {
-  if (!daysOn() || ending) return;
+  if (ending) return;
+  if (!daysOn()) { endDay(true); return; }
   const warn = sleepWarning();
   if (warn) {
     const c = await say(YOU, warn, [`Sleep anyway (redo Day ${currentDay()})`, 'Not yet']);
@@ -84,15 +84,16 @@ export async function askToEndDay() {
 }
 
 let ending = false;
-let warnedDay = 0;
+let wakeUp: () => void = () => {};
 let teleport: (p: Pt) => void = () => {};
 let rememberSpot: () => void = () => {};
 
 /** Call once the world has restored the clock and the player's spot. */
-export function initDays(hooks: { teleport: (p: Pt) => void; rememberSpot: () => void }) {
-  if (!daysOn()) return;
+export function initDays(hooks: { wakeUp: () => void; teleport: (p: Pt) => void; rememberSpot: () => void }) {
+  wakeUp = hooks.wakeUp;
   teleport = hooks.teleport;
   rememberSpot = hooks.rememberSpot;
+  if (!daysOn()) return;
   if (featureMode('dayRetry') === 'demo') {
     // test mode: it's 11:30 PM, so you can watch the day end within minutes
     session.clock = 23 * 60 + 30;
@@ -103,75 +104,68 @@ export function initDays(hooks: { teleport: (p: Pt) => void; rememberSpot: () =>
   if (save.dayTasks?.day !== currentDay()) captureDayTasks();
   on('day-changed', () => captureDayTasks());
   on('day-redo', () => restoreDayTasks());
-  setMidnightGuard(() => {
-    endDay();
-    return true; // hold the rollover until the player picks an option
-  });
   if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__days = { end: () => { session.clock = MIDNIGHT; }, mustDos, unfinishedToday, todoLeft, save, setStoryFlag };
 }
 
 /** Call every frame while the player is free to move. */
 export function checkDay() {
-  if (!daysOn() || ending) return;
-  const day = currentDay();
-  if (warnedDay === day || session.clock < MIDNIGHT - 60) return;
-  const left = unfinishedToday();
-  if (!left.length) return;
-  warnedDay = day;
-  toast(`⏰ 11 PM. ${todoLine(left[0])}`, 'info', 8000);
+  if (ending) return;
+  if (session.clock >= MIDNIGHT) { endDay(); return; }
+  const stats = dailyStats();
+  if (session.clock >= MIDNIGHT - 30 && stats.warning < 2) {
+    stats.warning = 2;
+    toast('🌙 Half an hour until bedtime.', 'info', 4500);
+  } else if (session.clock >= 22 * 60 && !stats.warning) {
+    stats.warning = 1;
+    toast('🌙 Getting late. Head to Goddard Hall whenever you’re ready.', 'info', 5000);
+  }
 }
 
 /** Sleep at your dorm (Goddard Hall): ends the day now. */
 export function goToSleep() {
-  if (daysOn()) endDay();
+  endDay();
 }
 
 const todoLine = (t: DayTask) => t.todo ?? `Wait, I still have to: ${t.text}.`;
 
 /** What you think at Goddard if you try to sleep with must-dos left (null if nothing is left). */
 export function sleepWarning(): string | null {
+  if (!daysOn()) return null;
   const left = unfinishedToday();
   return left.length ? todoLine(left[0]) : null;
 }
 
-function endDay() {
+function endDay(canCancel = false) {
   if (ending) return;
   ending = true;
   session.busy = true;
-  if (session.clock >= MIDNIGHT) session.clock = MIDNIGHT - 1; // 11:59 PM while the card is up
+  const release = () => { session.busy = false; ending = false; };
+  if (!daysOn() || !unfinishedToday().length) {
+    showRecap(() => {
+      wakeUp();
+      rememberSpot();
+      const nd = advanceToNextDay();
+      release();
+      const expired = save.subway?.card?.unlimitedEndDay === nd - 1;
+      toast(`☀️ Good morning! Day ${nd}${expired ? ' · 7-Day Unlimited expired' : ''}`, 'good', 3400);
+    }, canCancel ? release : undefined);
+    return;
+  }
   const day = currentDay();
   const left = unfinishedToday();
   const m = modal('day-end', () => {});
-  const done = (msg: string) => {
-    m.close();
-    session.busy = false;
-    ending = false;
-    emit('todo');
-    toast(msg, 'good', 3400);
-  };
-  m.card.append(el('div', { className: 'day-end-badge', text: '🌙' }));
-  if (left.length) {
-    m.card.append(
-      el('h2', { text: 'Not quite yet…' }),
-      ...missedLines(left).map((line) => el('p', { className: 'day-end-line', text: line })),
-      el('div', { className: 'btn-row' }, [el('button', { className: 'primary', text: `Redo Day ${day}`, onClick: () => {
-        const snap = redoDay();
-        if (snap.spot) teleport([snap.spot.x, snap.spot.y]);
-        rememberSpot();
-        persist();
-        warnedDay = 0;
-        done(`🔄 Day ${day}, take two`);
-      } })]),
-    );
-  } else {
-    m.card.append(
-      el('h2', { text: `Day ${day} done` }),
-      el('p', { text: 'You crash in your Goddard Hall bunk.' }),
-      el('div', { className: 'btn-row' }, [el('button', { className: 'primary', text: `Start Day ${day + 1} →`, onClick: () => {
-        rememberSpot();
-        const nd = advanceToNextDay();
-        done(`☀️ Good morning! Day ${nd}`);
-      } })]),
-    );
-  }
+  m.card.append(
+    el('div', { className: 'day-end-badge', text: '🌙' }),
+    el('h2', { text: 'Not quite yet…' }),
+    ...missedLines(left).map(line => el('p', { className: 'day-end-line', text: line })),
+    el('button', { className: 'primary', text: `Redo Day ${day}`, onClick: () => {
+      const snap = redoDay();
+      if (snap.spot) teleport([snap.spot.x, snap.spot.y]);
+      rememberSpot();
+      m.close();
+      release();
+      emit('todo');
+      toast(`🔄 Day ${day}, take two`, 'good', 3400);
+    } }),
+  );
 }

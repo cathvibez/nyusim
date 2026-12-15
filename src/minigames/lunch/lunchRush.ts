@@ -2,6 +2,7 @@
 // Customers arrive at intervals and visibly queue up at the window.
 // Scoop sizzling food from recessed hotel pans (Chicken + Lamb = Combo), squeeze countertop bottles,
 // grab drinks from the ice chest, and count bills & quarters right in the integrated counter drawer.
+import { finishActivity, minutes, bedtime } from '../../game/activities';
 import { save, addMoney, persist, bumpFriend } from '../../game/state';
 import { el, modal } from '../../ui/dom';
 
@@ -461,7 +462,7 @@ export function openLunchRush(onDone: () => void) {
         el('span', { className: 'lr-mini-badge', text: '🚫 No Dining Dollars' }),
       ]),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', text: 'Open the window ▶', onClick: start }),
+        el('button', { className: 'primary', text: `Open the window · ${minutes.shift} min`, onClick: start }),
         el('button', { text: 'Not today', onClick: close }),
       ]),
     );
@@ -1004,6 +1005,7 @@ export function openLunchRush(onDone: () => void) {
   const finish = () => {
     running = false;
     const earned = Math.max(0, Math.round(tips * 100) / 100);
+    finishActivity('shift');
     addMoney(earned);
     save.lunch.runs += 1;
     save.lunch.bestTips = Math.max(save.lunch.bestTips, earned);
@@ -1022,7 +1024,7 @@ export function openLunchRush(onDone: () => void) {
       ]),
       el('p', { className: 'fine', text: `Best shift: $${save.lunch.bestTips.toFixed(2)}` }),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', text: 'Another shift', onClick: () => { reset(); start(); } }),
+        el('button', { className: 'primary', attrs: bedtime() ? { disabled: '' } : undefined, text: 'Another shift', onClick: () => { reset(); start(); } }),
         el('button', { text: 'Back to park', onClick: close }),
       ]),
     );

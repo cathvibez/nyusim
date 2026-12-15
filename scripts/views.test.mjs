@@ -194,3 +194,103 @@ test('the playground cycles the light and links into the selected view', async t
   await page.locator('.play-link').click();
   await ready(page, 'perspective');
 });
+
+test('bench waiting, dorm sleep and reloading share one day across views', async t => {
+  const page = await newPage(t, { viewport: { width: 375, height: 790 }, hasTouch: true });
+  await page.goto(url);
+  await ready(page, 'classic');
+  await enter(page);
+  const clock = page.locator('.hud-clock');
+  assert.match(await clock.innerText(), /Day 1 · 8:0\d AM/);
+  await page.evaluate(() => {
+    const world = window.__game.scene.keys.world;
+    const { x, y } = world.map.benchSpots[1];
+    world.teleportPlayer([x, y]);
+  });
+  await page.locator('.hud-prompt').filter({ hasText: 'Sit on bench' }).waitFor();
+  await page.locator('.action-btn').tap();
+  await page.locator('.bench-wait').tap();
+  await page.getByText(/Sunset · 6:00 PM/).tap();
+  await clock.filter({ hasText: /6:0\d PM/ }).waitFor();
+  await page.locator('[data-view=perspective]').tap();
+  await ready(page, 'perspective');
+  await page.locator('.hud-prompt').filter({ hasText: 'Stand up' }).waitFor();
+  await page.locator('.action-btn').tap();
+  await page.locator('.map-btn').tap();
+  const time = () => page.evaluate(() => window.__game.scene.keys.world.saveData.spot.clock);
+  const paused = await time();
+  await page.waitForTimeout(350);
+  assert.equal(await time(), paused);
+  await page.locator('.wm-pin[aria-label="Goddard Hall"]').tap();
+  await page.getByText('Citi Bike', { exact: true }).tap();
+  await page.locator('.hud-prompt').filter({ hasText: 'Sleep at' }).waitFor();
+  await page.locator('.action-btn').tap();
+  await page.getByText('Sleep 💤').tap();
+  await page.getByText('Sleep until 8 AM · Day 2').tap();
+  await clock.filter({ hasText: /Day 2 · 8:0\d AM/ }).waitFor();
+  await page.reload();
+  await ready(page, 'perspective');
+  assert.match(await clock.innerText(), /Day 2 · 8:0\d AM/);
+  assert.equal(await page.evaluate(() => window.__game.scene.keys.world.saveData.dayStart.clock), 480);
+});
+
+test('midnight waits for the player and carries a legacy wallet and pass into morning', async t => {
+  const page = await newPage(t);
+  await page.addInitScript(() => {
+    localStorage.setItem('nyusim.save.v1', JSON.stringify({
+      seenIntro: true, day: 4, mapV: 2, money: 17.25, spot: { x: 369, y: 147, clock: 1439.9 },
+      subway: { card: { from: 'machine', balance: 4, unlimitedStartDay: 1, unlimitedEndDay: 7 } },
+      reminders: [{ id: 'test', text: 'Call home', done: false, due: 1450 }],
+    }));
+  });
+  await page.goto(url);
+  await ready(page, 'classic');
+  await page.getByText('Sleep until 8 AM · Day 5').waitFor();
+  assert.equal(await page.locator('.day-end').count(), 1);
+  assert.equal(await page.locator('.day-end').getByText('Stay up').count(), 0);
+  await page.keyboard.press('Enter');
+  await page.locator('.hud-clock').filter({ hasText: /Day 5 · 8:0\d AM/ }).waitFor();
+  const save = await page.evaluate(() => window.__game.scene.keys.world.saveData);
+  assert.equal(save.dayStart.money, 17.25);
+  assert.equal(save.dayStart.card.unlimitedEndDay, 7);
+  assert.equal(save.reminders[0].pinged, true);
+});
+
+test('a meal charges once at confirmation and Redo Day restores the morning', async t => {
+  const page = await newPage(t);
+  await page.goto(url);
+  await ready(page, 'classic');
+  await enter(page);
+  await page.evaluate(() => {
+    const world = window.__game.scene.keys.world;
+    world.saveData.settings.textSpeed = 'instant';
+    const { x, y } = world.npcs.find(n => n.def.id === 'halal').ch;
+    world.teleportPlayer([x, y]);
+  });
+  await page.locator('.hud-prompt').filter({ hasText: 'Sami' }).waitFor();
+  await page.keyboard.press('e');
+  const walletAndTime = () => page.evaluate(() => {
+    const save = window.__game.scene.keys.world.saveData;
+    return [save.money, save.spot.clock];
+  });
+  const before = await walletAndTime();
+  await page.getByText(/Chicken over rice/).click();
+  await page.getByText(/White sauce only/).click();
+  await page.getByText(/15 min.*31.00 left/).waitFor();
+  assert.deepEqual(await walletAndTime(), before);
+  await page.getByText(/Pay and eat/).click();
+  await page.locator('.dlg-next').waitFor();
+  assert.deepEqual(await walletAndTime(), [31, before[1] + 15]);
+  await page.locator('.dlg-next').click();
+  await page.locator('.pause-btn').click();
+  await page.getByText(/Start Day 2/).click();
+  await page.locator('.day-stat').filter({ hasText: 'Spent' }).getByText('$9.00').waitFor();
+  await page.getByText('Stay up').click();
+  await page.locator('.pause-btn').click();
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByText(/Redo Day 1/).click();
+  await page.locator('.hud-clock').filter({ hasText: /8:00 AM/ }).waitFor();
+  const [wallet, clock] = await walletAndTime();
+  assert.equal(wallet, 40);
+  assert.ok(clock >= 480 && clock < 481);
+});

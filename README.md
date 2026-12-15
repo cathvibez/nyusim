@@ -30,6 +30,12 @@ Open **Map** and pick a destination to compare travel times on foot, running or 
 - **At W 4 St station**, look for the green globe lamps. Your view follows you underground. Get through the turnstiles, check the arrivals board and walk or tap through an open train door to hunt for your DUMBO photo.
 - **On the phone**, try **Next Class** for a race against the clock or **Albert** for registration day. The Bobst computer also runs Albert.
 
+### A day in the Square
+
+New games start at 8 AM. Exploring until midnight takes about 25 real minutes, with sunset around minute 16. Conversations, the phone, the map and pause menu stop the clock. Travel and completed activities have their own time costs.
+
+Sit on a park bench and choose **Wait** (T) to watch the light change until noon, sunset or night. Choose **Goddard Hall** on the map to sleep early, or use **Pause → Start Day**. At midnight, finish your active game or trip, review your day and wake up outside Goddard at 8 AM. Your wallet, MetroCard and unfinished reminders carry over.
+
 Progress saves automatically in this browser's local storage. Reload to resume. **Pause → Redo Day** restores the day's starting clock, wallet and MetroCard. **Phone → Settings → Reset save data** erases the whole save.
 
 ## Run locally

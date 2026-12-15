@@ -1,6 +1,7 @@
 // Mini-game 1: the Albert course registration rush.
 // Plan a cart → survive Duo → wait for 9:00:00 → check boxes, Enroll, Finish Enrolling
 // while seats evaporate, the wheel spins, and the group chat melts down.
+import { finishActivity, minutes } from '../../game/activities';
 import { CATALOG, Course, conflicts, fmtTime, GROUP_CHAT } from '../../content/courses';
 import { save, addMoney, persist } from '../../game/state';
 import { el, modal } from '../../ui/dom';
@@ -153,7 +154,7 @@ export function openAlbert(onDone: () => void) {
         el('h2', { text: 'NYU Login' }),
         el('input', { attrs: { value: 'abc1234', 'aria-label': 'NetID', readonly: 'true' } }),
         el('input', { attrs: { value: '••••••••••', type: 'text', 'aria-label': 'Password', readonly: 'true' } }),
-        el('button', { className: 'alb-btn primary', text: 'Log in', onClick: () => { afterDuo = 'cart'; screen = 'duo'; render(); } }),
+        el('button', { className: 'alb-btn primary', text: `Log in · ${minutes.registration} min`, onClick: () => { afterDuo = 'cart'; screen = 'duo'; render(); } }),
       ]),
     );
   }
@@ -326,6 +327,7 @@ export function openAlbert(onDone: () => void) {
 
     if (!(card as HTMLElement).dataset.scored) {
       (card as HTMLElement).dataset.scored = '1';
+      finishActivity('registration');
       save.albert.runs++;
       if (score > save.albert.bestScore) {
         save.albert.bestScore = score;

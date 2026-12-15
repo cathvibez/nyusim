@@ -1,8 +1,9 @@
 // Piano 101 ("MPAP-UE 1601: Keyboard for the Terrified"), Steinhardt, Pless Hall.
 // The first step of the Rhapsody side quest. A short, no-fail lesson on the on-screen piano.
 // The course and Prof. Ivory are fictional.
+import { finishActivity, minutes } from '../../game/activities';
 import { el, isTouch, modal, toast } from '../../ui/dom';
-import { session, persist } from '../../game/state';
+import { persist } from '../../game/state';
 import { finishClass } from '../../game/pianoQuest';
 import { runDrill } from './drill';
 
@@ -18,7 +19,7 @@ export function openPianoClass(onDone: () => void) {
     el('div', { className: 'class-head' }, [
       el('span', { className: 'class-code', text: 'MPAP-UE 1601 · 2 credits' }),
       el('h2', { text: '🎹 Keyboard for the Terrified' }),
-      el('p', { className: 'fine', text: 'Steinhardt · Pless Hall, piano lab · class runs 50 minutes' }),
+      el('p', { className: 'fine', text: `Steinhardt · Pless Hall, piano lab · class runs ${minutes.class} minutes` }),
     ]),
     el('p', { html: `<b>${PROF}:</b> "Welcome. Phones away. Yes, that includes you, filming this for your close friends story. Today we learn where the notes live. Nobody fails Piano 101. People have tried."` }),
     el('ul', { className: 'lr-rules' }, [
@@ -55,14 +56,14 @@ export function openPianoClass(onDone: () => void) {
 
   function finished() {
     stop?.(); stop = null;
-    session.clock += 50;
+    finishActivity('class');
     finishClass();
     persist();
     toast('✅ Piano 101: passed. 2 credits of confidence.', 'good', 3600);
     card.replaceChildren(
       el('h2', { text: '🎓 Class dismissed' }),
       el('p', { html: `<b>${PROF}:</b> "That last line? E♭ F G A B♭? That’s the top of the run in <i>Rhapsody in Blue</i>. Gershwin. Homework: practice it. Not on the subway pole. On a piano. I hear there’s one by the fountain."` }),
-      el('p', { className: 'fine', text: '50 minutes later... Next: practice the opening at Piano Guy’s piano.' }),
+      el('p', { className: 'fine', text: `${minutes.class} minutes later… Practice the opening at Piano Guy’s piano.` }),
       el('div', { className: 'btn-row' }, [el('button', { className: 'primary', text: 'Head out', onClick: close })]),
     );
   }

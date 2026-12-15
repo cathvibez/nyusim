@@ -1,5 +1,6 @@
 // Mini-game: AirPod Heist. A squirrel steals Ari's AirPods; chase it through the park.
 // Runs in the open world: the squirrel darts tree to tree, and you have to sprint to catch it.
+import { finishActivity } from '../../game/activities';
 import Phaser from 'phaser';
 import type { WorldScene } from '../../scenes/WorldScene';
 import { S } from '../../config';
@@ -103,6 +104,10 @@ export class SquirrelHeist {
     );
   }
 
+  cancel() {
+    if (this.active) this.cleanup();
+  }
+
   private cleanup() {
     this.active = false;
     this.img?.destroy();
@@ -115,6 +120,7 @@ export class SquirrelHeist {
   private async win() {
     const time = this.t;
     this.cleanup();
+    finishActivity('squirrels');
     save.squirrel.heistWins += 1;
     save.squirrel.heistBest = save.squirrel.heistBest ? Math.min(save.squirrel.heistBest, time) : time;
     addMoney(8);
@@ -127,6 +133,7 @@ export class SquirrelHeist {
 
   private async lose() {
     this.cleanup();
+    finishActivity('squirrels');
     persist();
     await say(ARI, 'It went up the tree. It has my AirPods. It is, as we speak, listening to my true-crime podcast.', ['Sorry, Ari...']);
     endTalk();

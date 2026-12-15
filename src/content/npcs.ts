@@ -1,5 +1,6 @@
 // Content: who lives in the Square, where they stand, and what they say.
 // Dialogue scripts are async functions so branching reads top-to-bottom.
+import { finishActivity, minutes } from '../game/activities';
 import type { Look, Art } from '../world/character';
 import type { Pt } from '../world/geometry';
 import { say, endTalk, Speaker } from '../ui/dialogue';
@@ -182,6 +183,9 @@ async function halalTalk(h: GameHooks) {
       return;
     }
     const sauce = await say(s, 'White sauce, hot sauce?', ['White sauce only', 'White AND hot sauce', 'Extra hot sauce. I can handle it.']);
+    const confirm = await say(s, `${item.label} · $${item.price.toFixed(2)} · ${minutes.meal} min. You’ll have $${(save.money - item.price).toFixed(2)} left.`, ['Pay and eat', 'Cancel']);
+    if (confirm !== 0) { endTalk(); return; }
+    finishActivity('meal');
     buy(item.id, item.price);
     if (sauce === 2) {
       await say(s, 'My friend... the red one is very, very spicy. You sure? ...Okay. I warned you.');
@@ -268,7 +272,7 @@ function hustlerTalk(id: HustlerId) {
       return;
     }
     const beat = save.chess.beaten.includes(id);
-    const c = await say(H.speaker, (beat ? 'Back for more? ' : '') + H.pitch, [`Play for $${H.stake}`, 'Who\'s the best here?', 'Not today']);
+    const c = await say(H.speaker, (beat ? 'Back for more? ' : '') + H.pitch, [`Play for $${H.stake} · ${minutes.chess} min`, 'Who\'s the best here?', 'Not today']);
     if (c === 0) {
       if (save.money < H.stake) {
         await say(H.speaker, `You got $${save.money.toFixed(0)}? Come back with $${H.stake}. I don\'t play for IOUs.`);
@@ -296,7 +300,7 @@ async function ariTalk(h: GameHooks) {
   if (h.raceActive()) { await say(s, 'You look busy. Go, go.'); endTalk(); return; }
   const c = await say(s, save.squirrel.heistWins
     ? 'Okay so... it happened again. Same squirrel. I think it\'s personal now.'
-    : 'I put my AirPods down for ONE second to open a granola bar and a squirrel just... took them. Like a professional.', ['🐿️ I\'ll get them back! (AirPod Heist)', 'That\'s rough, buddy']);
+    : 'I put my AirPods down for ONE second to open a granola bar and a squirrel just... took them. Like a professional.', [`🐿️ I’ll get them back! (AirPod Heist · ${minutes.squirrels} min)`, 'That\'s rough, buddy']);
   endTalk();
   if (c === 0) h.startHeist();
 }
@@ -339,7 +343,7 @@ async function ivoryTalk(h: GameHooks) {
   }
   const c = await say(SPEAKERS.ivory, questStep() === 'class'
     ? 'Ah. Sent by the gentleman with the piano by the fountain? He sends me all his strays. MPAP-UE 1601 starts now. Coming?'
-    : 'MPAP-UE 1601, Keyboard for the Terrified. We have one seat left. We always have one seat left.', ['🎹 Take Piano 101 (50 min)', 'Not today']);
+    : 'MPAP-UE 1601, Keyboard for the Terrified. We have one seat left. We always have one seat left.', [`🎹 Take Piano 101 (${minutes.class} min)`, 'Not today']);
   endTalk();
   if (c === 0) h.openPianoClass();
 }
@@ -461,7 +465,7 @@ async function froshTalk(h: GameHooks) {
 // ---------------------------------------------------------------- Orientation Week (behind ?dayretry)
 /** Goddard Hall: check in first (needs your NYU ID), then it's where you sleep to end the day. */
 async function dormTalk() {
-  if (!save.flags.goddardCheckin) {
+  if (daysOn() && !save.flags.goddardCheckin) {
     const t = taskById('checkin')!;
     if (blockedBy(t)) {
       await say(SPEAKERS.you, t.blocked!);
@@ -647,14 +651,13 @@ export function npcDefs(anchors: {
       talk: async (h) => { h.snapPhoto('arch'); },
       look: { skin: 0, hair: 0, top: 0, bottom: 0 }, prop: 'photo',
     },
-  ];
-  // Orientation Week days (behind ?dayretry)
-  if (daysOn()) defs.push(
     {
       id: 'goddard', name: 'Goddard Hall', behavior: 'static', at: () => anchors.goddard, speaker: SPEAKERS.dorm, talk: dormTalk,
-      get verb() { return save.flags.goddardCheckin ? 'Sleep at' : 'Check in at'; },
+      get verb() { return !daysOn() || save.flags.goddardCheckin ? 'Sleep at' : 'Check in at'; },
       look: { skin: 0, hair: 0, top: 0, bottom: 0 }, prop: 'desk', sign: '🛏️ GODDARD',
     },
+  ];
+  if (daysOn()) defs.push(
     {
       id: 'iddesk', name: 'the NYU ID desk', behavior: 'static', at: () => anchors.idDesk, speaker: SPEAKERS.idDesk, verb: 'Visit', talk: idDeskTalk,
       look: { skin: 0, hair: 0, top: 0, bottom: 0 }, prop: 'desk', sign: '🪪 NYU ID',

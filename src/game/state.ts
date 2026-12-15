@@ -1,4 +1,5 @@
 // Persistent game state (localStorage) + a tiny event bus shared by Phaser and the DOM UI.
+import { MORNING, MIDNIGHT } from '../config';
 import type { Reminder } from './reminders';
 
 export interface MetroCard {
@@ -30,6 +31,8 @@ export interface SaveData {
   day?: number;
   /** Snapshot captured at the start of the current day, used by Redo Day. */
   dayStart?: DaySnapshot;
+  today?: ReturnType<typeof newStats>;
+  calendarTimes?: boolean;
   friendship: Record<string, number>;
   halalOrders: number;
   usualOrder?: string;
@@ -99,6 +102,13 @@ const fresh = (): SaveData => ({
   settings: { ...DEFAULT_SETTINGS },
 });
 
+function newStats() {
+  return { earned: 0, spent: 0, classes: 0, contacts: Object.keys(save.contacts?.saved ?? {}).length,
+    photos: Object.keys(save.photos ?? {}).length, warning: 0 };
+}
+
+export function dailyStats() { return save.today ??= newStats(); }
+
 function cloneCard(c?: MetroCard | null): MetroCard | null {
   return c ? { ...c } : null;
 }
@@ -122,12 +132,20 @@ function load(): SaveData {
         }
         delete c.unlimitedUntil;
       }
+      // Older reminders and contact timestamps were relative to the current day.
+      if (!s.calendarTimes) {
+        const offset = (s.day - 1) * MIDNIGHT;
+        for (const r of s.reminders ?? []) if (r.due !== undefined) r.due += offset;
+        const numbers = s.contacts?.saved ?? {};
+        for (const id of Object.keys(numbers)) numbers[id] += offset;
+        s.calendarTimes = true;
+      }
       return s;
     }
   } catch {
     /* ignore corrupted saves */
   }
-  return fresh();
+  return { ...fresh(), calendarTimes: true };
 }
 
 export const save: SaveData = load();
@@ -151,7 +169,10 @@ export function resetSave() {
 }
 
 export function addMoney(n: number) {
+  const before = save.money;
   save.money = Math.max(0, Math.round((save.money + n) * 100) / 100);
+  const delta = Math.round((save.money - before) * 100);
+  dailyStats()[delta >= 0 ? 'earned' : 'spent'] += Math.abs(delta);
   persist();
 }
 
@@ -164,7 +185,7 @@ export function bumpFriend(id: string, n = 1): number {
 // ---------------------------------------------------------------- session (not saved)
 export const session = {
   /** Minutes since midnight on the in-game clock. */
-  clock: 10 * 60 + 41,
+  clock: MORNING,
   /** Real ms timestamp until which the halal energy buff lasts. */
   halalBuffUntil: 0,
   /** True while a modal (dialogue/minigame) owns input. */
@@ -199,6 +220,16 @@ export function currentDay(): number {
   return Math.max(1, Math.floor(save.day ?? 1));
 }
 
+export function calendarMinutes() {
+  return (currentDay() - 1) * MIDNIGHT + session.clock;
+}
+
+/** Hold at midnight until the active scene has released input for the recap. */
+export function advanceMinutes(minutes: number) {
+  session.clock = Math.min(MIDNIGHT, session.clock + minutes);
+  if (save.spot) save.spot.clock = session.clock;
+}
+
 export function fmtDayClock(mins = session.clock): string {
   return `Day ${currentDay()} · ${fmtClock(mins)}`;
 }
@@ -206,6 +237,7 @@ export function fmtDayClock(mins = session.clock): string {
 /** Save a snapshot of the player's wallet and MetroCard at the start of the current day. */
 export function snapshotDayStart(clock = session.clock) {
   save.day = currentDay();
+  save.today = newStats();
   save.dayStart = {
     day: save.day,
     clock,
@@ -216,27 +248,12 @@ export function snapshotDayStart(clock = session.clock) {
   };
 }
 
-/** Optional check that can hold the midnight rollover (Orientation Week must-dos). Returns true to hold. */
-let midnightGuard: (() => boolean) | null = null;
-export function setMidnightGuard(fn: (() => boolean) | null) { midnightGuard = fn; }
-
-/** If the clock rolled past midnight, advance the day counter and snapshot the new day. */
-export function syncClockDay() {
-  if (session.clock < 24 * 60) return;
-  if (midnightGuard?.()) return;
-  const extraDays = Math.floor(session.clock / (24 * 60));
-  session.clock = session.clock % (24 * 60);
-  save.day = currentDay() + extraDays;
-  snapshotDayStart(session.clock);
-  if (save.spot) save.spot.clock = session.clock;
-  persist();
-  emit('day-changed', save.day);
-}
-
 /** Advance to the start of the next day (8:00 AM) and snapshot wallet/MetroCard for the new day. */
 export function advanceToNextDay(): number {
   save.day = currentDay() + 1;
-  session.clock = 8 * 60;
+  session.clock = MORNING;
+  session.stamina = 1;
+  session.halalBuffUntil = 0;
   snapshotDayStart(session.clock);
   if (save.spot) save.spot.clock = session.clock;
   persist();
@@ -251,6 +268,8 @@ export function redoDay(): DaySnapshot {
   }
   const snap = save.dayStart!;
   session.clock = snap.clock;
+  save.today = newStats();
+  session.halalBuffUntil = 0;
   save.money = snap.money;
   save.subway ??= {};
   if (snap.card) save.subway.card = cloneCard(snap.card)!;
@@ -268,3 +287,4 @@ export function redoDay(): DaySnapshot {
 if (!save.dayStart || save.dayStart.day !== currentDay()) {
   snapshotDayStart(save.spot?.clock ?? session.clock);
 }
+dailyStats();

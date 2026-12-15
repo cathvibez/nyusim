@@ -12,7 +12,8 @@ import {
 } from '../world/mapData';
 import { Pt, centroid } from '../world/geometry';
 import { npcDefs, NpcDef, GameHooks, STUDENT_LOOKS, STUDENT_BARKS } from '../content/npcs';
-import { session, save, persist, emit, Settings } from '../game/state';
+import { session, save, advanceMinutes, persist, emit, Settings } from '../game/state';
+import { chooseWait, waitOptions } from '../ui/dayCycle';
 import { Hud } from '../ui/hud';
 import { openPhone } from '../ui/phone';
 import { checkReminders } from '../game/reminders';
@@ -152,10 +153,10 @@ export class WorldScene extends Phaser.Scene {
 
     let start: Pt = [fountain[0] - 2, fountain[1] + 17];
     const spot = save.spot;
+    if (spot && Number.isFinite(spot.clock)) session.clock = spot.clock;
     if (spot && Number.isFinite(spot.x) && Number.isFinite(spot.y) && spot.x > 0 && spot.x < MAP_W && spot.y > 0 && spot.y < MAP_H
       && !collision.hitsCircle(spot.x, spot.y, PLAYER_RADIUS)) {
       start = [spot.x, spot.y];
-      if (Number.isFinite(spot.clock)) session.clock = spot.clock;
     }
     this.player = new Character(this, 'player', PLAYER_LOOK, start[0], start[1], undefined, { kind: 'sheet', key: 'student' });
     this.ambient = new Ambient(this);
@@ -186,6 +187,7 @@ export class WorldScene extends Phaser.Scene {
     this.flash = this.add.rectangle(0, 0, 10, 10, 0xff0000, 0).setScrollFactor(0).setOrigin(0).setDepth(1e8);
 
     this.hud = new Hud({
+      onWait: () => this.waitOnBench(),
       onAction: () => this.interact(),
       onPhone: () => this.phone(),
       onZoom: (d) => this.zoom(d),
@@ -200,6 +202,7 @@ export class WorldScene extends Phaser.Scene {
 
     const kb = this.input.keyboard!;
     this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SHIFT,E,P,M,ESC') as Record<string, Phaser.Input.Keyboard.Key>;
+    kb.on('keydown-T', () => this.waitOnBench());
     kb.on('keydown-E', () => this.interact());
     kb.on('keydown-SPACE', () => this.interact());
     kb.on('keydown-P', () => this.phone());
@@ -221,7 +224,17 @@ export class WorldScene extends Phaser.Scene {
     this.time.addEvent({ delay: 4000, loop: true, callback: () => this.rememberSpot() });
     const onHide = () => { this.rememberSpot(); persist(); };
     window.addEventListener('pagehide', onHide);
-    initDays({ teleport: (p) => this.teleportPlayer(p), rememberSpot: () => this.rememberSpot() });
+    this.rememberSpot();
+    initDays({
+      wakeUp: () => {
+        this.heist.cancel();
+        this.teleportPlayer(this.freeSpotNear(this.anchors().goddard, this.pathFree()));
+        this.input.keyboard?.resetKeys();
+        this.hud.stick.x = this.hud.stick.y = 0;
+      },
+      teleport: p => this.teleportPlayer(p),
+      rememberSpot: () => this.rememberSpot(),
+    });
     document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && onHide());
   }
 
@@ -384,7 +397,7 @@ export class WorldScene extends Phaser.Scene {
     const ff = this.walk?.ff;
     if (!ff) return;
     const due = ff.minutes * Phaser.Math.Clamp(frac, 0, 1);
-    if (due > ff.charged) { session.clock += due - ff.charged; ff.charged = due; }
+    if (due > ff.charged) { advanceMinutes(due - ff.charged); ff.charged = due; }
   }
 
   /** "Walk there" from the map: walk the real route at fast-forward (about 4x, never more than
@@ -644,12 +657,11 @@ export class WorldScene extends Phaser.Scene {
   // ---------------------------------------------------------------- loop
   update(_t: number, dms: number) {
     const dt = Math.min(dms / 1000, 0.05);
-    if (!session.busy) {
+    if (!session.busy && !this.overview) {
       const ff = this.walk?.ff;
-      if (!ff) session.clock += (dt * TIME_SCALE) / 60;
+      if (!ff && !this.heist.active) advanceMinutes(Math.min(dms, 250) * TIME_SCALE / 60000);
       checkReminders();
       checkContactTexts();
-      checkDay();
       this.storyTriggers();
       if (ff) this.fastForwardStep(dt, ff);
       else this.movePlayer(dt);
@@ -662,7 +674,9 @@ export class WorldScene extends Phaser.Scene {
     this.ambient.update(dt, this.player);
     this.updateInteractPrompt();
     this.race.update(dt);
-    if (!session.busy) this.heist.update(dt);
+    if (!session.busy && !this.overview) this.heist.update(dt);
+    if (!session.busy && !this.overview && !this.walk?.ff && !this.heist.active) checkDay();
+    this.hud.setWaiting(!!this.sitting && !session.busy && !this.overview && !this.heist.active && waitOptions().length > 0);
     this.updateBadges();
     this.smoothZoom(dms);
     const urgent = this.race.targetPoint() ?? this.heist.targetPoint();
@@ -948,6 +962,25 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  private waitOnBench() {
+    if (!this.sitting || session.busy || this.overview || this.heist.active || !waitOptions().length) return;
+    session.busy = true;
+    chooseWait(target => {
+      const finish = () => {
+        session.busy = false;
+        this.input.keyboard?.resetKeys();
+        this.rememberSpot();
+      };
+      if (!target) { finish(); return; }
+      this.tweens.addCounter({
+        from: session.clock, to: target, duration: save.settings.reduceFlashing ? 1 : 2200,
+        ease: 'Sine.easeInOut',
+        onUpdate: tween => { session.clock = tween.getValue() ?? target; },
+        onComplete: () => { session.clock = target; finish(); },
+      });
+    });
+  }
+
   private sitOnBench(bench: BenchSpot) {
     this.stopWalk();
     const returnPos: Pt = [this.player.x, this.player.y];
@@ -1227,7 +1260,8 @@ export class WorldScene extends Phaser.Scene {
       { label: 'W 4 St station', pin: 'emoji:🚇', p: [a.subway[0], a.subway[1] + 1.5], pulse: !sub().visited },
       // Tourist Dad's list marks the Arch photo spot once you have his number
       ...(spotsRevealed() && !hasPhoto('arch') ? [{ label: 'Arch photo spot', pin: 'emoji:📸', p: a.archPhoto, below: true }] : []),
-      ...(daysOn() ? [{ label: 'Goddard (your dorm)', pin: 'emoji:🛏️', p: a.goddard }, { label: 'NYU ID desk', pin: 'emoji:🪪', p: a.idDesk, below: true }] : []),
+      { label: 'Goddard Hall', pin: 'emoji:🛏️', p: a.goddard },
+      ...(daysOn() ? [{ label: 'NYU ID desk', pin: 'emoji:🪪', p: a.idDesk, below: true }] : []),
     ];
   }
 
@@ -1266,7 +1300,7 @@ export class WorldScene extends Phaser.Scene {
       cam.setZoom(this.zoomLevel);
       this.teleportPlayer(dest);
       cam.startFollow(this.player.sprite, true, 0.12, 0.12, 0, 20);
-      session.clock += minutes;
+      advanceMinutes(minutes);
       cam.fadeIn(fadeMs + 40, 46, 42, 58);
       session.busy = false;
       this.traveling = false;

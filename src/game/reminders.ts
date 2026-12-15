@@ -1,12 +1,12 @@
 // Phone "Reminders" app: to-dos with an optional in-game due time, plus suggested
 // tasks that tick themselves off when you actually do the thing.
-import { save, session, persist, fmtClock } from './state';
+import { save, calendarMinutes, persist, fmtClock } from './state';
 import { toast } from '../ui/dom';
 
 export interface Reminder {
   id: string;
   text: string;
-  /** Due time as an absolute session.clock value (minutes, may run past midnight). */
+  /** Due time as an absolute calendar value (minutes, may run past midnight). */
   due?: number;
   done: boolean;
   /** The due-time ping has already been shown. */
@@ -70,13 +70,13 @@ export function clearDone() {
   persist();
 }
 
-export const isOverdue = (r: Reminder) => !r.done && r.due !== undefined && r.due <= session.clock;
+export const isOverdue = (r: Reminder) => !r.done && r.due !== undefined && r.due <= calendarMinutes();
 export const overdueCount = () => reminders().filter(isOverdue).length;
 
 /** "in 12 min" / "3 min late" / "11:00 AM". */
 export function dueLabel(r: Reminder): string {
   if (r.due === undefined) return '';
-  const diff = Math.round(r.due - session.clock);
+  const diff = Math.round(r.due - calendarMinutes());
   if (r.done) return fmtClock(r.due);
   if (diff <= 0) return diff === 0 ? 'now' : `${-diff} min late`;
   if (diff < 60) return `in ${diff} min`;
@@ -96,7 +96,7 @@ export function checkReminders() {
       toast(`✅ Done: ${r.text}`, 'good', 3200);
       continue;
     }
-    if (!r.pinged && r.due !== undefined && r.due <= session.clock) {
+    if (!r.pinged && r.due !== undefined && r.due <= calendarMinutes()) {
       r.pinged = true;
       changed = true;
       toast(`🔔 Reminder: ${r.text}`, 'info', 5000);

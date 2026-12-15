@@ -3,6 +3,7 @@
 // Three times, the famous opening line comes around, and the player plays it on an on-screen piano,
 // in sync with the record: notes fall onto the exact key, with the computer key printed on every piano key.
 // Misses never stop the music.
+import { finishActivity, minutes, bedtime } from '../../game/activities';
 import { save, addMoney, persist, bumpFriend } from '../../game/state';
 import { el, isTouch } from '../../ui/dom';
 import { Band } from './jazzHands';
@@ -302,6 +303,7 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
     const acc = hits / targets.length;
     const grade = perfectCombos === 3 ? 'S' : acc > 0.85 ? 'A' : acc > 0.65 ? 'B' : acc > 0.4 ? 'C' : 'D';
     const tips = Math.round(acc * 12 + perfectCombos * 2);
+    finishActivity('piano');
     addMoney(tips);
     save.piano.runs += 1;
     save.piano.songs = { ...save.piano.songs, opening: Math.max(save.piano.songs?.opening ?? 0, Math.round(score)) };
@@ -326,7 +328,7 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
       ]),
       el('p', { className: 'fine', text: `The Big Opening · best score: ${save.piano.songs?.opening ?? 0}` }),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', text: 'Play it again', onClick: begin }),
+        el('button', { className: 'primary', attrs: bedtime() ? { disabled: '' } : undefined, text: 'Play it again', onClick: begin }),
         el('button', { text: 'Pick another song', onClick: () => { stopAll(); onBack(); } }),
       ]),
     );
@@ -352,7 +354,7 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
       el('div', { className: 'bo-preview' }, [piano()]),
       el('p', { className: 'fine', text: 'Recording: Paul Whiteman Concert Orchestra with George Gershwin, Victor 55225, 1924. Public domain; digitized by the Library of Congress National Jukebox.' }),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', text: 'Start the show ▶', onClick: () => { void fetchRecord().catch(() => {}); begin(); } }),
+        el('button', { className: 'primary', text: `Start the show · ${minutes.piano} min`, onClick: () => { void fetchRecord().catch(() => {}); begin(); } }),
         el('button', { text: 'Back', onClick: () => { stopAll(); onBack(); } }),
       ]),
     );

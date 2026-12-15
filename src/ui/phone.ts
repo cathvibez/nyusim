@@ -2,7 +2,7 @@ import { PHOTO_SPOTS, photoCount, hasPhoto, polaroidHtml } from '../content/phot
 import { COLLECTIBLES, foundCount, isFound, SET_TITLE } from '../content/collectibles';
 // The in-game phone: hub for mini-games, stats and help.
 import { el, modal, isTouch } from './dom';
-import { save, session, resetSave, fmtClock, fmtDayClock, currentDay } from '../game/state';
+import { save, session, resetSave, fmtClock, fmtDayClock, calendarMinutes, currentDay } from '../game/state';
 import { CONTACT_INFO, savedContacts, textsFrom, unreadCount, markRead, spotKnown, spotsRevealed, type ContactId } from '../game/contacts';
 import { daysOn, mustDos, isDone, blockedBy, todoLeft, setStoryFlag } from '../game/days';
 import { reminders, addReminder, toggleReminder, deleteReminder, clearDone, overdueCount, isOverdue, dueLabel, SUGGESTIONS, type AutoKey } from '../game/reminders';
@@ -109,7 +109,7 @@ export function openPhone(apps: PhoneApps) {
       body.innerHTML = '';
       // ---- add form
       const input = el('input', { className: 'rem-input', attrs: { type: 'text', maxlength: '80', placeholder: 'e.g. Return Bobst book', 'aria-label': 'New reminder' } }) as HTMLInputElement;
-      const now = session.clock;
+      const now = calendarMinutes();
       const nextHour = Math.floor(now / 60) * 60 + 60;
       const times: [string, number | undefined][] = [['No time', undefined], ['+15m', now + 15], ['+30m', now + 30], ['+1h', now + 60], [fmtClock(nextHour).replace(' ', ''), nextHour]];
       let due: number | undefined;

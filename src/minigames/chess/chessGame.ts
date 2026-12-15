@@ -1,4 +1,5 @@
 // Mini-game 3: blitz chess against a Washington Square Park hustler, for money, with time odds.
+import { finishActivity, minutes, bedtime } from '../../game/activities';
 import { Chess, Square } from 'chess.js';
 import { HUSTLERS, HustlerId } from '../../content/npcs';
 import { save, addMoney, persist } from '../../game/state';
@@ -51,7 +52,7 @@ export function openChess(id: HustlerId | string, onDone: () => void) {
   const status = el('div', { className: 'chess-status' });
   const resignBtn = el('button', { text: 'Resign', onClick: () => finish('resign') });
   const leaveBtn = el('button', { className: 'hidden', text: 'Leave table', onClick: close });
-  const rematchBtn = el('button', { className: 'primary hidden', text: `Rematch ($${H.stake})`, onClick: () => { rematching = true; close(); } });
+  const rematchBtn = el('button', { className: 'primary hidden', text: `Rematch ($${H.stake}) · ${minutes.chess} min`, onClick: () => { rematching = true; close(); } });
   card.append(head, bubble, el('div', { className: 'clock-row' }, [el('span', { text: short }), theirClock]), boardEl,
     el('div', { className: 'clock-row' }, [el('span', { text: 'You' }), myClock]), status, el('div', { className: 'btn-row' }, [resignBtn, rematchBtn, leaveBtn]));
 
@@ -144,6 +145,7 @@ export function openChess(id: HustlerId | string, onDone: () => void) {
   function finish(kind: 'win' | 'lose' | 'draw' | 'resign' | 'flag-me' | 'flag-them') {
     if (over) return;
     over = true;
+    finishActivity('chess');
     thinking = false;
     const won = kind === 'win' || kind === 'flag-them';
     const lost = kind === 'lose' || kind === 'resign' || kind === 'flag-me';
@@ -168,7 +170,7 @@ export function openChess(id: HustlerId | string, onDone: () => void) {
     status.innerHTML = `<b>${reason}${won ? ` +$${H.stake}` : lost ? ` −$${H.stake}` : ''}</b>`;
     resignBtn.classList.add('hidden');
     leaveBtn.classList.remove('hidden');
-    if (save.money >= H.stake) rematchBtn.classList.remove('hidden');
+    if (!bedtime() && save.money >= H.stake) rematchBtn.classList.remove('hidden');
     render();
   }
 
