@@ -10,8 +10,10 @@ const marble = 0xfffdf9, trim = 0xffffff, stone = 0xded5c9, joint = 0x9f948c;
 // Bright Tuckahoe white marble tones for the Arch. Slight diffuse gain (>1) keeps
 // the north-backlit south façade crisp ivory-white against the beige towers and sky
 // while scaling down naturally into moonlight and uplighting at dusk and night.
-const archBright = 0xfffef8, archMarble = 0xfaf6ee, archStone = 0xe8dfd2;
-const archCarve = 0xc5bab0, archShadow = 0x877d78, archDeep = 0x675f5c;
+// Keep the south face ivory, but leave enough headroom for the relief to read
+// at gameplay distance instead of collapsing into a single white silhouette.
+const archBright = 0xf7f0e4, archMarble = 0xeee5d8, archStone = 0xd8cabc;
+const archCarve = 0xb4a397, archShadow = 0x776a64, archDeep = 0x534a47;
 
 /** Crisp white Tuckahoe marble ashlar courses with subtle sunlit course edges. */
 function archMarbleTexture() {
@@ -101,7 +103,7 @@ function addArch(scene: THREE.Scene, material: THREE.Material) {
 
   const facade = new Parts();
   const gainFor = (c: number) =>
-    c === archBright ? 1.54 : c === archMarble ? 1.38 : c === archStone ? 1.18 : c === archCarve ? 0.96 : c === archShadow ? 0.74 : 0.54;
+    c === archBright ? 1.22 : c === archMarble ? 1.16 : c === archStone ? 1.08 : c === archCarve ? 0.98 : c === archShadow ? 0.78 : 0.58;
   // Slightly cool-ivory balance counters the warm peach bounce light so the south
   // façade reads as bright white Tuckahoe marble rather than dusty tan sandstone.
   const add = (g: THREE.BufferGeometry, color: number) => {

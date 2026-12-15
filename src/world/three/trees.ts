@@ -164,7 +164,7 @@ function leafTexture() {
   };
 
   // Small opaque deep-shadow core so inner canopy puffs never show holes.
-  ctx.fillStyle = '#6f7859';
+  ctx.fillStyle = '#5f6b4d';
   ctx.beginPath();
   ctx.arc(0, 0, 56, 0, Math.PI * 2);
   ctx.fill();
@@ -183,7 +183,7 @@ function leafTexture() {
   for (let i = 0; i < midLeaves; i++) {
     const a = (i + 0.5 + (random() - 0.5) * 0.5) * Math.PI * 2 / midLeaves;
     const dist = 28 + random() * 44;
-    const tone = i % 2 ? '#c4ceb0' : '#aeb999';
+    const tone = i % 2 ? '#b7c291' : '#9eae79';
     drawLeaf(Math.cos(a) * dist, Math.sin(a) * dist, a + (random() - 0.5) * 0.9,
       44 + random() * 14, 21 + random() * 7, tone, 'rgba(98, 108, 78, 0.44)', 'rgba(255,255,235,0.28)');
   }
@@ -193,7 +193,7 @@ function leafTexture() {
   for (let i = 0; i < topLeaves; i++) {
     const a = random() * Math.PI * 2;
     const dist = Math.sqrt(random()) * 66;
-    const bright = i > 9 ? '#f4f7e2' : '#dfe6cc';
+    const bright = i > 9 ? '#e7edcb' : '#d5dfb9';
     drawLeaf(Math.cos(a) * dist, Math.sin(a) * dist, a + (random() - 0.5) * 1.1,
       36 + random() * 14, 18 + random() * 6, bright, 'rgba(128, 138, 104, 0.4)', 'rgba(255,255,244,0.52)');
   }
@@ -381,7 +381,9 @@ export function addTrees(scene: THREE.Scene, npcHomes: readonly Pt[], camera: TH
   const grove = sites.map(([x, z]) => {
     const kind = hash(`kind:${z}:${x}`), seed = hash(`${x},${z}`);
     const maple = seed > 0.5 ? 0xe09954 : 0xd88a4b;
-    const color = new THREE.Color(kind >= 0.88 ? maple : foliage[Math.floor(kind * foliage.length / 0.88)]);
+    // A little more gold around the park edge gives the grove the autumn rhythm
+    // of the concept art without turning the playable plaza orange.
+    const color = new THREE.Color(kind >= 0.76 ? maple : foliage[Math.floor(kind * foliage.length / 0.76)]);
     const nearby = npcHomes.filter(([nx, nz]) => z >= nz - 5 && z < nz + 36 && Math.abs(x - nx) < 32);
     // Face either side of the fork toward the camera with a little rotation.
     const yaw = (seed > 0.5 ? Math.PI : 0) + (seed % 0.5 - 0.25) * 1.96;
