@@ -4,7 +4,7 @@ import type { Pt } from '../geometry';
 import { trees } from '../mapData';
 import { hash } from '../mapRenderer';
 
-const foliage = [0xa0ae63, 0x7d9b5c, 0x749056, 0x91a763, 0xe6b56a, 0xdba558, 0x8aa165];
+const foliage = [0xb2c971, 0x84b96b, 0x72a86a, 0xa1bf60, 0xffcc69, 0xfabb59, 0x91bb77];
 
 // Both detail levels grow from the same branch tips. Leave daylight between
 // the lower boughs so the main fork reads against the park from the south.
@@ -13,30 +13,30 @@ interface Cluster {
   y: number;
   z: number;
   radius: number;
-  layers?: number;
   gold?: boolean;
 }
 
 type Limb = Cluster & { fork: number };
 type Bough = Limb | (Cluster & { parent: Limb });
 
-const left: Limb = { x: -2.61, y: 5.32, z: 0.48, radius: 2.14, fork: 2.38, layers: 3 };
-const right: Limb = { x: 2.67, y: 5.43, z: 0.31, radius: 2.1, fork: 2.14, layers: 3 };
+const left: Limb = { x: -2.78, y: 5.28, z: 0.44, radius: 1.98, fork: 2.38 };
+const right: Limb = { x: 2.54, y: 5.96, z: 0.3, radius: 1.96, fork: 2.14 };
 const boughs: Bough[] = [
   left, right,
-  { x: 2.04, y: 5.75, z: -1.05, radius: 1.72, parent: right, gold: true },
-  { x: -1.91, y: 7.35, z: -0.89, radius: 2.39, fork: 4.35 },
-  { x: 1.83, y: 7.46, z: 0.55, radius: 2.28, fork: 4.14 },
-  { x: -1.44, y: 7.64, z: 1.55, radius: 1.97, fork: 4.73 },
-  { x: 0.64, y: 8.38, z: -0.74, radius: 2.83, fork: 5.62 },
-  { x: -0.33, y: 9.14, z: 0.18, radius: 2.79, fork: 6.1, layers: 3 },
-  { x: -1.96, y: 5.69, z: -0.85, radius: 1.82, parent: left, gold: true },
-  { x: 1.86, y: 5.6, z: 1.62, radius: 1.46, parent: right },
-  { x: 0.36, y: 8.07, z: 1.65, radius: 1.44, fork: 5.21, gold: true },
+  { x: 2.14, y: 5.82, z: -1.32, radius: 1.84, parent: right, gold: true },
+  { x: -2.08, y: 5.76, z: -1.24, radius: 1.86, parent: left, gold: true },
+  { x: 1.86, y: 5.68, z: 1.62, radius: 1.72, parent: right },
+  { x: -1.78, y: 5.72, z: 1.58, radius: 1.74, parent: left },
+  { x: -2.04, y: 7.08, z: -0.78, radius: 2.24, fork: 4.35 },
+  { x: 2.02, y: 7.12, z: 0.52, radius: 2.22, fork: 4.14 },
+  { x: -1.42, y: 7.22, z: 1.44, radius: 1.98, fork: 4.73 },
+  { x: 0.88, y: 7.75, z: -0.94, radius: 2.32, fork: 5.32 },
+  { x: 0.28, y: 7.38, z: 1.48, radius: 1.94, fork: 4.98, gold: true },
+  { x: -0.53, y: 8.58, z: 0.08, radius: 2.38, fork: 5.85 },
 ];
 
 function limbJoint({ x, y, z, fork }: Limb) {
-  return new THREE.Vector3(x * 0.62, fork + (y - 0.63 - fork) * 0.35, z * 0.58);
+  return new THREE.Vector3(x * 0.55, fork + (y - 0.63 - fork) * 0.48, z * 0.58);
 }
 
 function trunkGeometry(distant: boolean) {
@@ -112,76 +112,77 @@ function trunkGeometry(distant: boolean) {
   return mergeGeometries(wood);
 }
 
-/** A shared cutout for a spray of overlapping maple leaves. Use broad lobes
- * for the silhouette and reserve the fine texture for the sunlit surfaces. */
+// Four sprays share one atlas. Paint in pixel-sized steps, from the shaded
+// lower leaves up to the small patches of sunlight on each tuft.
 function leafTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
-  ctx.translate(128, 128);
-  let seed = 37;
+  let seed = 53;
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  const profile = [0.835, 0.934, 0.939, 0.931, 0.994, 1, 0.961, 0.93, 0.95, 0.914];
-  ctx.beginPath();
-  for (let i = 0; i < 16; i++) {
-    const size = 113 + 13 * random();
-    profile.forEach((r, j) => {
-      const a = (i + (j + random() * 0.46) / profile.length) * Math.PI * 2 / 16;
-      ctx.lineTo(Math.cos(a) * size * r, Math.sin(a) * size * r);
-    });
+  const tones = ['#414868', '#626780', '#828591', '#a5a699', '#c9c7a3', '#e9e4ac', '#fff9cd'];
+
+  function leaf(x: number, y: number, size: number, tone: number) {
+    ctx.fillStyle = tones[THREE.MathUtils.clamp(tone, 0, tones.length - 1)];
+    const lean = random() < 0.5 ? -1 : 1;
+    for (let row = -size; row <= size; row++) {
+      const w = size - Math.abs(row);
+      ctx.fillRect(Math.round(x - w + lean * row * 0.6), Math.round(y + row), w * 2 + 1, 1);
+    }
   }
-  ctx.closePath();
-  ctx.fillStyle = '#dbdece';
-  ctx.fill();
-  ctx.strokeStyle = '#fffad6';
-  ctx.lineWidth = 4.2;
-  ctx.stroke();
-  ctx.clip();
-  // Layer small flecks at several scales once, off the per-frame path.
-  for (let i = 0; i < 3100; i++) {
-    const size = i < 160 ? 13 : i < 910 ? 5.3 : 2.15;
-    ctx.fillStyle = random() < 0.55 ? '#fffdea96' : '#45341a30';
-    ctx.beginPath();
-    ctx.ellipse(random() * 256 - 128, random() * 256 - 128, size, size * 0.65, random() * Math.PI, 0, Math.PI * 2);
-    ctx.fill();
+
+  for (let tile = 0; tile < 4; tile++) {
+    ctx.setTransform(1, 0, 0, 1, 64 + tile % 2 * 128, 64 + Math.floor(tile / 2) * 128);
+    const tufts = Array.from({ length: 48 }, (_, i) => {
+      const a = i * 2.4;
+      const r = Math.sqrt(i / 48) * (39 + random() * 8);
+      return { x: r * Math.cos(a), y: r * Math.sin(a), size: 11 + random() * 5 };
+    });
+    for (const { x, y, size } of tufts.sort((a, b) => b.y - a.y)) {
+      const light = 3.5 - y / 31 - x / 48 + random() * 1.9 - 0.95;
+      const leaves = Array.from({ length: 65 }, () => {
+        const a = random() * Math.PI * 2, r = Math.sqrt(random()) * size;
+        return { dx: Math.cos(a) * r, dy: Math.sin(a) * r };
+      });
+      leaf(x, y, 11, Math.floor(light - 1));
+      for (const { dx, dy } of leaves.sort((a, b) => b.dy - a.dy)) {
+        const tone = Math.floor(light - dy / 6 - dx / 12 + random() * 1.6 - 0.8);
+        leaf(x + dx, y + dy, 2 + Math.floor(random() * 3), tone);
+      }
+    }
   }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
+  map.magFilter = THREE.NearestFilter;
   return map;
 }
 
 function crownGeometry(distant: boolean) {
-  const sprays: THREE.BufferGeometry[] = [];
-  boughs.forEach(({ x, y, z, radius, layers = 2, gold }, i) => {
-    for (let j = 0; j < layers; j++) {
-      const phase = i * 2.4 + j * 1.45;
-      const width = radius * (j === 0 ? 0.83 : j === 1 ? 1 : 0.92);
-      const droop = width * (radius > 2.5 ? 0.84 : 1);
-      // Only the visible top of a cluster needs a second ring of vertices.
-      const g = j > 0 || (distant && radius < 2.1)
-        ? new THREE.CircleGeometry(1, distant ? 8 : 11).rotateX(-Math.PI / 2)
-        : new THREE.SphereGeometry(1, distant ? 6 : 10, 2, 0, Math.PI * 2, 0, Math.PI / 2);
-      const shade = (1.09 + (y - 5) * 0.17 + 0.29 * Math.cos(phase)) * 0.43 ** j;
-      const warmth = gold && j === 0 ? 1.64 : 1;
-      const { position, normal, uv } = g.attributes;
-      const tint = new THREE.BufferAttribute(new Float32Array(position.count * 3), 3);
-      const n = new THREE.Vector3();
-      for (let k = 0; k < position.count; k++) {
-        const u = position.getX(k), v = position.getZ(k), r2 = u * u + v * v;
-        const ripple = Math.sin(phase + 4 * Math.atan2(v, u));
-        position.setXYZ(k, u * width, -droop * r2 * (0.46 + 0.07 * ripple), v * width);
-        n.set(u * 1.12, 1, v * 1.12).normalize();
-        normal.setXYZ(k, n.x, n.y, n.z);
-        uv.setXY(k, 0.5 + u / 2, 0.5 + v / 2);
-        const edge = r2 * (j === 0 ? 1.18 : 0.44) * (0.78 + u * 0.73);
-        tint.setXYZ(k, warmth * shade + edge, shade * 0.98 + edge * 0.71, shade + edge * 0.44);
-      }
-      g.setAttribute('color', tint);
-      g.rotateY(phase).scale(1, 1, 0.92).rotateZ(0.12 * Math.cos(phase)).rotateX(0.12 * Math.sin(phase));
-      sprays.push(g.translate(x + 0.29 * Math.cos(phase), y - j * 0.5, z + 0.24 * Math.sin(phase)));
+  // The camera always faces north. Curve each spray over its branch tip
+  // so the layers have real depth and cast shadows across one another.
+  const pieces = boughs.map(({ x, y, z, radius, gold }, i) => {
+    const segments = distant ? 2 : 4;
+    const g = new THREE.PlaneGeometry(2, 2, segments, segments);
+    const { position, normal, uv } = g.attributes;
+    const colors = new THREE.BufferAttribute(new Float32Array(position.count * 3), 3);
+    const tile = i % 4;
+    // The back boughs fan out to catch overhead sun and fill the shadow.
+    const tilt = z < 0 ? 0.92 : 0.32;
+    const n = new THREE.Vector3();
+    for (let k = 0; k < position.count; k++) {
+      const u = position.getX(k), v = position.getY(k);
+      const depth = 0.68 - 0.39 * (u * u + v * v);
+      position.setXYZ(k, x + u * radius * 1.18, y + v * radius * 0.86, z + radius * (depth - v * tilt));
+      n.set(u * 0.6 + x * 0.12, v * 0.65 + 0.45, 1).normalize();
+      normal.setXYZ(k, n.x, n.y, n.z);
+      uv.setXY(k, (tile % 2 + uv.getX(k)) / 2, (Math.floor(tile / 2) + uv.getY(k)) / 2);
+      const light = 1.03 + (y - 6) * 0.16 + v * 0.34;
+      colors.setXYZ(k, light * (gold ? 1.22 : 1), light, light * (gold ? 0.84 : 1.15));
     }
+    g.setAttribute('color', colors);
+    return g;
   });
-  return mergeGeometries(sprays);
+  return mergeGeometries(pieces);
 }
 
 /** Keep foreground foliage below the sightline. Fade the adjustment at the
@@ -195,7 +196,7 @@ function clearance(dx: number, dz: number, height: number, sightHeight: number) 
 export function addTrees(scene: THREE.Scene, npcHomes: readonly Pt[], camera: THREE.Camera) {
   const bark = new THREE.MeshLambertMaterial({ color: 0x714931, vertexColors: true });
   const leaves = new THREE.MeshLambertMaterial({
-    map: leafTexture(), alphaTest: 0.42, shadowSide: THREE.FrontSide, vertexColors: true,
+    map: leafTexture(), alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: true,
   });
   // Continue the street trees up Fifth beyond the playable map.
   const sites = [...trees];
@@ -216,13 +217,15 @@ export function addTrees(scene: THREE.Scene, npcHomes: readonly Pt[], camera: TH
   const near = batch(false), far = batch(true);
   const grove = sites.map(([x, z]) => {
     const kind = hash(`kind:${z}:${x}`), seed = hash(`${x},${z}`);
-    const maple = seed > 0.5 ? 0xe09954 : 0xd88a4b;
-    const color = new THREE.Color(kind >= 0.88 ? maple : foliage[Math.floor(kind * foliage.length / 0.88)]);
+    const maple = seed > 0.5 ? 0xffa655 : 0xf68949;
+    // A little more gold around the park edge gives the grove the autumn rhythm
+    // of the concept art without turning the playable plaza orange.
+    const color = new THREE.Color(kind >= 0.76 ? maple : foliage[Math.floor(kind * foliage.length / 0.76)]);
     const nearby = npcHomes.filter(([nx, nz]) => z >= nz - 5 && z < nz + 36 && Math.abs(x - nx) < 32);
     // Face either side of the fork toward the camera with a little rotation.
-    const yaw = (seed > 0.5 ? Math.PI : 0) + (seed % 0.5 - 0.25) * 1.96;
+    const yaw = (seed - 0.5) * 1.15;
     return {
-      x, z, color, yaw, nearby, height: 8 + (seed * 7 % 1) * 3, radius: 3.03 + seed * 0.76,
+      x, z, color, yaw, nearby, height: 8 + (seed * 7 % 1) * 3, radius: (kind < 0.58 ? 2.8 : kind < 0.76 ? 3.4 : 2.95) + seed * 0.68,
       range: 65 + seed * 12, distant: false,
     };
   });
@@ -255,7 +258,8 @@ export function addTrees(scene: THREE.Scene, npcHomes: readonly Pt[], camera: TH
         const dx = x - nx - t * (eye.x - nx);
         scale = Math.min(scale, clearance(dx, z - nz, height, t * eye.y * 0.86));
       }
-      const width = radius / 3.6 * Math.sqrt(scale);
+      // Keep the trunk and crown in proportion when clearing a sightline.
+      const width = radius / 3.6 * scale ** 0.86;
       size.set(width, height / 9.5 * scale, width);
       matrix.makeRotationY(yaw).scale(size).setPosition(x, 0, z);
       wood.setMatrixAt(index, matrix);
