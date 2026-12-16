@@ -599,7 +599,16 @@ test('the planner leads from the ID desk through enrollment and sunrise to the B
   await action();
   await page.getByText(/Sleep 💤/).tap();
   await tap('Sleep until 8 AM · Day 2');
+  // The dorm looks west across the Square, then hands back the normal north-facing camera.
+  await page.waitForFunction(() => {
+    const view = window.__game.scene.keys.world.views.active;
+    return view?.camera.rotation.y > 1 && view.camera.position.y > 15 && !view.camera.view?.enabled;
+  });
   await page.locator('.morning-room button').tap();
+  await page.waitForFunction(() => {
+    const view = window.__game.scene.keys.world.views.active;
+    return view?.camera.rotation.y === 0 && view.camera.view?.enabled;
+  });
   await ready(page, 'perspective');
   await page.reload();
   await ready(page, 'perspective');

@@ -106,6 +106,7 @@ export class WorldScene extends Phaser.Scene {
   flash!: Phaser.GameObjects.Rectangle;
   cart!: Phaser.GameObjects.Image;
   private views!: WorldViews;
+  windowView = false;
   private firstFrame = true;
   private modalOpen = false;
   hooks!: GameHooks;
@@ -234,7 +235,9 @@ export class WorldScene extends Phaser.Scene {
     initDays({
       revealMorning: async () => {
         this.hud.setVisible(false);
-        try { await morningWindow(() => this.views.select('perspective')); }
+        try {
+          await morningWindow(() => this.views.select('perspective'), active => { this.windowView = active; });
+        }
         finally {
           this.input.keyboard?.resetKeys();
           this.hud.setVisible(true);
