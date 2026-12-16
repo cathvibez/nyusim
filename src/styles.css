@@ -1297,3 +1297,21 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
  .la-card .la-bets button { padding:8px; font-size:14px }
  .la-card .la-q { margin:6px 0 }
 }
+
+.story-chip {
+  position: absolute; top: calc(16px + var(--safe-t)); left: 50%; transform: translateX(-50%);
+  pointer-events: auto; color: #ffe8a2; background: #37284f; border: 2px solid #ffcf63;
+  padding: 9px 16px; border-radius: 24px; box-shadow: 0 3px #2e2a3a44; white-space: nowrap;
+  font: 600 15px var(--font); cursor: pointer;
+}
+#ui.hud-hidden .story-chip, #ui:has(.hud-objective:not(.hidden),.dialogue:not(.hidden),.walk-chip) .story-chip { display:none; }
+@media(max-width: 850px) { .story-chip { top: calc(108px + var(--safe-t)); padding: 7px 12px; font-size: 14px; } }
+@media(max-height: 490px) { .story-chip { top: calc(58px + var(--safe-t)); font-size: 13px; } }
+.story-next { display:grid; width:100%; text-align:left; gap:5px; border:0; border-radius:15px; padding:14px;
+  background:#fff3cf; color:#392650; font: 500 14px var(--font); cursor:pointer; }
+.story-next strong {font-size:19px}
+.story-next small {letter-spacing:1px; color:#86510c}
+.story-next b {margin-top:5px; color:#672699}
+.story-history {margin:14px 0; line-height:1.6; color:#f3ebff}
+.story-history summary {cursor:pointer}
+.story-side {background:#dfd1f9; color:#392650; padding:8px; border-radius:9px; margin:6px 0}

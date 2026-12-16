@@ -21,7 +21,8 @@ import { openPhone } from '../ui/phone';
 import { checkReminders } from '../game/reminders';
 import { checkContactTexts, spotsRevealed } from '../game/contacts';
 import { hasPhoto } from '../content/photos';
-import { initDays, checkDay, daysOn, setStoryFlag, lunchRushLocked } from '../game/days';
+import { sideByNpc } from '../content/days';
+import { nextGoal, initDays, checkDay, daysOn, setStoryFlag, lunchRushLocked } from '../game/days';
 import { toast, uiRoot, isTouch, modal, el } from '../ui/dom';
 import { openWorldMap } from '../ui/worldMap';
 import { findPath } from '../world/pathfind';
@@ -196,6 +197,7 @@ export class WorldScene extends Phaser.Scene {
       onZoom: (d) => this.zoom(d),
       onPause: () => this.pause(),
       onMap: () => this.toggleOverview(),
+      onGoal: pin => this.showOnMap(pin),
       onView: (view) => void this.views.select(view),
     });
     this.views = new WorldViews(this);
@@ -995,6 +997,8 @@ export class WorldScene extends Phaser.Scene {
       n.ch.facing = this.player.x < n.ch.x ? -1 : 1;
       this.player.face(n.ch.x - this.player.x, n.ch.y - this.player.y);
       this.player.moving = false;
+      const side = sideByNpc[n.def.id];
+      if (daysOn() && side && !(side === 'lunchrush' && lunchRushLocked())) setStoryFlag('met_' + side);
       n.def.talk(this.hooks);
       return;
     }
@@ -1065,6 +1069,18 @@ export class WorldScene extends Phaser.Scene {
   /** Side quest guidance: Piano 101 at Pless, then back to the piano to practice. */
   private questTarget(): Pt | null {
     if (session.busy || this.overview) return null;
+    const goal = nextGoal();
+    if (goal) {
+      const a = (this.anchorCache ??= this.anchors());
+      switch (goal.id) {
+        case 'nyu_id': return a.idDesk;
+        case 'lunch': return a.halalCart;
+        case 'albert': return a.bobst;
+        case 'checkin': case 'sleep': return a.goddard;
+        case 'silver': return a.silverGuard;
+        default: return a.subway;
+      }
+    }
     const step = questStep();
     if (step !== 'class' && step !== 'practice') return null;
     const a = (this.anchorCache ??= this.anchors());
@@ -1355,7 +1371,7 @@ export class WorldScene extends Phaser.Scene {
     openPhone({
       albert: () => this.hooks.openAlbert(),
       race: () => this.hooks.startRace(),
-      map: () => this.toggleOverview(),
+      map: pin => pin ? this.showOnMap(pin) : this.toggleOverview(),
     });
   }
 

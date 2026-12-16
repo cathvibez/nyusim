@@ -7,7 +7,7 @@ import { say, endTalk, Speaker } from '../ui/dialogue';
 import { save, session, addMoney, bumpFriend, persist } from '../game/state';
 import { toast } from '../ui/dom';
 import { currentDay } from '../game/state';
-import { daysOn, goToSleep, sleepWarning, setStoryFlag, blockedBy, taskById, lunchRushLocked, unfinishedToday } from '../game/days';
+import { daysOn, goToSleep, sleepWarning, setStoryFlag, nextGoal, lunchRushLocked } from '../game/days';
 import { questStep } from '../game/pianoQuest';
 import { ContactId, wantsToOffer, declineOffer, saveNumber, hasNumber } from '../game/contacts';
 
@@ -208,6 +208,9 @@ async function halalTalk(h: GameHooks) {
       'The chess guys in the corner? They eat here every day. The Professor never tips. Don\'t tell him I said.',
       'Finals week I sell out by 2. Midterms, 3. Albert registration day? People forget to eat. Bad for business.',
     ]));
+  }
+  if (daysOn() && c < MENU.length && nextGoal()?.id === 'albert') {
+    await say(s, 'Registration’s open. Try the computer at Bobst before the good classes fill up!');
   }
   if ((save.friendship.halal ?? 0) >= 3) await offerNumber('halal', s, 'You are a regular now. Take my number, I tell you when the line is short.');
   endTalk();
@@ -473,16 +476,16 @@ async function froshTalk(h: GameHooks) {
 /** Goddard Hall: check in first (needs your NYU ID), then it's where you sleep to end the day. */
 async function dormTalk() {
   if (daysOn() && !save.flags.goddardCheckin) {
-    const t = taskById('checkin')!;
-    if (blockedBy(t)) {
-      await say(SPEAKERS.you, t.blocked!);
+    const next = nextGoal();
+    if (next && next.id !== 'checkin') {
+      await say(SPEAKERS.you, `Before I unpack… ${next.text}. ${next.where}`);
       endTalk();
       return;
     }
     await say(SPEAKERS.dorm, 'Welcome to Goddard! NYU ID? ...Perfect. Room 4B. Your roommate already took the bed by the window.');
     endTalk();
     setStoryFlag('goddardCheckin');
-    toast('🧳 Checked in at Goddard. You can finally put your luggage down.', 'good', 4000);
+    toast('🧳 Room 4B · Enter Goddard again to sleep.', 'good', 4000);
     return;
   }
   const warn = sleepWarning();
@@ -499,7 +502,7 @@ async function idDeskTalk() {
     return;
   }
   await say(SPEAKERS.idDesk, 'Welcome to NYU! Look at the camera... and smile. 📸');
-  await say(SPEAKERS.idDesk, "Here's your NYU ID. It opens your dorm, the library, and a lot of doors you don't know about yet.");
+  await say(SPEAKERS.idDesk, "Here's your NYU ID. Sami’s cart is just across the street if you’re hungry.");
   endTalk();
   setStoryFlag('nyuId');
   toast('🪪 Got your NYU ID', 'good', 3400);
@@ -514,8 +517,8 @@ async function leaderTalk() {
     setStoryFlag('todoIntro');
     return;
   }
-  const next = unfinishedToday().find((t) => !blockedBy(t)) ?? unfinishedToday()[0];
-  await say(SPEAKERS.leader, next ? `Next on your list: ${next.text.replace(/^\S+ /, '')}. ${next.where ?? ''}` : "You're all done for today! Go explore. 💜");
+  const next = nextGoal();
+  await say(SPEAKERS.leader, next ? `Next on your list: ${next.text}. ${next.where ?? ''}` : "You're all done for today! Go explore. 💜");
   endTalk();
 }
 
@@ -649,6 +652,11 @@ export function npcDefs(anchors: {
       id: 'subway', name: 'W 4 St station', behavior: 'static', at: () => anchors.subway, speaker: SPEAKERS.bobst, verb: 'Enter',
       talk: async (h) => {
         if (h.raceActive()) { await say(SPEAKERS.bobst, 'No time for the subway. You have a class to make.'); endTalk(); return; }
+        if (save.flags.story && !save.flags.firstClass) {
+          await say(SPEAKERS.you, 'My first class at Silver comes before my first trip to Brooklyn.');
+          endTalk();
+          return;
+        }
         h.openSubway();
       },
       look: { skin: 0, hair: 0, top: 0, bottom: 0 }, prop: 'subway',

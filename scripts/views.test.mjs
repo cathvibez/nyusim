@@ -46,7 +46,7 @@ async function enter(page) {
 
 test('Classic and 2.5D share movement, station trips and the saved view', async t => {
   const page = await newPage(t);
-  await page.goto(url);
+  await page.goto(url + '?free');
   await ready(page, 'classic');
   assert.equal(await page.locator('.park-view').count(), 0);
   await enter(page);
@@ -125,7 +125,7 @@ test('campus views look from the park and release the camera on movement or view
 
 test('campus doors cover both sidewalk approaches without reaching across the street', async t => {
   const page = await newPage(t);
-  await page.goto(url);
+  await page.goto(url + '?free');
   await ready(page, 'classic');
   await enter(page);
   const prompt = page.locator('.hud-prompt');
@@ -266,7 +266,7 @@ test('the playground cycles the light and links into the selected view', async t
 
 test('bench waiting, dorm sleep and reloading share one day across views', async t => {
   const page = await newPage(t, { viewport: { width: 375, height: 790 }, hasTouch: true });
-  await page.goto(url);
+  await page.goto(url + '?free');
   await ready(page, 'classic');
   await enter(page);
   const clock = page.locator('.hud-clock');
@@ -327,7 +327,7 @@ test('midnight waits for the player and carries a legacy wallet and pass into mo
 
 test('a meal charges once at confirmation and Redo Day restores the morning', async t => {
   const page = await newPage(t);
-  await page.goto(url);
+  await page.goto(url + '?free');
   await ready(page, 'classic');
   await enter(page);
   await page.evaluate(() => {

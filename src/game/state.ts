@@ -50,7 +50,7 @@ export interface SaveData {
   seenIntro: boolean;
   flags: Record<string, boolean>;
   /** Orientation Week (behind ?dayretry): must-do progress at the start of the current day, undone by a replay. */
-  dayTasks?: { day: number; flags: Record<string, boolean>; halalOrders: number; albertRuns: number };
+  dayTasks?: { day: number; flags: Record<string, boolean>; halalOrders: number; albertRuns: number; schedule?: string[] };
   /** Phone Reminders app to-dos. */
   reminders?: Reminder[];
   /** Lost & Found collectibles: id -> timestamp first found. */
@@ -85,8 +85,9 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = { view: 'classic', textSpeed: 'normal', nameTags: true, hints: true, reduceFlashing: false, zoom: 1 };
 
 const practice = import.meta.env.DEV && location.pathname.endsWith('/playtest.html');
-const KEY = practice ? 'nyusim.practice' : 'nyusim.save.v1';
-const storage = () => practice ? sessionStorage : localStorage;
+const storyPreview = import.meta.env.DEV && new URLSearchParams(location.search).has('story');
+const KEY = storyPreview ? 'nyusim.storyPreview' : practice ? 'nyusim.practice' : 'nyusim.save.v1';
+const storage = () => practice || storyPreview ? sessionStorage : localStorage;
 
 const fresh = (): SaveData => ({
   money: 40,
@@ -149,7 +150,9 @@ function load(): SaveData {
   } catch {
     /* ignore corrupted saves */
   }
-  return { ...fresh(), calendarTimes: true };
+  const params = new URLSearchParams(location.search);
+  const story = !practice && !params.has('free') && !params.has('view') && params.get('dayretry') !== '0';
+  return { ...fresh(), calendarTimes: true, flags: story ? { story: true, todoIntro: true } : {} };
 }
 
 export const save: SaveData = load();

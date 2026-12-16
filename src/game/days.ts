@@ -11,7 +11,7 @@ import { el, modal, toast } from '../ui/dom';
 
 type Pt = [number, number];
 
-export const daysOn = () => feature('dayRetry');
+export const daysOn = () => !!save.flags.story || feature('dayRetry');
 
 export const taskById = (id: string) => TASKS.find((t) => t.id === id);
 export const isDone = (t: DayTask) => (typeof t.check === 'function' ? t.check() : METRICS[t.check]() > 0);
@@ -23,7 +23,17 @@ export const blockedBy = (t: DayTask) => {
 export const mustDos = (day: number) => TASKS.filter((t) => t.day === day && t.required);
 export const unfinishedToday = () => mustDos(currentDay()).filter((t) => !isDone(t));
 /** How many must-dos are left today, for the phone badges (0 when the feature is off or before the intro). */
-export const todoLeft = () => (daysOn() && save.flags.todoIntro ? unfinishedToday().length : 0);
+export function nextGoal(): DayTask | undefined {
+  if (!daysOn()) return;
+  const day = currentDay();
+  const goal = TASKS.find(t => t.day && t.day <= day && !isDone(t));
+  if (!goal && day === 1) return {
+    id: 'sleep', text: 'Sleep at Goddard Hall', pin: 'Goddard Hall',
+    where: 'Your room · sleep until morning', check: () => currentDay() > 1,
+  };
+  return goal;
+}
+export const todoLeft = () => nextGoal() ? 1 : 0;
 
 /** Mark a story flag (e.g. 'nyuId') and let the HUD/phone badges refresh. */
 export function setStoryFlag(k: string) {
@@ -41,7 +51,7 @@ const missedLines = (left: DayTask[]) => left.map((t) => t.missed ?? `Dang it, I
 
 // ---------------------------------------------------------------- replaying a day undoes that day's must-dos
 /** Story flags that must-dos set. Replaying a day puts them back to how the day started. */
-const TASK_FLAGS = ['nyuId', 'goddardCheckin', 'foundSilver'];
+const TASK_FLAGS = ['nyuId', 'goddardCheckin', 'foundSilver', 'firstClass'];
 
 function captureDayTasks() {
   save.dayTasks = {
@@ -49,6 +59,7 @@ function captureDayTasks() {
     flags: Object.fromEntries(TASK_FLAGS.map((k) => [k, !!save.flags[k]])),
     halalOrders: save.halalOrders,
     albertRuns: save.albert.runs,
+    schedule: save.albert.schedule?.slice(),
   };
   persist();
 }
@@ -63,6 +74,8 @@ function restoreDayTasks() {
     else delete save.flags[k];
   }
   save.halalOrders = Math.min(save.halalOrders, t.halalOrders);
+  if (currentDay() === 1 && !t.albertRuns) delete save.albert.schedule;
+  if (t.schedule) save.albert.schedule = t.schedule.slice();
   save.albert.runs = Math.min(save.albert.runs, t.albertRuns);
   persist();
   emit('todo');

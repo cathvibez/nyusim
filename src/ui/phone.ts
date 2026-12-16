@@ -1,3 +1,4 @@
+import { TASKS } from '../content/days';
 import { enrolledCourses, nextMeeting } from '../game/schedule';
 import { PHOTO_SPOTS, photoCount, hasPhoto, polaroidHtml } from '../content/photos';
 import { COLLECTIBLES, foundCount, isFound, SET_TITLE } from '../content/collectibles';
@@ -5,13 +6,13 @@ import { COLLECTIBLES, foundCount, isFound, SET_TITLE } from '../content/collect
 import { el, modal, isTouch } from './dom';
 import { save, session, resetSave, fmtClock, fmtDayClock, calendarMinutes, currentDay } from '../game/state';
 import { CONTACT_INFO, savedContacts, textsFrom, unreadCount, markRead, spotKnown, spotsRevealed, type ContactId } from '../game/contacts';
-import { daysOn, mustDos, isDone, blockedBy, todoLeft, setStoryFlag } from '../game/days';
+import { daysOn, nextGoal, isDone, todoLeft, setStoryFlag } from '../game/days';
 import { reminders, addReminder, toggleReminder, deleteReminder, clearDone, overdueCount, isOverdue, dueLabel, SUGGESTIONS, type AutoKey } from '../game/reminders';
 
 export interface PhoneApps {
   albert(): void;
   race(): void;
-  map(): void;
+  map(pin?: string): void;
 }
 
 export function openPhone(apps: PhoneApps) {
@@ -58,8 +59,8 @@ export function openPhone(apps: PhoneApps) {
       if (badge) b.append(el('span', { className: 'app-badge', text: badge }));
       grid.append(b);
     };
-    if (daysOn() && save.flags.todoIntro) app('✅', 'To-do', '#2a9d8f', todoPage, todoLeft() ? String(todoLeft()) : undefined);
-    app('🗓️', 'Albert', '#57068c', () => { close(); apps.albert(); }, save.albert.runs ? undefined : '!');
+    if (daysOn() && save.flags.todoIntro) app('★', 'To-do', '#d39022', todoPage, todoLeft() ? String(todoLeft()) : undefined);
+    app('🗓️', 'Albert', '#57068c', () => { close(); apps.albert(); }, daysOn() || save.albert.runs ? undefined : '!');
     app('⏱️', 'Next Class', '#e63946', () => { close(); apps.race(); });
     app('🗺️', 'Map & Bike', '#2a9d8f', () => { close(); apps.map(); });
     const late = overdueCount();
@@ -85,22 +86,29 @@ export function openPhone(apps: PhoneApps) {
   /** Orientation Week checklist (behind ?dayretry): today's must-dos, where to go, and what's blocked. */
   const todoPage = () => {
     const day = currentDay();
-    const must = mustDos(day);
+    const goal = nextGoal();
     const body = el('div', { className: 'phone-body todo' });
-    body.append(el('p', { className: 'todo-day', text: `Day ${day} · Welcome Week` }));
-    const ul = el('ul', { className: 'todo-list' });
-    for (const t of must) {
-      const done = isDone(t);
-      const wait = !done ? blockedBy(t) : undefined;
-      ul.append(el('li', { className: `todo-item${done ? ' done' : ''}${wait ? ' wait' : ''}` }, [
-        el('span', { className: 'todo-check', text: done ? '✓' : '' }),
-        el('div', { className: 'todo-text' }, [
-          el('span', { text: t.text }),
-          el('small', { text: done ? 'Done' : wait ? `After: ${wait.text}` : (t.where ?? '') }),
-        ]),
-      ]));
-    }
-    body.append(ul, el('small', { className: 'todo-foot', text: must.every(isDone) ? 'All done! Sleep at Goddard whenever you like.' : 'Finish these, then sleep at Goddard Hall. Miss one by midnight and you redo the day.' }));
+    const title = day === 1 ? 'Moving in' : save.flags.firstClass ? 'Beyond the Square' : 'Finding your place';
+    body.append(el('p', { className: 'todo-day', text: `Day ${day} · ${title}` }));
+    if (goal) body.append(el('button', { className: 'story-next', onClick: () => {
+      close();
+      apps.map(goal.pin);
+    } }, [
+      el('small', { text: '★  MAIN STORY' }),
+      el('strong', { text: goal.text }),
+      el('span', { text: goal.where }),
+      el('b', { text: 'Show on map →' }),
+    ]));
+    else body.append(el('p', { text: '★ Photo saved · Phone → Polaroids' }));
+    const history = TASKS.filter(t => t.day && t.day <= day && isDone(t));
+    if (history.length) body.append(el('details', { className: 'story-history' }, [
+      el('summary', { text: `Completed · ${history.length}` }),
+      ...history.map(t => el('div', { text: '✓ ' + t.text })),
+    ]));
+    const side = TASKS.filter(t => !t.day && (save.flags['met_' + t.id] || isDone(t)));
+    body.append(el('h4', { text: 'Side quests · optional' }));
+    if (!side.length) body.append(el('small', { text: 'Meet people around the Square to discover more.' }));
+    for (const task of side) body.append(el('p', { className: 'story-side', text: (isDone(task) ? '✓ ' : '') + task.text }));
     page('To-do', body);
   };
 
