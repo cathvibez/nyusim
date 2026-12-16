@@ -72,6 +72,23 @@
 .morning-shade:disabled {cursor:default; opacity:1}
 .morning-room.still::before {transition:none}
 .morning-room.still .morning-shade span::before {animation:none}
-.morning-room.still .morning-shade {transform:translateY(-92%)!important}
 .morning-caption {position:absolute; top:calc(50% + min(37.5dvh,51.5vw) + 7vmin); font-size:clamp(15px,2.7vmin,24px); font-weight:600}
 @media(max-height:500px) { .morning-caption { top:auto; bottom:1dvh; font-size:13px } }
+.morning-shade strong {
+  display:block; max-width:19ch; margin:auto; padding:0 12px; text-wrap:balance;
+  font:600 clamp(18px,3.4vmin,27px)/1.22 var(--font); color:#412f43;
+}
+.morning-room.lifting .morning-shade strong {display:none}
+.morning-thought {
+  position:absolute; bottom:calc(6dvh + var(--safe-b)); width:min(92%,440px);
+  background:#fff8e9; color:#36283f; padding:16px 22px; font:500 clamp(17px,2.6vmin,21px)/1.3 var(--font);
+  text-wrap:balance; border:3px solid #2e2a3a; border-radius:21px; box-shadow:0 5px #2e2a3a,0 9px 24px #46273538;
+}
+.morning-thought.peek {bottom:56%; width:min(86%,355px)}
+.morning-thought b {display:block; margin-top:7px; font:600 15px var(--font); color:#70339a}
+.morning-room:has(.morning-thought:not([hidden])) .morning-caption {visibility:hidden}
+@media(max-height:490px) {
+  .morning-thought {font-size:15px; padding:8px 12px; bottom:3dvh; width:min(66%,470px)}
+  .morning-thought.peek {bottom:53%}
+  .morning-shade strong {font-size:15px}
+}

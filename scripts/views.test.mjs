@@ -541,8 +541,11 @@ test('DUMBO keeps a framed memory across the return journey and reload', async t
     game.scene.sleep('subway');
     game.scene.keys.subway.onCutsceneDone({ ok: true, line: 'F', min: 14, text: 'York St' });
   });
-  await page.locator('.river-walk').waitFor();
+  await page.locator('.river-walk.at-stairs').waitFor();
+  await page.getByText('Walk to the river').tap();
+  await page.locator('.river-walk.emerge').waitFor();
   await page.getByText('Skip', {exact: true}).tap();
+  await page.getByText(/seen this view on postcards/).waitFor();
   await page.getByText('Raise camera').tap();
   assert.equal(await page.locator('.river-walk').count(), 0);
   await page.getByText('Frame photo').tap();
@@ -635,11 +638,17 @@ test('the planner leads from the ID desk through enrollment and sunrise to the B
   const closed = await sash.boundingBox();
   assert.ok(await film.evaluate(v => v.paused && v.currentTime === 0));
   await page.getByRole('button', { name: 'Lift shade' }).tap();
+  const look = page.getByRole('button', { name: 'Keep looking' });
+  await look.waitFor();
+  assert.ok(await film.evaluate(v => v.paused && v.currentTime < 1.55));
+  await look.tap();
   await page.waitForFunction(() => document.querySelector('.morning-room video')?.currentTime > 2.6);
   assert.deepEqual(await sash.boundingBox(), closed);
   assert.ok(await page.locator('.morning-shade').evaluate(e => e.getBoundingClientRect().bottom <
     document.querySelector('.morning-sash').getBoundingClientRect().top));
-  await page.locator('.morning-skip').tap();
+  await page.getByRole('button', { name: 'Head outside' }).waitFor();
+  assert.ok(await film.evaluate(v => v.paused && v.currentTime >= 7.75));
+  await page.keyboard.press('Enter');
   await page.locator('.morning-room').waitFor({state: 'detached'});
   await page.waitForFunction(() => {
     const view = window.__game.scene.keys.world.views.active;

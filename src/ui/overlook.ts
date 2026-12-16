@@ -1,3 +1,4 @@
+import { brooklynThoughts } from '../content/transitions';
 import { save, persist } from '../game/state';
 import { el } from './dom';
 
@@ -8,7 +9,8 @@ export async function walkToBridge(card: HTMLElement, camera: () => void, back: 
   const exit = el('button', {text:'Return to W 4 St'});
   const caption = el('span', {text:'Brooklyn · DUMBO'});
   const action = el('button', {className:'bk-action', text:'Walk to the river'});
-  const controls = el('div', {className:'bk-controls'}, [action]);
+  const thought = el('div', { className: 'bk-thought', attrs: { 'aria-live': 'polite' } });
+  const controls = el('div', {className:'bk-controls'}, [thought, action]);
   const shell = card.parentElement!;
   shell.classList.add('bk-arrival');
   card.replaceChildren(canvas, el('div',{className:'bk-info'},[caption,skip,exit]),controls);
@@ -25,9 +27,23 @@ export async function walkToBridge(card: HTMLElement, camera: () => void, back: 
     next();
   };
   exit.onclick = () => leave(back);
-  const first = !save.flags.arrivedBrooklyn && !still;
-  let z = first ? 18 : -1, x = 0, yaw = 0, tilt = 0, walking = first;
-  if (first) canvas.classList.add('emerge');
+  const firstVisit = !save.flags.arrivedBrooklyn;
+  const first = firstVisit && !still;
+  let z = first ? 18 : -1, x = 0, yaw = 0, tilt = 0, walking = false;
+  let waiting = first;
+  if (first) {
+    thought.textContent = brooklynThoughts.stairs;
+    canvas.classList.add('at-stairs');
+    action.focus({ preventScroll: true });
+  }
+  const startWalk = () => {
+    if (waiting) {
+      waiting = false;
+      canvas.classList.replace('at-stairs', 'emerge');
+    }
+    thought.textContent = '';
+    walking = true;
+  };
   const pauseWalk = () => {
     walking = false;
     controls.hidden = false;
@@ -37,14 +53,16 @@ export async function walkToBridge(card: HTMLElement, camera: () => void, back: 
       save.flags.arrivedBrooklyn = true;
       persist();
     }
+    waiting = false;
+    canvas.classList.remove('at-stairs', 'emerge');
+    if (firstVisit) thought.textContent = brooklynThoughts.river;
     skip.hidden = true;
     action.textContent = 'Raise camera';
     caption.textContent = 'DUMBO · Drag to look';
   };
   const land = () => { canvas.classList.remove('emerge'); z=-1; walking=false; controls.hidden=false; atRiver(); };
   skip.onclick = land;
-  controls.hidden = first;
-  action.onclick = () => z<=0 ? leave(camera) : walking=true;
+  action.onclick = () => z <= 0 ? leave(camera) : startWalk();
   canvas.addEventListener('webglcontextlost', () => { atRiver(); leave(camera); }, {signal});
   const keys = new Set<string>();
   window.addEventListener('keydown', e => {
@@ -52,6 +70,7 @@ export async function walkToBridge(card: HTMLElement, camera: () => void, back: 
     if (key==='escape') { e.stopImmediatePropagation(); land(); return; }
     if (!['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key)) return;
     e.preventDefault();
+    if (waiting) startWalk();
     keys.add(key);
     pauseWalk();
   },{signal,capture:true});
@@ -64,7 +83,7 @@ export async function walkToBridge(card: HTMLElement, camera: () => void, back: 
     canvas.onpointerup = () => {
       if (distance < 6 && z > 0) {
         if (walking) pauseWalk();
-        else walking = true;
+        else startWalk();
       }
     };
     canvas.onpointermove = p => {
@@ -94,7 +113,10 @@ export async function walkToBridge(card: HTMLElement, camera: () => void, back: 
         if(walking && z<=-1) walking=false;
         if(!skip.hidden) atRiver();
       } else {
-        if (skip.hidden) caption.textContent = 'Brooklyn · DUMBO';
+        if (skip.hidden) {
+          caption.textContent = 'Brooklyn · DUMBO';
+          thought.textContent = '';
+        }
         skip.hidden=false;
         if(action.textContent!=='Walk to the river') action.textContent='Walk to the river';
       }
