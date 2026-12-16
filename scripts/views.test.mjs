@@ -85,57 +85,73 @@ test('Classic and 2.5D share movement, station trips and the saved view', async 
   assert.equal(await page.locator('.park-view').count(), 0);
 });
 
-test('Goddard views look from the park and release the camera on movement or view change', async t => {
+test('campus views look from the park and release the camera on movement or view change', async t => {
   const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await page.goto(url + '?view=2.5d');
   await ready(page, 'perspective');
   await enter(page);
-  const start = await page.evaluate(() => {
-    const w = window.__game.scene.keys.world;
-    const [x, z] = w.anchors().goddard;
-    w.teleportPlayer([x - 2, z]);
-    return [w.player.x, w.player.y];
-  });
-  await page.getByRole('button', { name: 'View Goddard Hall', exact: true }).tap();
-  await page.getByRole('button', { name: 'Back to park', exact: true }).waitFor();
-  const [x, z, eyeX, eyeZ] = await page.evaluate(() => {
-    const w = window.__game.scene.keys.world;
-    const eye = w.views.active.camera.position;
-    return [w.player.x, w.player.y, eye.x, eye.z];
-  });
-  assert.deepEqual([x, z], start);
-  assert.ok(eyeX < x - 30);
-  const southFront = await page.evaluate(() => window.__game.scene.keys.world.anchors().idDesk[1]);
-  assert.ok(eyeZ < southFront, 'portrait camera stays clear of the opposite block');
-  await page.keyboard.down('a');
-  await page.waitForFunction(() => window.__game.scene.keys.world.views.active.camera.rotation.y === 0);
-  await page.keyboard.up('a');
-  await page.getByRole('button', { name: 'View Goddard Hall' }).tap();
+  for (const [id, name, west] of [
+    ['goddard', 'Goddard Hall', true], ['silverGuard', 'Silver', true],
+    ['bobst', 'Bobst', false], ['kimmel', 'Kimmel', false],
+  ]) {
+    const start = await page.evaluate(id => {
+      const w = window.__game.scene.keys.world;
+      const [x, z] = w.anchors()[id];
+      w.teleportPlayer([x - 2, z]);
+      return [w.player.x, w.player.y];
+    }, id);
+    await page.getByRole('button', { name: 'View ' + name, exact: true }).tap();
+    await page.getByRole('button', { name: 'Back to park', exact: true }).waitFor();
+    const [x, z, eyeX, eyeZ] = await page.evaluate(() => {
+      const w = window.__game.scene.keys.world;
+      const eye = w.views.active.camera.position;
+      return [w.player.x, w.player.y, eye.x, eye.z];
+    });
+    assert.deepEqual([x, z], start);
+    assert.ok(west ? eyeX < x - 30 : eyeZ < z - 30);
+    if (id === 'goddard') {
+      const southFront = await page.evaluate(() => window.__game.scene.keys.world.anchors().idDesk[1]);
+      assert.ok(eyeZ < southFront, 'portrait camera stays clear of the opposite block');
+    }
+    await page.keyboard.down('a');
+    await page.waitForFunction(() => window.__game.scene.keys.world.views.active.camera.rotation.y === 0);
+    await page.keyboard.up('a');
+  }
+  await page.getByRole('button', { name: 'View Kimmel' }).tap();
   await page.locator('[data-view=classic]').tap();
   await ready(page, 'classic');
   assert.equal(await page.locator('.campus-view').isVisible(), false);
 });
 
-test('Goddard doors cover both sidewalk approaches without reaching across the street', async t => {
+test('campus doors cover both sidewalk approaches without reaching across the street', async t => {
   const page = await newPage(t);
   await page.goto(url);
   await ready(page, 'classic');
   await enter(page);
   const prompt = page.locator('.hud-prompt');
-  const move = (offset, depth) => page.evaluate(({ offset, depth }) => {
+  const move = (id, west, offset, depth) => page.evaluate(({ id, west, offset, depth }) => {
     const w = window.__game.scene.keys.world;
-    const [x, z] = w.map.buildingSprites.find(s => s.b.id === '248166266').b.door;
-    w.teleportPlayer([x - depth, z + offset]);
-  }, { offset, depth });
-  const door = prompt.filter({ hasText: '[E] Enter Goddard Hall' });
-  for (const side of [-1, 1]) {
-    await move(side * 4, 10);
-    await door.waitFor({ state: 'hidden' });
-    await move(side * 4, 3);
-    await door.waitFor();
+    const [x, z] = w.map.buildingSprites.find(s => s.b.id === id).b.door;
+    w.teleportPlayer(west ? [x - depth, z + offset] : [x + offset, z - depth]);
+  }, { id, west, offset, depth });
+  for (const [id, name, west, offset] of [
+    ['248166266', 'Goddard Hall', true, 4],
+    ['248166211', 'Silver', true, 5],
+    ['248166208', 'Bobst', false, 7],
+    ['155075464', 'Kimmel', false, 8],
+  ]) {
+    const door = prompt.filter({ hasText: '[E] Enter ' + name });
+    for (const side of [-1, 1]) {
+      await move(id, west, side * offset, 3);
+      await door.waitFor();
+      await move(id, west, side * offset, 10);
+      await door.waitFor({ state: 'hidden' });
+    }
   }
+  await move('155075464', false, 7, 3);
+  await prompt.filter({ hasText: 'Enter Kimmel' }).waitFor();
   await page.keyboard.press('e');
-  await page.getByText('Sleep 💤').waitFor();
+  await page.locator('.dlg-name').filter({ hasText: 'NYU ID desk' }).waitFor();
 });
 
 test('a save from before the view switch keeps its wallet and other preferences', async t => {

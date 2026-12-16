@@ -12,7 +12,7 @@ import { addBuildings } from './buildings';
 import { addSubwayEntrance } from './entrance';
 import { addGround } from './ground';
 import { addBenches, addLamps } from './furniture';
-import { campusName, nearbyCampus } from '../campusArt';
+import { campusName, facesWest, nearbyCampus } from '../campusArt';
 import { arch, fountainBasin } from '../mapData';
 import { addLandmarks } from './landmarks';
 import { Overlay } from './overlay';
@@ -171,16 +171,18 @@ export class ThreeWorld implements ParkRenderer {
       this.lightMinute = -1;
     }
     if (looking && site) {
-      const { minX: cx, minY, maxY } = site.b;
-      const cz = (minY + maxY) / 2;
-      const span = maxY - minY;
+      const west = facesWest(site);
+      const { minX, maxX, minY, maxY } = site.b;
+      const cx = west ? minX : (minX + maxX) / 2;
+      const cz = west ? (minY + maxY) / 2 : minY;
+      const span = west ? maxY - minY : maxX - minX;
       const portrait = this.width < this.height;
       const framing = Math.max(site.h * 2.24, span * 1.5 * this.height / this.width);
       const range = framing * THREE.MathUtils.clamp(this.entryZoom / cam.zoom, 0.52, 1.3);
       // Show Goddard's West 4th return, keeping the longer portrait sightline
       // north of the buildings across Washington Square South.
-      const angle = Math.asin(Math.min(Math.sin(0.55), 26 / range));
-      const yaw = -Math.PI / 2 + angle;
+      const angle = site.id === '248166266' ? Math.asin(Math.min(Math.sin(0.55), 26 / range)) : 0.24;
+      const yaw = west ? -Math.PI / 2 + angle : Math.PI - 0.19;
       this.camera.rotation.set(portrait ? -0.31 : -0.21, yaw, 0, 'YXZ');
       this.camera.position.set(cx + range * Math.sin(yaw), range * 0.21, cz + range * Math.cos(yaw));
       this.fog.near = range + 60;

@@ -23,31 +23,25 @@ function glass(w: Wall, x: number, width: number, y: number, top: number, modern
   w.panel(x - width / 2, x + width / 2, y, top, 0xffffff, 0.14, 0.14, tile);
 }
 
-// Bobst's sandstone walls are mostly solid, interrupted by clusters of
-// full-height window slots. Kimmel has glazed corners and a glass crown.
-function campusWall(w: Wall, h: number, bobst: boolean) {
-  const n = Math.max(1, Math.round(w.length / (bobst ? 15 : 3.6)));
-  const bay = w.length / n, floors = bobst ? 6 : 9;
-  const story = (h - 0.5) / floors;
+// The narrow stacks end below a continuous sandstone crown with clerestory windows.
+function libraryWall(w: Wall, h: number) {
+  const n = Math.max(1, Math.round(w.length / 15));
+  const bay = w.length / n, story = (h - 4.4) / 11;
   for (let i = 0; i < n; i++) {
     const x = (i + 0.5) * bay;
-    if (bobst) {
-      w.panel(x - 3.2, x + 3.2, 0.25, h - 0.5, 0x482f37, 0.06);
-      for (const offset of [-2.2, 0, 2.2]) {
-        for (let j = 0; j < floors; j++) glass(w, x + offset, 1.84, j * story + 0.3, (j + 1) * story, true);
-      }
-      for (const s of [x - 1.1, x + 1.1]) w.box(s - 0.18, s + 0.18, 0, h - 0.46, 0, 0.35, 0x995140);
-    } else {
-      for (let j = 0; j < floors; j++) {
-        const curtain = j === 0 || j >= floors - 2 || i === 0 || i === n - 1;
-        const margin = curtain ? 0 : 0.15;
-        glass(w, x, bay * (1 - 2 * margin), (j + margin) * story, (j + 1 - margin) * story, true);
-      }
+    w.panel(x - 3.2, x + 3.2, 0.25, h - 4, 0x482f37, 0.06);
+    for (const offset of [-2.2, 0, 2.2]) {
+      for (let j = 0; j < 11; j++) glass(w, x + offset, 1.84, j * story + 0.3, (j + 1) * story, true);
+    }
+    for (const s of [x - 1.1, x + 1.1]) w.box(s - 0.18, s + 0.18, 0, h - 4, 0, 0.35, 0x995140);
+    for (let j = -2; j <= 2; j++) {
+      const u = x + j * bay / 5;
+      glass(w, u, bay / 6, h - 3.42, h - 1.52, true);
+      w.panel(u, u + 0.055, 0, h - 4, 0x854535, 0.03);
     }
   }
-  if (!bobst) {
-    for (const y of [story, story * (floors - 2), h - 0.5]) w.box(0, w.length, y, y + 0.22, 0, 0.45, stone);
-  }
+  for (let j = 1; j < 12; j++) w.panel(0, w.length, j * story, j * story + 0.05, 0x884936, 0.04);
+  w.box(0, w.length, h - 0.34, h, 0, 0.24, 0x924f3b);
 }
 
 function judson(w: Wall, h: number) {
@@ -66,8 +60,8 @@ function judson(w: Wall, h: number) {
 // The west-side prewar apartments and Silver Center both have strong stone
 // belt courses. Silver's pale piers separate its tall upper window bays.
 function masonryWall(w: Wall, h: number, door: boolean, silver: boolean, gothic: boolean) {
-  const bays = Math.floor(w.length / 2.9);
-  const floors = Math.round(h / 3.15);
+  const bays = Math.floor(w.length / (silver ? 3.45 : 2.9));
+  const floors = silver ? 10 : Math.round(h / 3.15);
   const story = (h - 0.6) / floors;
   const upper = (floors - 2) * story;
   for (const y of [0, 2 * story, upper, h - 0.52]) {
@@ -81,7 +75,8 @@ function masonryWall(w: Wall, h: number, door: boolean, silver: boolean, gothic:
     for (let j = entry ? 1 : 0; j < floors; j++) {
       const y = (j + 0.22) * story, top = (j + 0.85) * story;
       if (gothic && j === floors - 1) arch(w, x, y, top - 0.45, 0.8, stone);
-      glass(w, x, silver ? 1.98 : 1.52, y, top);
+      glass(w, x, silver ? 2.06 : 1.52, y, top, silver);
+      if (silver) w.panel(x - 1.15, x + 1.15, top, top + 0.2, 0xbca98e, 0.25);
       w.panel(x - 1.04, x + 1.04, y - 0.12, y, stone, 0.2);
     }
     if (silver && i > 0) {
@@ -94,8 +89,8 @@ function masonryWall(w: Wall, h: number, door: boolean, silver: boolean, gothic:
 
 export function perimeterWall(w: Wall, b: Building, h: number, hasDoor: boolean): boolean {
   switch (b.id) {
-    case '248166208': case '155075464':
-      campusWall(w, h, b.id === '248166208');
+    case '248166208':
+      libraryWall(w, h);
       break;
     case '248166298':
       if (w.length > 15) judson(w, h);

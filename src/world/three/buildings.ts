@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { campusName } from '../campusArt';
-import { entrance, goddardWall, nameplate } from './campus';
+import { campusName, facesWest } from '../campusArt';
+import { campusRoof, entrance, goddardWall, kimmel, nameplate } from './campus';
 import { COLORS } from '../../config';
 import { centroid, closestOnPoly, pointInPoly } from '../geometry';
 import { buildings, MAP_H, MAP_W, type Building } from '../mapData';
@@ -25,7 +25,11 @@ function buildingGeometry(b: Building, fullHeight: number) {
   const story = height / floors;
   const campus = campusName(b);
   if (campus) entrance(mesh, b);
-
+  if (campus && !facesWest(b)) campusRoof(mesh, b, height);
+  if (campus === 'Kimmel') {
+    kimmel(mesh, b, height);
+    return mesh.geometry();
+  }
   mesh.volume(ring, 0, height, base, 0x91827a, wall => {
     const { length, panel, index, at } = wall;
     const [x, , z] = at(length / 2, 0, 0);
@@ -34,7 +38,7 @@ function buildingGeometry(b: Building, fullHeight: number) {
     if (wing && z > b.b.maxY - 1 && length > 5) return parkWing(wall, height);
     if (houses) return townhouses(wall, height, houses, base);
     if (campus === 'Goddard Hall') return goddardWall(wall, height, b);
-    if (perimeterWall(wall, b, height, hasDoor)) return;
+    if (perimeterWall(wall, b, height, hasDoor && !campus)) return;
     // The base and cornice shade the brickwork. A recessed course under each
     // row of windows gives the taller façades a readable floor rhythm.
     panel(0, length, height - 1.03, height - 0.62, dark, 0.02);
@@ -124,12 +128,14 @@ function skyline(scene: THREE.Scene, material: THREE.Material) {
   const mesh = new Masonry();
   oneFifth(mesh, 391, -26);
 
-  // The park-side views look out beyond the east limits of the map.
+  // The park-side views look out beyond the south and east limits of the map.
   // Continue the cross streets into lower Village blocks behind the campus.
   for (let i = 0; i < 10; i++) {
     villageBlock(mesh, MAP_W + 19 + i % 3, 14 + i * 29, 24, 12 + hash('east' + i) * 18);
+    villageBlock(mesh, 298 + i * 26, MAP_H + 51 + i % 4, 25, 10 + hash('south' + i) * 21);
   }
   mesh.box(MAP_W, MAP_W + 110, -1, -0.1, -30, MAP_H + 110, 0x817878);
+  mesh.box(260, MAP_W, -1, -0.1, MAP_H, MAP_H + 110, 0x817878);
 
   for (let i = -5; i < Math.ceil(MAP_W / 22) + 5; i++) {
     const x = i * 22;
@@ -184,7 +190,7 @@ export function addBuildings(scene: THREE.Scene) {
       sign.position.set(dx + (x - dx) * inset, height + 1.7, dz + (z - dz) * inset);
       scene.add(sign);
     }
-    return { mesh, height, sign, bounds: b.b, east: !!campus };
+    return { mesh, height, sign, bounds: b.b, east: campus && facesWest(b) };
   });
 
   return (x: number, z: number, nightGlow = 0, exterior = false) => {

@@ -656,12 +656,12 @@ export function npcDefs(anchors: {
       get verb() { return !daysOn() || save.flags.goddardCheckin ? 'Sleep at' : 'Check in at'; },
       look: { skin: 0, hair: 0, top: 0, bottom: 0 }, prop: 'desk', sign: '🛏️ GODDARD',
     },
-  ];
-  if (daysOn()) defs.push(
     {
       id: 'iddesk', name: 'the NYU ID desk', behavior: 'static', at: () => anchors.idDesk, speaker: SPEAKERS.idDesk, verb: 'Visit', talk: idDeskTalk,
       look: { skin: 0, hair: 0, top: 0, bottom: 0 }, prop: 'desk', sign: '🪪 NYU ID',
     },
+  ];
+  if (daysOn()) defs.push(
     {
       id: 'leader', name: 'Jess', behavior: 'static', at: () => anchors.leader, speaker: SPEAKERS.leader, talk: leaderTalk,
       look: { skin: 0x8d5524, hair: 0x2b1b12, top: 0x8900e1, bottom: 0x2c3e50, hairStyle: 'long' },

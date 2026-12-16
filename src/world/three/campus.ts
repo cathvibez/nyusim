@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import type { Building } from '../mapData';
+import { campusName, facesWest } from '../campusArt';
 import { Masonry, Wall } from './masonry';
 import { hash } from '../mapRenderer';
 
 const limestone = 0xe4d6bb, highlight = 0xf3e4c9, shadow = 0x998778;
 const iron = 0x373341, bronze = 0x786453, glass = 0x486774, violet = 0x601b91;
 
-function windowBay(w: Wall, mid: number, width: number, y: number, top: number) {
+function windowBay(w: Wall, mid: number, width: number, y: number, top: number, modern = true) {
   const seed = hash([w.x, w.z, mid, y].join(','));
-  const tile = 4 + (seed < 0.55 ? 0 : seed < 0.84 ? 1 : 2);
+  const tile = (modern ? 4 : 1) + (seed < 0.55 ? 0 : seed < 0.84 ? 1 : 2);
   w.panel(mid - width / 2, mid + width / 2, y, top, 0xffffff, 0.09, 0.09, tile);
 }
 
@@ -107,10 +108,55 @@ function dormBays(w: Wall, h: number, n: number, west: boolean) {
   for (let s = 0.2; s < w.length - 0.25; s += 0.58) w.box(s, s + 0.22, h - 1, h - 0.66, 0, 0.35, bronze);
 }
 
+// The low, glazed stair hall projects toward the park. The upper block sits
+// behind it, with exposed glass corners and two receding roof levels.
+export function kimmel(mesh: Masonry, b: Building, h: number) {
+  const { minX, maxX, minY, maxY } = b.b;
+  const block = (inset: number, bottom: number, top: number, rows: number, crown: boolean) => {
+    const l = minX + 2.7 + inset, r = maxX - 2.1 - inset;
+    const front = minY + 5 + inset, back = maxY - 6 - inset;
+    mesh.volume([[l, front], [r, front], [r, back], [l, back]], bottom, top, 0xd6b993, 0x897c70, w => {
+      const bays = Math.round(w.length / 4);
+      const bay = w.length / bays, story = (top - bottom) / rows;
+      for (let i = 0; i < bays; i++) {
+        const curtain = crown || !i || i === bays - 1;
+        const mid = (i + 0.5) * bay;
+        for (let j = 0; j < rows; j++) {
+          const y = bottom + j * story;
+          windowBay(w, mid, bay * (curtain ? 1 : 0.69), y + (curtain ? 0 : 0.56), y + story - (curtain ? 0 : 0.6));
+          if (!curtain) w.box(mid - bay * 0.36, mid + bay * 0.36, y + 0.42, y + 0.57, 0, 0.22, limestone);
+        }
+      }
+      w.box(0, w.length, top - 0.22, top + 0.05, 0, 0.33, crown ? bronze : limestone);
+    });
+  };
+  mesh.volume(b.poly, 0, 7, 0xc7ac87, shadow, w => {
+    const count = Math.floor(w.length / 3);
+    for (let i = 0; i < count; i++) windowBay(w, (i + 0.5) * w.length / count, w.length / count - 0.3, 0.25, 6.5);
+    w.box(0, w.length, 6.6, 7, 0, 0.37, limestone);
+  });
+  block(0, 7, h - 11, 7, false);
+  block(0.9, h - 11, h - 7, 1, true);
+  block(2.2, h - 7, h - 3, 1, true);
+  mesh.box(minX + 9, maxX - 6, h - 3, h, minY + 15, maxY - 12, 0xc5a886);
+  const [x, z] = b.door;
+  // Curved blue-green glass canopy and narrow bronze ribs.
+  for (let i = 0; i < 16; i++) {
+    const a = x - 9 + i * 1.125, c = a + 1.125;
+    const y = (u: number) => 6.7 - 0.028 * (u - x) ** 2;
+    mesh.face(i % 2 ? 0x55838a : 0x638f94, [a, y(a), z - 2.2], [a, y(a), z + 1], [c, y(c), z + 1], [c, y(c), z - 2.2]);
+    mesh.face(iron, [a, y(a), z - 2.2], [c, y(c), z - 2.2], [c, y(c) - 0.17, z - 2.2], [a, y(a) - 0.17, z - 2.2]);
+  }
+}
+
 export function entrance(mesh: Masonry, b: Building) {
   const [x, z] = b.door;
-  const w = new Wall(mesh.face, 0, x, z, 0, -1, 0);
-  const n = 1;
+  // For west-facing walls the edge runs north. For north-facing walls it runs east.
+  const west = facesWest(b);
+  const w = new Wall(mesh.face, 0, x, z, west ? 0 : 1, west ? -1 : 0, 0);
+  const name = campusName(b);
+  const silver = name === 'Silver', dorm = name === 'Goddard Hall';
+  const n = dorm ? 1 : silver ? 2 : 4;
   const span = n * 1.45;
   w.box(-span - 0.45, span + 0.45, 0, 4.28, 0, 0.55, iron);
   for (let i = -n; i < n; i++) {
@@ -121,8 +167,17 @@ export function entrance(mesh: Masonry, b: Building) {
     const handle = u + (i % 2 ? 0.23 : 1.14);
     w.box(handle, handle + 0.09, 0.86, 1.69, 0.6, 0.71, 0xe8c18b);
   }
-  w.panel(-3.3, -2.05, 1.54, 2.28, iron, 0.31);
-  for (const s of [-2, 1.55]) w.box(s, s + 0.45, 0, 7.48, 0, 0.54, limestone);
+  if (silver) {
+    for (const s of [-5, -3.5, 3.5, 5]) {
+      w.box(s - 0.38, s + 0.38, 0, 5.9, 0, 0.85, limestone);
+      for (const y of [0.1, 5.5]) w.box(s - 0.53, s + 0.53, y, y + 0.42, 0, 1, highlight);
+    }
+    w.box(-5.7, 5.7, 5.92, 6.6, 0, 1.16, highlight);
+  }
+  if (dorm) {
+    w.panel(-3.3, -2.05, 1.54, 2.28, iron, 0.31);
+    for (const s of [-2, 1.55]) w.box(s, s + 0.45, 0, 7.48, 0, 0.54, limestone);
+  }
   // Projecting banner reads down the sidewalk even from the walking camera.
   const s = span + 1.1;
   w.box(s, s + 0.09, 6.2, 6.32, 0, 2.4, bronze);
@@ -146,13 +201,37 @@ export function nameplate(b: Building) {
   g.fillStyle = '#fff0c9';
   g.font = 'bold 37px Georgia, serif';
   g.textAlign = 'center';
-  g.fillText('GODDARD HALL', 256, 46);
+  g.fillText(campusName(b).toUpperCase(), 256, 46);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(4, 0.78),
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(facesWest(b) ? 4 : 10, 0.78),
     new THREE.MeshBasicMaterial({ map }));
   sign.position.set(b.door[0], 3.89, b.door[1]);
-  sign.rotation.y = -Math.PI / 2;
+  sign.rotation.y = facesWest(b) ? -Math.PI / 2 : Math.PI;
   sign.translateZ(0.74);
   return sign;
+}
+
+// Keep the roof edge and mechanical setbacks readable when the south
+// buildings lower between the player and the walking camera.
+export function campusRoof(mesh: Masonry, b: Building, top: number) {
+  const library = b.id === '248166208';
+  const { minX, maxX, minY, maxY } = b.b;
+  const l = minX + (library ? 0.5 : 9), r = maxX - (library ? 0.5 : 6);
+  const front = minY + (library ? 0.5 : 15), back = maxY - (library ? 0.5 : 12);
+  const trim = library ? 0x9d533f : limestone;
+  for (const u of [l, r - 0.42]) mesh.box(u, u + 0.42, top, top + 0.72, front, back, trim);
+  for (const v of [front, back - 0.42]) mesh.box(l, r, top, top + 0.72, v, v + 0.42, trim);
+  for (let u = l + 2; u < r - 3; u += 3) {
+    mesh.box(u, u + 0.11, top, top + 0.11, front + 0.5, back - 0.5, 0x716562);
+  }
+  for (const v of [front + 3, back - 7]) {
+    for (let u = l + 2; u < r - 5; u += 6) {
+      mesh.box(u, u + 4, top, top + 1.12, v, v + 3.8, 0xafa59a);
+      mesh.box(u + 0.4, u + 3.6, top + 1.12, top + 1.2, v + 0.4, v + 3.4, iron);
+      for (let j = 1; j < 6; j++) {
+        mesh.box(u + 0.54, u + 3.46, top + 1.2, top + 1.26, v + j * 0.5, v + j * 0.5 + 0.14, 0x858384);
+      }
+    }
+  }
 }

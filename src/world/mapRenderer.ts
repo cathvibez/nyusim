@@ -5,7 +5,7 @@ import Phaser from 'phaser';
 import { S, HEIGHT_K, COLORS } from '../config';
 import { Pt, Poly, centroid } from './geometry';
 import { classicFacade, classicRoof, classicRoofRise } from './classicBuildings';
-import { campusName } from './campusArt';
+import { campusName, facesWest } from './campusArt';
 import { northBrick, TWO_FIFTH, WING_BRICK, WING_HEIGHT } from './northSide';
 import {
   collision, MAP_W, MAP_H, areas, roads, paths, buildings, trees, benches, lamps, tables, Building, fountain, fountainArt,
@@ -542,14 +542,15 @@ export class MapRenderer {
       g.setDepth(depth);
       const sprite: BuildingSprite = { b, g, rect: new Phaser.Geom.Rectangle(minX, minY, maxX - minX, maxY - minY), depth };
 
-      // The west elevation is hidden by the roof in Classic. Keep the
+      // West and north elevations are hidden by the roof in Classic. Keep the
       // actual threshold on the sidewalk and project the flag toward the park.
       if (campusName(b)) {
         const [x, y] = px(b.door);
-        const door = this.scene.add.graphics().setPosition(x, y).setDepth(depth + 0.1);
-        door.setRotation(-Math.PI / 2);
-        const half = 18;
-        const stone = 0xdac6a5;
+        const west = facesWest(b);
+        const door = this.scene.add.graphics().setPosition(x, y).setDepth(west ? depth + 0.1 : y - 3 * S);
+        if (west) door.setRotation(-Math.PI / 2);
+        const half = west ? 18 : 49;
+        const stone = b.id === '248166208' ? 0xa95640 : 0xdac6a5;
         // Show the recess and the glass doors in plan along the footprint edge.
         door.fillStyle(COLORS.outline).fillRect(-half - 6, 0, half * 2 + 12, 27);
         for (let s = -half; s < half; s += 14) {
@@ -566,6 +567,7 @@ export class MapRenderer {
         door.fillStyle(COLORS.outline).fillRect(half, -30, 2, 30);
         door.fillStyle(COLORS.violet).fillRect(half + 2, -28, 15, 19);
         door.fillStyle(0xffffff).fillRect(half + 8, -24, 3, 11).fillRect(half + 5, -21, 9, 3);
+        if (!west) g.setDepth(minY);
       }
       if (b.name && b.isNYU && b.h > 6) {
         const c = centroid(pts);

@@ -1262,7 +1262,7 @@ export class WorldScene extends Phaser.Scene {
       { label: 'Arch · Look-alikes', pin: 'pin_arch', p: [a.arch[0], a.arch[1] + 8] },
       { label: 'Silver', pin: 'pin_silver', p: a.silverGuard },
       { label: 'Bobst', pin: 'pin_bobst', p: a.bobst },
-      { label: 'Kimmel', pin: 'pin_kimmel', p: a.kimmel, below: true },
+      { label: 'Kimmel', pin: 'pin_kimmel', p: daysOn() ? a.kimmel : a.idDesk, below: true },
       { label: 'W 4 St station', pin: 'emoji:🚇', p: [a.subway[0], a.subway[1] + 1.5], pulse: !sub().visited },
       // Tourist Dad's list marks the Arch photo spot once you have his number
       ...(spotsRevealed() && !hasPhoto('arch') ? [{ label: 'Arch photo spot', pin: 'emoji:📸', p: a.archPhoto, below: true }] : []),

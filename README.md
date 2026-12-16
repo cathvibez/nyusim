@@ -13,9 +13,9 @@ Use **Classic / 2.5D** at the top of the screen to change views, even while walk
 - **Classic** starts new players on the original illustrated map.
 - **2.5D** puts the same pixel characters in a Three.js park. The camera follows your student at a fixed angle facing north. Shadows move as the day passes, and the lamps switch on at dusk. If WebGL 2 is unavailable, play continues in Classic.
 
-In 2.5D, stop near Goddard Hall and choose **View Goddard Hall**. The camera looks across the street from the park. Zoom in for a closer look. Start walking or choose **Back to park** to return to the north-facing camera.
+In 2.5D, stop near Goddard Hall, Silver, Kimmel or Bobst and choose **View** followed by the building name. The camera looks across the street from the park. Zoom in for a closer look. Start walking or choose **Back to park** to return to the north-facing camera.
 
-In either view, walk along the sidewalk near Goddard’s west entrance. Press **E** or tap the door icon when **Enter Goddard Hall** appears to open your dorm conversation.
+In either view, walk along the sidewalk near a campus entrance. Press **E** or tap the door icon when **Enter** appears. Goddard opens your dorm conversation, Silver brings you to Reggie, Kimmel has the ID desk and Bobst has the public computer.
 
 | Action | Keyboard and mouse | Touch |
 | --- | --- | --- |
