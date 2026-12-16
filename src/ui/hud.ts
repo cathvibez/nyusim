@@ -1,7 +1,7 @@
 // Heads-up display: clock, money, stamina, objective, action button, phone, joystick.
 import { el, uiRoot, isTouch } from './dom';
 import { nextGoal, todoLeft, daysOn } from '../game/days';
-import { save, session, on, fmtDayClock, persist, type WorldView } from '../game/state';
+import { save, session, on, fmtDayClock, persist, viewUnlocked, type WorldView } from '../game/state';
 
 export interface HudCallbacks {
   onWait(): void;
@@ -180,7 +180,7 @@ export class Hud {
     this.story.dataset.goal = goal?.id ?? '';
     this.story.classList.toggle('hidden', !goal);
     if (goal) this.story.textContent = '★  ' + goal.text + '  ›';
-    this.viewSwitch.classList.toggle('hidden', !!save.flags.story && !save.flags.parkUnlocked);
+    this.viewSwitch.classList.toggle('hidden', !viewUnlocked());
     const left = todoLeft();
     this.phoneBadge.textContent = String(left);
     this.phoneBadge.classList.toggle('hidden', !left);

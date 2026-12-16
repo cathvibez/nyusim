@@ -227,6 +227,15 @@ export function currentDay(): number {
   return Math.max(1, Math.floor(save.day ?? 1));
 }
 
+/** Playground and tester links (?view=…, ?free) can switch views on any day. */
+const linkParams = new URLSearchParams(location.search);
+const viewOverride = linkParams.has('view') || linkParams.has('free');
+
+/** Day 1 is Classic only. The 2.5D switch appears once the player has slept through it. */
+export function viewUnlocked(): boolean {
+  return viewOverride || !!save.flags.parkUnlocked || currentDay() > 1;
+}
+
 export function calendarMinutes() {
   return (currentDay() - 1) * MIDNIGHT + session.clock;
 }

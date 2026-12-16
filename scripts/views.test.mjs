@@ -184,7 +184,7 @@ test('a save from before the view switch keeps its wallet and other preferences'
   const page = await newPage(t);
   await page.addInitScript(() => {
     if (!localStorage.getItem('nyusim.save.v1')) localStorage.setItem('nyusim.save.v1', JSON.stringify({
-      seenIntro: true, mapV: 2, money: 19, settings: { textSpeed: 'instant', hints: false },
+      seenIntro: true, day: 2, mapV: 2, money: 19, settings: { textSpeed: 'instant', hints: false },
     }));
   });
   await page.goto(url);
@@ -197,6 +197,28 @@ test('a save from before the view switch keeps its wallet and other preferences'
   assert.equal(save.money, 19);
   assert.equal(save.settings.textSpeed, 'instant');
   assert.equal(save.settings.hints, false);
+});
+
+test('Day 1 stays in Classic with the view switch hidden until the player sleeps', async t => {
+  const page = await newPage(t);
+  // An older save that picked 2.5D on Day 1, from before the switch was locked.
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('nyusim.save.v1')) localStorage.setItem('nyusim.save.v1', JSON.stringify({
+      seenIntro: true, day: 1, mapV: 2, money: 40, settings: { view: 'perspective' },
+    }));
+  });
+  await page.goto(url);
+  await ready(page, 'classic');
+  assert.equal(await page.locator('.view-switch').isVisible(), false);
+  // Morning of Day 2. Leaving the page saves Day 1 again, so edit the save as the next page starts.
+  await page.addInitScript(() => {
+    const save = JSON.parse(localStorage.getItem('nyusim.save.v1'));
+    localStorage.setItem('nyusim.save.v1', JSON.stringify({ ...save, day: 2 }));
+  });
+  await page.goto(url);
+  await ready(page, 'classic');
+  await page.locator('[data-view=perspective]').click();
+  await ready(page, 'perspective');
 });
 
 test('a stalled renderer can be skipped without a late switch or a lost URL flag', async t => {
