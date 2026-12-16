@@ -125,7 +125,8 @@ test('campus views look from the park and release the camera on movement or view
 
 test('W 4 St accepts both ends of the steps on touch and releases the prompt at the curb', async t => {
   const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  await page.goto(url);
+  // Exercise both camera modes and the station independently of story unlocks.
+  await page.goto(url + '?free');
   await ready(page, 'classic');
   await enter(page);
   const approach = (side, depth) => page.evaluate(([side, depth]) => {
