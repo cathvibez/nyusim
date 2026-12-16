@@ -2,6 +2,7 @@
 
 export interface Course {
   id: string;
+  professor: string;
   code: string;
   title: string;
   days: string; // e.g. "MW", "TR", "MWF"
@@ -18,16 +19,16 @@ export interface Course {
 const t = (h: number, m = 0) => h * 60 + m;
 
 export const CATALOG: Course[] = [
-  { id: 'cs101', code: 'CSCI-UA 101-001', title: 'Intro to Computer Science', days: 'MW', start: t(9, 30), end: t(10, 45), credits: 4, seats: 14, pop: 0.85, room: 'WWH 102' },
-  { id: 'expos', code: 'EXPOS-UA 1-024', title: 'Writing as Exploration', days: 'TR', start: t(11), end: t(12, 15), credits: 4, seats: 12, pop: 0.45, room: 'Silver 405' },
-  { id: 'core', code: 'CORE-UA 400-001', title: 'Texts & Ideas: Antiquity', days: 'MW', start: t(14), end: t(15, 15), credits: 4, seats: 30, pop: 0.3, room: 'Silver 703' },
-  { id: 'calc8', code: 'MATH-UA 121-001', title: 'Calculus I', days: 'MWF', start: t(8), end: t(9, 15), credits: 4, seats: 25, pop: 0.25, room: 'Silver 207', note: '8 AM. Yes, Friday too.' },
-  { id: 'calc12', code: 'MATH-UA 121-003', title: 'Calculus I', days: 'TR', start: t(12, 30), end: t(13, 45), credits: 4, seats: 9, pop: 0.9, room: 'CIWW 109' },
-  { id: 'psych', code: 'PSYCH-UA 1-001', title: 'Intro to Psychology', days: 'TR', start: t(9, 30), end: t(10, 45), credits: 4, seats: 40, pop: 0.75, room: 'Kimmel 914' },
-  { id: 'econ', code: 'ECON-UA 1-002', title: 'Intro to Macroeconomics', days: 'MW', start: t(9, 30), end: t(10, 45), credits: 4, seats: 28, pop: 0.55, room: 'KMC 2-60' },
-  { id: 'arth', code: 'ARTH-UA 10-001', title: 'History of Western Art I', days: 'TR', start: t(14), end: t(15, 15), credits: 4, seats: 20, pop: 0.3, room: 'Silver 206' },
-  { id: 'french', code: 'FREN-UA 1-005', title: 'Elementary French I', days: 'MTWR', start: t(11), end: t(11, 50), credits: 4, seats: 15, pop: 0.45, room: 'La Maison Française' },
-  { id: 'climb', code: 'PE-UA 15-001', title: 'Rock Climbing', days: 'F', start: t(10), end: t(11, 30), credits: 2, seats: 4, pop: 1, room: 'Palladium Wall', note: 'Fills in seconds. Legendary.' },
+  { id: 'cs101', professor: 'Prof. Chen', code: 'CSCI-UA 101-001', title: 'Intro to Computer Science', days: 'MW', start: t(9, 30), end: t(10, 45), credits: 4, seats: 14, pop: 0.85, room: 'WWH 102' },
+  { id: 'expos', professor: 'Prof. Brooks', code: 'EXPOS-UA 1-024', title: 'Writing as Exploration', days: 'TR', start: t(11), end: t(12, 15), credits: 4, seats: 12, pop: 0.45, room: 'Silver 405' },
+  { id: 'core', professor: 'Prof. Ortiz', code: 'CORE-UA 400-001', title: 'Texts & Ideas: Antiquity', days: 'MW', start: t(14), end: t(15, 15), credits: 4, seats: 30, pop: 0.3, room: 'Silver 703' },
+  { id: 'calc8', professor: 'Prof. Kim', code: 'MATH-UA 121-001', title: 'Calculus I', days: 'MWF', start: t(8), end: t(9, 15), credits: 4, seats: 25, pop: 0.25, room: 'Silver 207', note: '8 AM. Yes, Friday too.' },
+  { id: 'calc12', professor: 'Prof. Kim', code: 'MATH-UA 121-003', title: 'Calculus I', days: 'TR', start: t(12, 30), end: t(13, 45), credits: 4, seats: 9, pop: 0.9, room: 'CIWW 109' },
+  { id: 'psych', professor: 'Prof. Shah', code: 'PSYCH-UA 1-001', title: 'Intro to Psychology', days: 'TR', start: t(9, 30), end: t(10, 45), credits: 4, seats: 40, pop: 0.75, room: 'Kimmel 914' },
+  { id: 'econ', professor: 'Prof. Ellis', code: 'ECON-UA 1-002', title: 'Intro to Macroeconomics', days: 'MW', start: t(9, 30), end: t(10, 45), credits: 4, seats: 28, pop: 0.55, room: 'KMC 2-60' },
+  { id: 'arth', professor: 'Prof. Lane', code: 'ARTH-UA 10-001', title: 'History of Western Art I', days: 'TR', start: t(14), end: t(15, 15), credits: 4, seats: 20, pop: 0.3, room: 'Silver 206' },
+  { id: 'french', professor: 'Prof. Laurent', code: 'FREN-UA 1-005', title: 'Elementary French I', days: 'MTWR', start: t(11), end: t(11, 50), credits: 4, seats: 15, pop: 0.45, room: 'La Maison Française' },
+  { id: 'climb', professor: 'Prof. Vega', code: 'PE-UA 15-001', title: 'Rock Climbing', days: 'F', start: t(10), end: t(11, 30), credits: 2, seats: 4, pop: 1, room: 'Palladium Wall', note: 'Fills in seconds. Legendary.' },
 ];
 
 export function conflicts(a: Course, b: Course): boolean {

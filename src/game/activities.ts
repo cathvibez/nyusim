@@ -6,9 +6,9 @@ export const minutes = {
   registration: 30, judging: 20, squirrels: 15,
 };
 
-export function finishActivity(activity: keyof typeof minutes) {
+export function finishActivity(activity: keyof typeof minutes, fraction = 1) {
   if (activity === 'class') dailyStats().classes++;
-  advanceMinutes(minutes[activity]);
+  advanceMinutes(minutes[activity] * fraction);
 }
 
 export const bedtime = () => session.clock >= MIDNIGHT;

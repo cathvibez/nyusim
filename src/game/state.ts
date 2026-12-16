@@ -37,8 +37,8 @@ export interface SaveData {
   halalOrders: number;
   usualOrder?: string;
   chess: { wins: number; losses: number; draws: number; beaten: string[] };
-  race: { best: Record<string, number>; runs: number; onTime: number };
-  albert: { bestScore: number; runs: number; bestSchedule: string[] };
+  race: { attendance?: Record<string, { day: number; grade: string; visits: number }>; best: Record<string, number>; runs: number; onTime: number };
+  albert: { schedule?: string[]; bestScore: number; runs: number; bestSchedule: string[] };
   lunch: { runs: number; bestTips: number; served: number };
   piano: {
     runs: number; bestScore: number; songs?: Record<string, number>;
@@ -82,7 +82,9 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = { view: 'classic', textSpeed: 'normal', nameTags: true, hints: true, reduceFlashing: false, zoom: 1 };
 
-const KEY = 'nyusim.save.v1';
+const practice = import.meta.env.DEV && location.pathname.endsWith('/playtest.html');
+const KEY = practice ? 'nyusim.practice' : 'nyusim.save.v1';
+const storage = () => practice ? sessionStorage : localStorage;
 
 const fresh = (): SaveData => ({
   money: 40,
@@ -115,7 +117,7 @@ function cloneCard(c?: MetroCard | null): MetroCard | null {
 
 function load(): SaveData {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = storage().getItem(KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       const s: SaveData = { ...fresh(), ...parsed, settings: { ...DEFAULT_SETTINGS, ...parsed.settings } };
@@ -155,7 +157,7 @@ let resetting = false;
 export function persist() {
   if (resetting) return;
   try {
-    localStorage.setItem(KEY, JSON.stringify(save));
+    storage().setItem(KEY, JSON.stringify(save));
   } catch {
     /* storage may be unavailable (private mode) */
   }
@@ -164,7 +166,7 @@ export function persist() {
 
 export function resetSave() {
   resetting = true;
-  localStorage.removeItem(KEY);
+  storage().removeItem(KEY);
   location.reload();
 }
 

@@ -13,7 +13,7 @@ import { ContactId, wantsToOffer, declineOffer, saveNumber, hasNumber } from '..
 
 /** Hooks the scripts can call back into the game. */
 export interface GameHooks {
-  openChess(hustlerId: string): void;
+  openChess(hustlerId: string, mode?: 'practice' | 'final'): void;
   openAlbert(): void;
   openLunchRush(): void;
   openJazzHands(): void;
@@ -165,7 +165,9 @@ async function halalTalk(h: GameHooks) {
     const item = MENU.find((m) => m.id === save.usualOrder)!;
     opening = `My friend! The usual? ${item.label}, extra white sauce?`;
   }
-  const opts = MENU.map((m) => `${m.label} ($${m.price})`);
+  const staff = save.lunch.served >= 20;
+  const menu = MENU.map(m => ({ ...m, price: staff ? (m.id === 'chicken' ? 0 : m.price - 2) : m.price }));
+  const opts = menu.map(m => `${m.label} ($${m.price})${staff ? ' · Staff' : ''}`);
   opts.push('Just looking', 'Ask Sami about the park');
   if (!lunchRushLocked()) opts.push('🥙 Need a hand? (Lunch Rush)');
   const c = await say(s, opening, opts);
@@ -176,7 +178,7 @@ async function halalTalk(h: GameHooks) {
     return;
   }
   if (c < MENU.length) {
-    const item = MENU[c];
+    const item = menu[c];
     if (save.money < item.price) {
       await say(s, `That's $${item.price}, and you have $${save.money.toFixed(0)}. Go win some chess money, then come back!`);
       endTalk();
@@ -272,7 +274,12 @@ function hustlerTalk(id: HustlerId) {
       return;
     }
     const beat = save.chess.beaten.includes(id);
-    const c = await say(H.speaker, (beat ? 'Back for more? ' : '') + H.pitch, [`Play for $${H.stake} · ${minutes.chess} min`, 'Who\'s the best here?', 'Not today']);
+    const c = await say(H.speaker, (beat ? 'Back for more? ' : '') + H.pitch, [`Play for $${H.stake} · ${minutes.chess} min${save.money >= H.stake ? ' · Lose → $' + (save.money - H.stake).toFixed(2) : ''}`, 'Who\'s the best here?', 'Not today', 'Practice free · 20 min', ...(save.chess.beaten.length >= 3 ? ['🏆 Park final · free · 20 min'] : [])]);
+    if (c === 3 || c === 4) {
+      endTalk();
+      h.openChess(c === 4 ? 'prof' : id, c === 4 ? 'final' : 'practice');
+      return;
+    }
     if (c === 0) {
       if (save.money < H.stake) {
         await say(H.speaker, `You got $${save.money.toFixed(0)}? Come back with $${H.stake}. I don\'t play for IOUs.`);
@@ -299,7 +306,7 @@ async function ariTalk(h: GameHooks) {
   if (h.heistActive()) { await say(s, 'WHY ARE YOU TALKING TO ME. CHASE IT.'); endTalk(); return; }
   if (h.raceActive()) { await say(s, 'You look busy. Go, go.'); endTalk(); return; }
   const c = await say(s, save.squirrel.heistWins
-    ? 'Okay so... it happened again. Same squirrel. I think it\'s personal now.'
+    ? `Okay so... it took my ${['AirPods','camera','iced coffee'][save.squirrel.heistWins % 3]}. Same squirrel. I think it’s personal now.`
     : 'I put my AirPods down for ONE second to open a granola bar and a squirrel just... took them. Like a professional.', [`🐿️ I’ll get them back! (AirPod Heist · ${minutes.squirrels} min)`, 'That\'s rough, buddy']);
   endTalk();
   if (c === 0) h.startHeist();

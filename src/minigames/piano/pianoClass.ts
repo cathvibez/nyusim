@@ -2,7 +2,7 @@
 // The first step of the Rhapsody side quest. A short, no-fail lesson on the on-screen piano.
 // The course and Prof. Ivory are fictional.
 import { finishActivity, minutes } from '../../game/activities';
-import { el, isTouch, modal, toast } from '../../ui/dom';
+import { el, modal, toast } from '../../ui/dom';
 import { persist } from '../../game/state';
 import { finishClass } from '../../game/pianoQuest';
 import { runDrill } from './drill';
@@ -13,7 +13,7 @@ export function openPianoClass(onDone: () => void) {
   let stop: (() => void) | null = null;
   const { card, close } = modal('piano-class', () => { stop?.(); onDone(); }, { inPlay: () => stop !== null });
   card.classList.add('jazz-card');
-  const keysHow = isTouch() ? 'Tap the glowing key.' : 'Press the glowing key. The letter on each piano key is the key on your keyboard.';
+  const keysHow = 'Follow the glowing keys.';
 
   const intro = () => card.replaceChildren(
     el('div', { className: 'class-head' }, [
@@ -21,6 +21,7 @@ export function openPianoClass(onDone: () => void) {
       el('h2', { text: '🎹 Keyboard for the Terrified' }),
       el('p', { className: 'fine', text: `Steinhardt · Pless Hall, piano lab · class runs ${minutes.class} minutes` }),
     ]),
+    el('p', { className: 'rotate-prompt', text: '📱 ↻  Turn sideways to play' }),
     el('p', { html: `<b>${PROF}:</b> "Welcome. Phones away. Yes, that includes you, filming this for your close friends story. Today we learn where the notes live. Nobody fails Piano 101. People have tried."` }),
     el('ul', { className: 'lr-rules' }, [
       el('li', { text: `Five short exercises. ${keysHow}` }),
@@ -33,6 +34,7 @@ export function openPianoClass(onDone: () => void) {
   );
 
   function lesson() {
+    card.parentElement?.classList.add('playing-keys');
     const host = el('div', { className: 'drill' });
     card.replaceChildren(el('h2', { text: '🎹 Piano 101' }), host);
     stop = runDrill(host, {
@@ -44,10 +46,10 @@ export function openPianoClass(onDone: () => void) {
         'Bold choice. Wrong, but bold.',
       ],
       steps: [
-        { say: isTouch() ? '"This is C. Home base. Everything starts here. Tap it."' : '"This is C. Home base. On your computer, it’s the <kbd>A</kbd> key. Press it."', notes: [72] },
+        { say: '"This is C. Home base. Everything starts here. Tap it."', notes: [72] },
         { say: '"White keys climb the alphabet: C D E F G A B, then C again. Walk up the stairs."', notes: [72, 74, 76, 77, 79, 81, 83, 84] },
-        { say: isTouch() ? '"Black keys are the flats. B♭, E♭, A♭. Jazz lives on the black keys."' : '"Black keys are the flats, on your top row. B♭ is <kbd>U</kbd>, E♭ is <kbd>E</kbd>, A♭ is <kbd>Y</kbd>. Jazz lives on the black keys."', notes: [82, 75, 80] },
-        { say: isTouch() ? '"The left half of the piano is one octave lower. Low F, G, A."' : '"Hold <kbd>Shift</kbd> and every key drops an octave. Low F, G, A: <kbd>Shift</kbd>+<kbd>F</kbd>, <kbd>G</kbd>, <kbd>H</kbd>."', notes: [65, 67, 69] },
+        { say: '"Black keys are the flats. B♭, E♭, A♭. Jazz lives on the black keys."', notes: [82, 75, 80] },
+        { say: '"The left half of the piano is one octave lower. Low F, G, A."', notes: [65, 67, 69] },
         { say: '"Last one. E♭ F G A, up to B♭. Remember this. Someone famous is going to ask you for it."', notes: [75, 77, 79, 81, 82] },
       ],
       onDone: finished,

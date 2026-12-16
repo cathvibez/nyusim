@@ -1,3 +1,4 @@
+import { enrolledCourses, nextMeeting } from '../game/schedule';
 import { PHOTO_SPOTS, photoCount, hasPhoto, polaroidHtml } from '../content/photos';
 import { COLLECTIBLES, foundCount, isFound, SET_TITLE } from '../content/collectibles';
 // The in-game phone: hub for mini-games, stats and help.
@@ -160,15 +161,22 @@ export function openPhone(apps: PhoneApps) {
   };
 
   const stats = () => {
+    const meeting = nextMeeting();
+    const schedule = enrolledCourses().map(c => {
+      const record = save.race.attendance?.[c.id];
+      return `<li>${c.title} · ${c.days} ${fmtClock(c.start)} · ${c.room}<br>${c.professor} · ${record ? record.grade + ' · ' + record.visits + ' visits' : 'No grade yet'}</li>`;
+    }).join('');
     const best = Object.entries(save.race.best).map(([k, v]) => `<li>${k}: ${v.toFixed(0)}s to spare</li>`).join('') || '<li>No classes made yet</li>';
     page('Stats', el('div', { className: 'phone-body', html: `
       <h4>💵 Wallet</h4><p>$${save.money.toFixed(2)}</p>
-      <h4>♟️ Chess corner</h4><p>${save.chess.wins}W · ${save.chess.losses}L · ${save.chess.draws}D<br>Beaten: ${save.chess.beaten.join(', ') || 'nobody yet'}</p>
-      <h4>⏱️ 15-minute dash</h4><p>${save.race.onTime}/${save.race.runs} on time</p><ul>${best}</ul>
+      <h4>♟️ Chess corner ${save.flags.parkChampion ? '🏆 Champion' : ''}</h4><p>${save.chess.wins}W · ${save.chess.losses}L · ${save.chess.draws}D<br>Beaten: ${save.chess.beaten.join(', ') || 'nobody yet'}</p>
+      <h4>⏱️ Next Class</h4>${meeting ? `<b>${meeting.weekday} · ${fmtClock(meeting.course.start)} · ${meeting.course.title}</b><ul>${schedule}</ul>` : 'Register in Albert for a weekly schedule.'}<p>${save.race.onTime}/${save.race.runs} on time</p><ul>${best}</ul>
       <h4>🥙 Lunch Rush</h4><p>${save.lunch.served} customers served · best shift $${save.lunch.bestTips.toFixed(2)}</p>
       <h4>🎹 Jazz Hands</h4><p>${save.piano.runs} sets played · best score ${save.piano.bestScore}</p>
       <h4>🎤 Look-alike judging</h4><p>Best ${save.lookalike.bestCorrect}/5 · lifetime ${save.lookalike.net >= 0 ? '+' : '−'}$${Math.abs(save.lookalike.net)}</p>
       <h4>🗓️ Albert</h4><p>Best schedule score: ${save.albert.bestScore}<br>${save.albert.bestSchedule.join('<br>')}</p>
+      <h4>🐿️ Squirrel Dex</h4><p>${save.squirrel.dex.length}/6 breeds · ${save.squirrel.heistWins} rescues</p>
+      <h4>🎟️ Invitations</h4><p>${[save.flags.sunsetSet && 'Sunset encore',save.flags.archFinal && 'Arch Invitational', save.chess.beaten.length >= 3 && 'Park chess final', save.lunch.served >= 20 && 'Staff meals'].filter(Boolean).join(' · ') || 'Keep playing to unlock events.'}</p>
       <h4>🤝 Friends</h4><p>${Object.entries(save.friendship).map(([k, v]) => `${k} ×${v}`).join(' · ') || 'Go say hi to people'}</p>
     ` }));
   };

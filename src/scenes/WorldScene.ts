@@ -131,7 +131,7 @@ export class WorldScene extends Phaser.Scene {
     this.map.build();
 
     this.hooks = {
-      openChess: (id) => this.runModal((done) => openChess(id, done)),
+      openChess: (id, mode) => this.runModal((done) => openChess(id, done, mode)),
       openAlbert: () => this.runModal((done) => openAlbert(done)),
       openLunchRush: () => this.runModal((done) => openLunchRush(done)),
       openJazzHands: () => this.runModal((done) => openJazzHands(done)),

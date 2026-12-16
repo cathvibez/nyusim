@@ -124,6 +124,13 @@ export function openTurnstileModal(opts: {
     );
   };
 
+  const swipe = () => {
+    const unlimited = isCardUnlimited();
+    if (!cardPay()) return;
+    passed = true;
+    m.close();
+    opts.onPass('metrocard', unlimited ? 'Unlimited pass swiped ($0.00 deducted). GO!' : 'MetroCard swiped. GO!');
+  };
   const render = (msg?: string) => {
     const s = sub();
     const unlimited = isCardUnlimited();
@@ -147,11 +154,15 @@ export function openTurnstileModal(opts: {
           unlimited ? 'Swipe 7-Day Unlimited (Free)' : 'Swipe your MetroCard',
           swipeNote,
           () => {
-            const wasUnlimited = isCardUnlimited();
-            if (!cardPay()) return;
-            passed = true;
-            m.close();
-            opts.onPass('metrocard', wasUnlimited ? 'Unlimited pass swiped ($0.00 deducted). GO!' : 'MetroCard swiped. GO!');
+            if (unlimited) return swipe();
+            card.replaceChildren(
+              stationHead('Confirm MetroCard swipe', `Day ${currentDay()} · W 4 St`),
+              el('p', { text: `MetroCard after $${(s.card!.balance-FARE).toFixed(2)} · Wallet $${save.money.toFixed(2)} unchanged` }),
+              el('div', { className:'btn-row' }, [
+                el('button', { text:'Cancel', onClick: () => render() }),
+                el('button', { className:'primary', text:`Confirm $${FARE.toFixed(2)}`, onClick:swipe }),
+              ]),
+            );
           },
           !cardCanPay(),
         ),
@@ -400,7 +411,7 @@ export function openCountdownModal(opts: {
 }
 
 // ---------------------------------------------------------------- DUMBO arrival & Polaroid snap modal
-export function openDumboModal(opts: {
+export function openDestinationModal(opts: {
   line: LineId;
   arrival: string;
   min: number;
@@ -413,7 +424,9 @@ export function openDumboModal(opts: {
     m.close();
     opts.onRideBack(mode, note, minutes);
   };
+  const ride = 14, walk = 50;
   const payReturn = () => {
+    if (done) return;
     const unlimited = isCardUnlimited();
     if (cardPay()) {
       return finish(
@@ -421,17 +434,35 @@ export function openDumboModal(opts: {
         unlimited
           ? `swiped your 7-Day Unlimited ($0.00 deducted · ${unlimitedDaysLeft()}d left)`
           : `swiped your MetroCard (${cardLabel().replace('MetroCard · ', '')} left)`,
-        14,
+        ride,
       );
     }
     if (save.money >= FARE) {
+      sub().rides = (sub().rides ?? 0) + 1;
       addMoney(-FARE);
-      return finish('train', `tapped your card ($${FARE.toFixed(2)})`, 14);
+      return finish('train', `tapped your card ($${FARE.toFixed(2)})`, ride);
     }
-    finish('walk', 'walked back over the Manhattan Bridge (+50 min)', 50);
+    chooseReturn();
   };
 
-  const m = modal('subway', () => { if (!done) payReturn(); }, { button: false });
+  const m = modal('subway');
+  const chooseReturn = () => {
+    const useCard = cardCanPay();
+    const cost = isCardUnlimited() ? 0 : FARE;
+    const wallet = save.money - (useCard ? 0 : cost);
+    const source = isCardUnlimited() ? '7-Day Unlimited' : useCard ? 'MetroCard' : 'Wallet';
+    const balance = useCard ? ' · MetroCard $' + (sub().card!.balance - cost).toFixed(2) : '';
+    m.card.replaceChildren(
+      el('h2', { text: 'Back to W 4 St' }),
+      el('p', { text: wallet < 0 ? 'Insufficient funds for the train.' :
+        `${source} · $${cost.toFixed(2)} fare · Wallet after $${wallet.toFixed(2)}${balance}` }),
+      el('div', { className: 'btn-row' }, [
+        el('button', { className: 'primary', text: `Confirm $${cost.toFixed(2)} · Ride ${opts.line} · ${ride} min`,
+          attrs: wallet < 0 ? { disabled: '' } : undefined, onClick: payReturn }),
+        el('button', { text: `Walk free · ${walk} min`, onClick: () => finish('walk', `walked back (+${walk} min)`, walk) }),
+      ]),
+    );
+  };
   const { card } = m;
   const spot = PHOTO_SPOTS.find((p) => p.id === 'dumbo')!;
   const had = hasPhoto('dumbo');
@@ -441,15 +472,17 @@ export function openDumboModal(opts: {
     className: 'primary',
     text: had ? '📸 Snap it again (you already have this one)' : '📸 Take the photo',
     onClick: () => {
+      snap.disabled = true;
       frame.classList.add('flash');
       const fresh = takePhoto('dumbo');
       setTimeout(() => {
+        if (!snap.isConnected) return;
         card.replaceChildren(
           el('h3', { text: fresh ? '📷 New Polaroid!' : '📷 Nice shot' }),
           el('div', { className: 'polaroid big', html: polaroidHtml(spot) }),
           el('p', { className: 'fine', text: fresh ? `Saved to your Polaroid album (${photoCount()} / ${PHOTO_SPOTS.length}). Find it on your phone.` : 'Same view, still great.' }),
           el('div', { className: 'btn-row' }, [
-            el('button', { className: 'primary', text: `🚇 Ride ${opts.line} back to W 4 St`, onClick: payReturn }),
+            el('button', { className: 'primary', text: 'Return to W 4 St', onClick: chooseReturn }),
           ]),
         );
       }, 450);
@@ -463,6 +496,6 @@ export function openDumboModal(opts: {
     ]),
     el('p', { className: 'sub-msg', text: opts.arrival }),
     frame,
-    el('div', { className: 'btn-row' }, [snap]),
+    el('div', { className: 'btn-row' }, [snap, el('button', { text: 'Return to W 4 St', onClick: chooseReturn })]),
   );
 }

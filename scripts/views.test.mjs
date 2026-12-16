@@ -443,3 +443,61 @@ test('crowded captions yield to speech in both park views', async t => {
     assert.equal(result.overlap, false);
   }
 });
+
+test('a confirmed judging call survives quitting and reloading without charging a full contest', async t => {
+  const page = await newPage(t, { viewport: { width: 375, height: 667 }, hasTouch: true });
+  await page.goto(url);
+  await ready(page, 'classic');
+  await enter(page);
+  await page.evaluate(() => window.__game.scene.keys.world.hooks.openLookalike());
+  const read = () => page.evaluate(() => {
+    const { money, lookalike, spot } = window.__game.scene.keys.world.saveData;
+    return { money, ...lookalike, clock: spot.clock };
+  });
+  await page.getByText(/Take the judge/).click();
+  await page.locator('.la-contestant').first().tap();
+  const before = await read();
+  await page.getByText('Bet $2').tap();
+  await page.getByText('Cancel', { exact: true }).tap();
+  assert.deepEqual(await read(), before);
+  await page.getByText('Bet $2').tap();
+  await page.getByText('Confirm $2').tap();
+  const after = await read();
+  assert.equal(after.runs, 1);
+  assert.equal(Math.abs(after.net), 2);
+  assert.equal(after.money, before.money + after.net);
+  assert.ok(Math.abs(after.clock - before.clock - 4) < 1);
+  await page.locator('.quit-btn').tap();
+  await page.locator('.quit-btn').tap();
+  await page.reload();
+  await ready(page, 'classic');
+  assert.equal((await read()).net, after.net);
+  assert.equal((await read()).money, after.money);
+});
+
+test('narrow screens keep Albert actions visible and free chess preserves the wallet', async t => {
+  const page = await newPage(t, { viewport: { width: 375, height: 667 }, hasTouch: true });
+  await page.goto(url + '?view=2.5d');
+  await ready(page, 'perspective');
+  await enter(page);
+  await page.evaluate(() => window.__game.scene.keys.world.hooks.openAlbert());
+  await page.getByText('Add to cart').first().tap();
+  assert.ok(await page.locator('.alb-main').evaluate(e => e.scrollWidth <= e.clientWidth));
+  await page.locator('.alb-x').tap();
+  await page.locator('.albert.modal-backdrop').waitFor({ state: 'detached' });
+  await page.evaluate(() => window.__game.scene.keys.world.hooks.openChess('teddy', 'practice'));
+  await page.getByText('Resign', { exact: true }).tap();
+  assert.match(await page.locator('.chess-status').innerText(), /resigned/);
+  await page.getByText('Leave table').tap();
+  assert.equal(await page.evaluate(() => window.__game.scene.keys.world.saveData.money), 40);
+  await page.evaluate(() => window.__game.scene.keys.world.hooks.openSquirrelWhisperer());
+  await page.getByText(/Grab the peanuts/).tap();
+  await page.locator('.sq-grove').waitFor();
+  const trees = await page.locator('.sq-grove').evaluate(e => getComputedStyle(e).backgroundImage);
+  assert.ok(trees.includes(new URL('sprites/tree_oak.png', url).href));
+  await page.locator('.sq-peanut').tap();
+  await page.waitForSelector('.sq-peanut[hidden]', { state: 'attached' });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.locator('.whisper.modal-backdrop').waitFor({ state: 'detached' });
+});

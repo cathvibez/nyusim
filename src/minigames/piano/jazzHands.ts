@@ -7,7 +7,7 @@
 //   Hard   "Rhapsody in Blue" slow theme (George Gershwin, 1924; from Gershwin's solo-piano version)
 import { finishActivity, minutes, bedtime } from '../../game/activities';
 import { save, addMoney, persist, bumpFriend } from '../../game/state';
-import { el, modal, isTouch } from '../../ui/dom';
+import { el, modal } from '../../ui/dom';
 import { openBigOpening, LINE, PART_OF, PARTS } from './bigOpening';
 import { runDrill } from './drill';
 import { questStep, startQuest, finishPractice, unlockRhapsody, rhapsodyUnlocked } from '../../game/pianoQuest';
@@ -427,13 +427,17 @@ export function openJazzHands(onDone: () => void) {
     cancelAnimationFrame(raf);
     document.removeEventListener('keydown', onKey);
     band?.close();
+    band = null;
     stopOpening?.();
     stopDrill?.();
     onDone();
   }, { inPlay: () => running || stopOpening !== null || stopDrill !== null });
   card.classList.add('jazz-card');
 
+  let sunset = false;
+  let rehearsal = false;
   const intro = () => {
+    sunset = rehearsal = false;
     if (bedtime()) { close(); return; }
     card.replaceChildren(
       el('div', { className: 'jz-brief' }, [
@@ -443,10 +447,8 @@ export function openJazzHands(onDone: () => void) {
           el('p', { html: '<b>Piano Guy:</b> "Everybody asks for Clair de Lune. You know what nobody asks for? <i>Swing.</i> Sit. I\'ll play stride, you take the melody. Everybody knows this one."' }),
         ]),
       ]),
-      el('ul', { className: 'lr-rules' }, [
-        el('li', { html: `Notes fall into 4 lanes. Hit them as they cross the line: ${isTouch() ? '<b>tap the lane</b>' : 'the <b>arrow keys</b> <kbd>←</kbd> <kbd>↓</kbd> <kbd>↑</kbd> <kbd>→</kbd>'}.` }),
-        el('li', { html: 'You play the melody on piano; the band keeps going even if you miss. The crowd tips for streaks.' }),
-      ]),
+      el('p', { text: '🎶 Tap a lane as the note hits gold. Keep a streak for tips.' }),
+      ...(save.flags.sunsetSet ? [el('button', { className: 'primary', text: '🌇 Sunset encore · mirrored Ritz', onClick: () => { song = SONGS[1]; sunset = true; start(); } })] : [el('small', { text: 'Earn A or better on two songs for the sunset encore.' })]),
       el('div', { className: 'jz-songs' }, SONGS.map((sg) => {
         const best = save.piano.songs?.[sg.id];
         const locked = sg.id === 'rhapsody' && !rhapsodyUnlocked();
@@ -607,7 +609,17 @@ export function openJazzHands(onDone: () => void) {
   const pops: { lane: number; t: number; kind: string }[] = [];
 
   const start = () => {
+    const trouble = Math.max(0, Math.min(chart.notes.length - 10, chart.notes.findIndex(n => n.hit === 'miss') - 2));
     chart = buildChart(song);
+    if (sunset) chart.notes.forEach(n => n.lane = 3 - n.lane);
+    if (rehearsal) {
+      const notes = chart.notes.slice(trouble, trouble + 10);
+      const offset = notes[0].t;
+      notes.forEach(n => n.t = 2 + (n.t - offset) * 1.35);
+      chart = { notes, length: notes[notes.length - 1].t + 1 };
+    }
+    judgeEl.className = 'jz-judge';
+    pops.length = 0;
     next = 0; score = combo = maxCombo = perfect = good = miss = 0;
     const lanes = el('div', { className: 'jz-lanes' }, KEYS.map((_k, i) => {
       const b = el('button', { className: 'jz-lane-btn', text: ARROWS[i], attrs: { 'aria-label': `Lane ${i + 1}` } });
@@ -616,7 +628,10 @@ export function openJazzHands(onDone: () => void) {
     }));
     card.replaceChildren(
       el('div', { className: 'jz-top' }, [scoreEl, crowdEl, comboEl]),
-      el('div', { className: 'jz-stage' }, [canvas, judgeEl, lanes]),
+      el('div', { className: 'jz-stage' + (sunset ? ' encore' : '') }, [
+        el('div', { className: 'bandstand', html: '<img src="sprites/npc_piano_guy.png" alt=""><span>🎩</span>' }),
+        canvas, judgeEl, lanes,
+      ]),
     );
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const r = canvas.getBoundingClientRect();
@@ -626,7 +641,7 @@ export function openJazzHands(onDone: () => void) {
     ctx2d.scale(dpr, dpr);
     band?.close();
     band = new Band();
-    if (song.recording) {
+    if (song.recording && !rehearsal) {
       const b = band, rec = song.recording;
       judgeEl.textContent = '📻 Dropping the needle...';
       judgeEl.className = 'jz-judge show';
@@ -649,7 +664,7 @@ export function openJazzHands(onDone: () => void) {
       return;
     }
     t0 = band.ctx.currentTime + 0.25;
-    band.scheduleBacking(song, t0);
+    if (!rehearsal) band.scheduleBacking(song, t0);
     running = true;
     raf = requestAnimationFrame(frame);
   };
@@ -664,7 +679,12 @@ export function openJazzHands(onDone: () => void) {
       if (kind === 'perfect') perfect += 1; else good += 1;
       score += (kind === 'perfect' ? 100 : 50) * (1 + Math.min(combo, 20) / 20);
     }
-    judgeEl.textContent = kind === 'perfect' ? 'SWING!' : kind === 'good' ? 'nice' : 'clam';
+    judgeEl.textContent = kind === 'perfect' ? 'Perfect!' : kind === 'good' ? 'Nice' : 'Miss';
+    if (combo && combo % 5 === 0) {
+      const tip = el('span', { className: 'jz-tip', text: '🪙' });
+      card.querySelector('.bandstand')?.append(tip);
+      tip.onanimationend = () => tip.remove();
+    }
     judgeEl.className = 'jz-judge';
     void judgeEl.offsetWidth; // restart the pop animation
     judgeEl.className = `jz-judge show ${kind}`;
@@ -688,6 +708,7 @@ export function openJazzHands(onDone: () => void) {
     best.hit = err <= PERFECT ? 'perfect' : 'good';
     band.piano(best.midi, band.ctx.currentTime, 0.5, Math.max(0.35, best.dur * BEAT));
     judge(best.hit, lane);
+    if (best.hit === 'good') judgeEl.textContent = now < best.t ? 'Early' : 'Late';
   };
 
   const frame = () => {
@@ -703,8 +724,11 @@ export function openJazzHands(onDone: () => void) {
     const total = chart.notes.length;
     scoreEl.textContent = `🎵 ${Math.round(score)}`;
     comboEl.textContent = combo >= 3 ? `🔥 ${combo}` : '';
-    const vibe = (perfect + good * 0.6) / Math.max(1, perfect + good + miss);
-    crowdEl.textContent = perfect + good + miss === 0 ? '👂' : vibe > 0.85 ? '🕺💃🕺👏' : vibe > 0.6 ? '🙂👏🙂' : vibe > 0.35 ? '😐🙂' : '🫠';
+    const audience = Math.min(5, Math.floor(combo / 3));
+    if (crowdEl.childElementCount !== audience) {
+      crowdEl.replaceChildren(...['maya','ari','brayden','dan','sami'].slice(0,audience).map(id =>
+        el('img', { attrs: { src: 'sprites/portrait_' + id + '.png', alt: '' } })));
+    }
     if (now > chart.length) { finish(total); return; }
     raf = requestAnimationFrame(frame);
   };
@@ -774,6 +798,15 @@ export function openJazzHands(onDone: () => void) {
     running = false;
     const acc = (perfect + good * 0.6) / total;
     const grade = acc > 0.92 ? 'S' : acc > 0.8 ? 'A' : acc > 0.62 ? 'B' : acc > 0.4 ? 'C' : 'D';
+    if (rehearsal) {
+      rehearsal = false;
+      band?.close(); band = null;
+      card.replaceChildren(el('h2', { text: `Practice · ${perfect + good}/${total} notes` }),
+        el('button', { text: 'Play full song', onClick: start }), el('button', { text: 'Setlist', onClick: intro }));
+      return;
+    }
+    if (acc > 0.8 && !sunset) save.flags['mastered-' + song.id] = true;
+    if (SONGS.filter(s => save.flags['mastered-' + s.id]).length >= 2) save.flags.sunsetSet = true;
     const tips = Math.round(acc * acc * 16 + Math.min(maxCombo, 40) / 8);
     finishActivity('piano');
     addMoney(tips);
@@ -800,6 +833,7 @@ export function openJazzHands(onDone: () => void) {
       el('p', { className: 'fine', text: `${song.title} · best score: ${save.piano.songs?.[song.id] ?? 0}` }),
       el('div', { className: 'btn-row' }, [
         el('button', { className: 'primary', attrs: bedtime() ? { disabled: '' } : undefined, text: 'Play it again', onClick: start }),
+        el('button', { attrs: bedtime() ? { disabled: '' } : undefined, text: 'Practice 10 notes · free', onClick: () => { rehearsal = true; start(); } }),
         el('button', { text: 'Pick another song', onClick: intro }),
         el('button', { text: 'Back to the park', onClick: close }),
       ]),
