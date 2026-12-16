@@ -1,6 +1,8 @@
 // Subway UI modals used by the interactive W 4 St SubwayScene:
 // turnstile payment, 5-language MetroCard Vending Machine (with purchase confirmation),
 // Swipe guy confirmation, live arrival/call board, and DUMBO Polaroid snap.
+import { EXCURSIONS, excursions, type Excursion } from '../../content/excursions';
+import { visit } from './visit';
 import { el, modal } from '../../ui/dom';
 import { save, addMoney, persist, currentDay } from '../../game/state';
 import {
@@ -374,7 +376,7 @@ export function openCountdownModal(opts: {
     const up = opts.status.up;
     const down = opts.status.down;
     card.replaceChildren(
-      stationHead('W 4 St · Arrivals Board', 'Get to DUMBO, Brooklyn — wait for a train or summon one now'),
+      stationHead('W 4 St · Arrivals Board', hasPhoto('dumbo') ? 'City trips · Pick a direction' : 'Get to DUMBO, Brooklyn — wait for a train or summon one now'),
       el('div', { className: 'sub-board' }, [
         el('div', { className: 'sub-board-row' }, [
           bullet(up.line),
@@ -392,6 +394,11 @@ export function openCountdownModal(opts: {
         el('button', { className: `sub-dir${dir === 'up' ? ' on' : ''}`, text: '⬆️ Uptown & Queens', onClick: () => { dir = 'up'; render(); } }),
         el('button', { className: `sub-dir${dir === 'down' ? ' on' : ''}`, text: '⬇️ Downtown & Brooklyn', onClick: () => { dir = 'down'; render(); } }),
       ]),
+      ...(hasPhoto('dumbo') ? [el('div', { className: 'trip-list' }, excursions.filter(id => EXCURSIONS[id].dir === dir).map(id => {
+        const trip = EXCURSIONS[id];
+        return el('button', { text: `${trip.line} · ${trip.name} · ${trip.min} min${save.flags['souvenir-'+id] ? ' ✓' : ''}`,
+          onClick: () => { called = true; m.close(); opts.onCall(dir,trip.line); } });
+      }))] : []),
       el('div', { className: 'sub-lines' }, LINES.map((l) => el('button', {
         className: 'sub-line-btn',
         attrs: { title: `${l.id} ${dir === 'up' ? l.upDest : l.downDest}` },
@@ -412,6 +419,7 @@ export function openCountdownModal(opts: {
 
 // ---------------------------------------------------------------- DUMBO arrival & Polaroid snap modal
 export function openDestinationModal(opts: {
+  visit?: Excursion;
   line: LineId;
   arrival: string;
   min: number;
@@ -424,7 +432,8 @@ export function openDestinationModal(opts: {
     m.close();
     opts.onRideBack(mode, note, minutes);
   };
-  const ride = 14, walk = 50;
+  const trip = opts.visit ? EXCURSIONS[opts.visit] : undefined;
+  const ride = trip?.min ?? 14, walk = trip?.walk ?? 50;
   const payReturn = () => {
     if (done) return;
     const unlimited = isCardUnlimited();
@@ -464,6 +473,7 @@ export function openDestinationModal(opts: {
     );
   };
   const { card } = m;
+  if (opts.visit) return visit(card,opts.visit,chooseReturn);
   const spot = PHOTO_SPOTS.find((p) => p.id === 'dumbo')!;
   const had = hasPhoto('dumbo');
   const frame = el('div', { className: 'pol-frame', html: `<svg viewBox="0 0 200 160" preserveAspectRatio="xMidYMid slice">${spot.svg}</svg>` });
@@ -480,7 +490,7 @@ export function openDestinationModal(opts: {
         card.replaceChildren(
           el('h3', { text: fresh ? '📷 New Polaroid!' : '📷 Nice shot' }),
           el('div', { className: 'polaroid big', html: polaroidHtml(spot) }),
-          el('p', { className: 'fine', text: fresh ? `Saved to your Polaroid album (${photoCount()} / ${PHOTO_SPOTS.length}). Find it on your phone.` : 'Same view, still great.' }),
+          el('p', { className: 'fine', text: fresh ? `City trips unlocked on the arrivals board! Saved to your Polaroid album (${photoCount()} / ${PHOTO_SPOTS.length}). Find it on your phone.` : 'Same view, still great.' }),
           el('div', { className: 'btn-row' }, [
             el('button', { className: 'primary', text: 'Return to W 4 St', onClick: chooseReturn }),
           ]),

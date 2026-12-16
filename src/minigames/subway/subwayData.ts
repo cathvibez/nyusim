@@ -1,4 +1,5 @@
 // Shared W 4 St–Washington Sq subway line definitions, routes, stops, and jokes.
+import { EXCURSIONS, excursions, type Excursion } from '../../content/excursions';
 import { FARE } from '../../game/subway';
 
 export type LineId = 'A' | 'C' | 'E' | 'B' | 'D' | 'F' | 'M';
@@ -29,6 +30,7 @@ export const LINE_BY_ID: Record<LineId, SubwayLine> = Object.fromEntries(
 ) as Record<LineId, SubwayLine>;
 
 export interface RouteOutcome {
+  visit?: Excursion;
   line: LineId;
   dir: SubwayDir;
   ok: boolean;
@@ -116,7 +118,13 @@ const DOWNTOWN_MAP: Record<LineId, Omit<RouteOutcome, 'line' | 'dir'>> = {
   },
 };
 
-export function routeOutcome(line: LineId, dir: SubwayDir): RouteOutcome {
+export function routeOutcome(line: LineId, dir: SubwayDir, unlocked = false): RouteOutcome {
+  const visit = unlocked && excursions.find(id => EXCURSIONS[id].line === line && EXCURSIONS[id].dir === dir);
+  if (visit) {
+    const trip = EXCURSIONS[visit], stops = [...trip.stops];
+    return { visit, line, dir, ok:true, min:trip.min, stops, stationSign:stops[stops.length-1].toUpperCase(),
+      pa:`Next stop, ${stops[stops.length-1]}.`, reaction:trip.activity + '!', text:trip.name };
+  }
   if (dir === 'up') {
     return {
       line,
@@ -133,14 +141,14 @@ export function routeOutcome(line: LineId, dir: SubwayDir): RouteOutcome {
   return { line, dir, ...DOWNTOWN_MAP[line] };
 }
 
-export function returnOutcome(line: LineId): RouteOutcome {
+export function returnOutcome(line: LineId, visit?: Excursion): RouteOutcome {
   const from = line === 'F' ? ['York St', 'East B’way', 'B’way–Lafayette', 'W 4 St'] : ['High St', 'Fulton St', 'Canal St', 'W 4 St'];
   return {
     line,
-    dir: 'up',
+    dir: visit && EXCURSIONS[visit].dir === 'up' ? 'down' : 'up',
     ok: true,
-    min: 14,
-    stops: from,
+    min: visit ? EXCURSIONS[visit].min : 14,
+    stops: visit ? [...EXCURSIONS[visit].stops].reverse() : from,
     stationSign: 'W 4 ST–WASH SQ',
     pa: `This is a Manhattan-bound ${line} train. Next stop: West 4th Street–Washington Square.`,
     reaction: 'Back at Washington Square!',

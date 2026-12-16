@@ -22,7 +22,7 @@ function rollBreed(): Breed {
   return BREEDS[0];
 }
 
-export function openSquirrelWhisperer(done: () => void) {
+export function openSquirrelWhisperer(done: () => void, central = false) {
   const { card, close } = modal('whisper', () => { closed = true; cleanup(); done(); }, { inPlay: () => inPlay });
   let inPlay = false;
   let closed = false;
@@ -92,7 +92,7 @@ export function openSquirrelWhisperer(done: () => void) {
     aim = .5;
     startAt = performance.now();
     breed = rollBreed();
-    if (nuts === NUTS && (save.squirrel.dex.length === BREEDS.length)) breed = BREEDS[5];
+    if (nuts === NUTS && (save.squirrel.dex.length === BREEDS.length || central)) breed = BREEDS[5];
     center = .28 + Math.random() * .44;
     sq.className = 'sq-critter';
     sq.style.filter = breed.filter;
@@ -188,6 +188,7 @@ export function openSquirrelWhisperer(done: () => void) {
     finishActivity('squirrels');
     earned = Math.min(10, Math.ceil(earned / 2));
     addMoney(earned);
+    if (central && tamed) save.flags['souvenir-central'] = true;
     if (tamed >= 5) bumpFriend('hazel');
     persist();
     const title = tamed >= 7 ? 'Squirrel Royalty 👑' : tamed >= 5 ? 'Certified Whisperer' : tamed >= 3 ? 'Peanut Apprentice' : 'Squirrels fear you';

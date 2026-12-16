@@ -12,6 +12,7 @@ import { openSquirrelWhisperer } from './minigames/squirrel/whisperer';
 import { openClassDash } from './minigames/dash/classDash';
 import { openJazzHands } from './minigames/piano/jazzHands';
 import { openPianoClass } from './minigames/piano/pianoClass';
+import { excursions, EXCURSIONS } from './content/excursions';
 import { activateUnlimited } from './game/subway';
 
 const query = new URLSearchParams(location.search);
@@ -31,7 +32,8 @@ const games: Record<string, () => void> = {
   contest: () => openLookalike(() => done('• ' + save.lookalike.runs + ' contests • net $' + save.lookalike.net)),
   subway: () => {
     if (query.has('pass')) activateUnlimited();
-    openDestinationModal({ line: 'F', arrival: 'Manhattan Bridge', min: 14, onRideBack: (_, note, time) => { advanceMinutes(time); done(note); } });
+    const visit = excursions.find(id => query.has(id));
+    openDestinationModal({ visit, line: visit ? EXCURSIONS[visit].line : 'F', arrival: 'Manhattan Bridge', min: 14, onRideBack: (_, note, time) => { advanceMinutes(time); done(note); } });
   },
   chess: () => openChess('teddy', done, query.has('free') ? 'practice' : undefined),
   albert: () => openAlbert(done),

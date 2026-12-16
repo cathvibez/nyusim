@@ -14,4 +14,18 @@ Run `npm run dev`. Open the park at the printed URL to play with your usual save
 | `playtest.html?game=squirrel` | Drag back to aim, or tap the landing point. Complete the Dex to meet a white squirrel at the beginning of each bag. |
 | `playtest.html?game=subway` | Take the DUMBO photo, ride or walk back. Add `&pass` for an active unlimited card. |
 
-In the full park, talk to Ari to chase the squirrel. It carries a different item after each win. Open **Phone → Stats** for the schedule, grades and invitations.
+In the full park, talk to Ari to chase the squirrel. It carries a different item after each win. Open **Phone → Stats** for the schedule, grades, stamps and invitations.
+
+## City trips
+
+Take the DUMBO photo first. At W 4 St, go through the turnstile and choose **Trains**. Select a direction and a destination. Board when the doors open. These are abbreviated game routes, including walks from the arrival station.
+
+| Direction | Line | Activity | Add to the subway practice URL |
+| --- | --- | --- | --- |
+| Downtown | E | Chinatown · find six steaming dumplings | `&chinatown` |
+| Uptown | M | Union Square · collect four pieces of produce | `&market` |
+| Downtown | B | Tandon · arrive at the Brooklyn lab on time | `&tandon` |
+| Downtown | D | Coney Island · hit gold twice in five tries | `&boardwalk` |
+| Uptown | A | Central Park · meet the white squirrel and collect the Bethesda photo | `&central` |
+
+Return rides use an active unlimited pass first, then stored value, then the wallet. The screen shows the fare and remaining balance before payment. Walking is free.

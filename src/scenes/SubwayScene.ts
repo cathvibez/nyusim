@@ -9,6 +9,7 @@ import { STUDENT_SHEETS } from '../world/sprites';
 import { ensureBenchTextures, BENCH_TEX_H } from '../world/benchArt';
 import { save, session, addMoney, persist, fmtDayClock, advanceMinutes, on } from '../game/state';
 import { FARE, sub, giveCard, cardShortLabel } from '../game/subway';
+import { hasPhoto } from '../content/photos';
 import { LINES, LINE_BY_ID, LineId, SubwayDir, routeOutcome, returnOutcome } from '../minigames/subway/subwayData';
 import { openTurnstileModal, openSwipeGuyModal, openMachineModal, openCountdownModal, openDestinationModal, TrainStatus } from '../minigames/subway/subway';
 import { el, uiRoot, isTouch, toast } from '../ui/dom';
@@ -1115,7 +1116,7 @@ export class SubwayScene extends Phaser.Scene {
 
     const line = train.line;
     const dir = train.dir;
-    const outcome = routeOutcome(line, dir);
+    const outcome = routeOutcome(line, dir, hasPhoto('dumbo'));
 
     this.sayCrisp(this.player, `Boarding the ${line}!`, 1400);
     // Walk the student right through the open doors into the subway car
@@ -1161,15 +1162,16 @@ export class SubwayScene extends Phaser.Scene {
     persist();
 
     if (outcome.ok) {
-      // Show the DUMBO photo and confirm the trip home.
+      // Each destination shares the fare preview and the return cutscene.
       openDestinationModal({
         line: outcome.line,
+        visit: outcome.visit,
         arrival: outcome.text,
         min: outcome.min,
         onRideBack: (mode, note, minutes) => {
           if (mode === 'train') {
             const ret: CutsceneData = {
-              outcome: returnOutcome(outcome.line),
+              outcome: returnOutcome(outcome.line,outcome.visit),
               quick: true,
               onComplete: () => {
                 advanceMinutes(minutes);
@@ -1531,7 +1533,7 @@ export class SubwayScene extends Phaser.Scene {
     if (this.cardEl) this.cardEl.textContent = `🎫 ${cardShortLabel()}`;
     if (this.goalEl) {
       this.goalEl.textContent = this.paid
-        ? '🎯 Get to DUMBO · Board the right train'
+        ? hasPhoto('dumbo') ? '🚇 Choose a trip on the arrivals board' : '🎯 Get to DUMBO · Board the right train'
         : '🚇 W 4 St · Get through the turnstile';
     }
     this.trainsBtn?.classList.toggle('hidden', !this.paid);

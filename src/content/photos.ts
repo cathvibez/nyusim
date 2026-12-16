@@ -49,9 +49,15 @@ export const PHOTO_SPOTS: PhotoSpot[] = [
     svg: '',
   },
   {
-    id: 'bethesda', title: 'Bethesda Terrace', where: 'Central Park', available: false,
-    hint: 'Coming soon: take the subway uptown.',
-    svg: '',
+    id: 'bethesda', title: 'Bethesda Terrace', where: 'Central Park', available: true,
+    hint: 'After DUMBO, take the A uptown and meet the white squirrel.',
+    svg: `${sky('#85c7e4','#ffde99')}
+      <path fill="#91bace" d="M0 88H200V160H0Z"/>
+      <path fill="#875539" d="M0 66H200V108H0Z"/>
+      <path fill="#ffcf89" d="M10 108V93Q30 60 50 93V108M80 108V93Q100 60 120 93V108M150 108V93Q170 60 190 93V108"/>
+      <g fill="#548144"><circle cx="22" cy="51" r="29"/><circle cx="180" cy="39" r="39"/></g>
+      <ellipse cx="100" cy="132" rx="68" ry="16" fill="#8ed4d1" stroke="#795441" stroke-width="6"/>
+      <path fill="#39746b" d="M93 130V91Q60 90 60 78H140Q140 90 107 91V130M96 79L89 46L65 24L96 39L104 39L135 24L111 46L104 79Z"/><circle cx="100" cy="31" r="6" fill="#39746b"/>`,
   },
 ];
 
