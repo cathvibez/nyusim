@@ -1,5 +1,4 @@
-// Daily recap and sleep are always available. Only the optional Orientation Week
-// preview checks unfinished tasks and can require replaying a day.
+// New stories follow the orientation tasks. Existing free-roam saves retain optional sleep.
 import { save, session, persist, emit, on, currentDay, redoDay, advanceToNextDay, snapshotDayStart, dailyStats } from './state';
 import { MIDNIGHT } from '../config';
 import { showRecap } from '../ui/dayCycle';
@@ -13,16 +12,10 @@ type Pt = [number, number];
 
 export const daysOn = () => !!save.flags.story || feature('dayRetry');
 
-export const taskById = (id: string) => TASKS.find((t) => t.id === id);
 export const isDone = (t: DayTask) => (typeof t.check === 'function' ? t.check() : METRICS[t.check]() > 0);
-/** The task this one is waiting on, if that one isn't done yet. */
-export const blockedBy = (t: DayTask) => {
-  const n = t.needs ? taskById(t.needs) : undefined;
-  return n && !isDone(n) ? n : undefined;
-};
 export const mustDos = (day: number) => TASKS.filter((t) => t.day === day && t.required);
 export const unfinishedToday = () => mustDos(currentDay()).filter((t) => !isDone(t));
-/** How many must-dos are left today, for the phone badges (0 when the feature is off or before the intro). */
+/** Keep later destinations hidden until the player has a reason to go. */
 export function nextGoal(): DayTask | undefined {
   if (!daysOn()) return;
   const day = currentDay();

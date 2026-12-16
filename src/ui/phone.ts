@@ -83,7 +83,7 @@ export function openPhone(apps: PhoneApps) {
     );
   };
 
-  /** Orientation Week checklist (behind ?dayretry): today's must-dos, where to go, and what's blocked. */
+  /** A single main destination, completed history and discovered side quests. */
   const todoPage = () => {
     const day = currentDay();
     const goal = nextGoal();
@@ -105,7 +105,7 @@ export function openPhone(apps: PhoneApps) {
       el('summary', { text: `Completed · ${history.length}` }),
       ...history.map(t => el('div', { text: '✓ ' + t.text })),
     ]));
-    const side = TASKS.filter(t => !t.day && (save.flags['met_' + t.id] || isDone(t)));
+    const side = TASKS.filter(t => !t.day && (save.flags['met_' + t.id] || (t.id === 'lost' && foundCount()) || isDone(t)));
     body.append(el('h4', { text: 'Side quests · optional' }));
     if (!side.length) body.append(el('small', { text: 'Meet people around the Square to discover more.' }));
     for (const task of side) body.append(el('p', { className: 'story-side', text: (isDone(task) ? '✓ ' : '') + task.text }));

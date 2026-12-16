@@ -154,7 +154,8 @@ export class Collectibles {
     setTimeout(() => toast(it.c.fact, 'info', 6000), 500);
     if (it.c.id === 'metrocard') {
       giveCard('found', FOUND_BALANCE);
-      setTimeout(() => subwayUnlockedModal(this.scene), 900);
+      if (save.flags.story) toast('MetroCard saved · $' + FOUND_BALANCE.toFixed(2) + ' for the subway', 'good');
+      else setTimeout(() => subwayUnlockedModal(this.scene), 900);
     }
     if (r.complete) setTimeout(() => toast(`🏅 Full set! You're officially a ${SET_TITLE}. Check 🧳 Lost & Found on your phone.`, 'good', 6000), 1200);
   }

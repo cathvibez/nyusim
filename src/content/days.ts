@@ -1,5 +1,6 @@
 // Orientation Week: which task belongs to which day.
 //
+import { COLLECTIBLES, foundCount } from './collectibles';
 import type { AutoKey } from '../game/reminders';
 import { firstSession } from '../game/schedule';
 import { save, fmtClock } from '../game/state';
@@ -19,10 +20,6 @@ export interface DayTask {
   todo?: string;
   /** Said when the day ends without it. */
   missed?: string;
-  /** Another task's id that has to be done first. */
-  needs?: string;
-  /** Said when you try this before `needs` is done. */
-  blocked?: string;
 }
 
 const flag = (k: string) => () => !!save.flags[k];
@@ -49,7 +46,7 @@ export const TASKS: DayTask[] = [
   },
   {
     id: 'checkin', day: 1, required: true, text: 'Move into Goddard Hall', check: flag('goddardCheckin'),
-    where: 'Goddard Hall · front desk', pin: 'Goddard Hall', needs: 'albert',
+    where: 'Goddard Hall · front desk', pin: 'Goddard Hall',
   },
   {
     id: 'silver', day: 2, required: true, text: 'Attend your first class', check: flag('firstClass'),
@@ -67,6 +64,7 @@ export const TASKS: DayTask[] = [
     where: 'DUMBO · return via W 4 St for the shot', pin: 'W 4 St station',
   },
   // ---- optional, any day
+  { id: 'lost', text: '🧳 Lost & Found', check: () => foundCount() === COLLECTIBLES.length },
   { id: 'heist', text: '🐿️ Recover Ari’s AirPods', check: () => save.squirrel.heistWins > 0 },
   { id: 'chess', text: '♟️ Beat a chess hustler', check: 'chess' },
   { id: 'piano', text: '🎹 Play a set at the piano', check: 'piano' },

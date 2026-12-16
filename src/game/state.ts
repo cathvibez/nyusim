@@ -49,7 +49,7 @@ export interface SaveData {
   squirrel: { heistWins: number; heistBest: number; whisperRuns: number; bestTamed: number; dex: string[] };
   seenIntro: boolean;
   flags: Record<string, boolean>;
-  /** Orientation Week (behind ?dayretry): must-do progress at the start of the current day, undone by a replay. */
+  /** Orientation Week: must-do progress at the start of the current day, undone by a replay. */
   dayTasks?: { day: number; flags: Record<string, boolean>; halalOrders: number; albertRuns: number; schedule?: string[] };
   /** Phone Reminders app to-dos. */
   reminders?: Reminder[];

@@ -488,7 +488,7 @@ async function froshTalk(h: GameHooks) {
   endTalk();
 }
 
-// ---------------------------------------------------------------- Orientation Week (behind ?dayretry)
+// ---------------------------------------------------------------- Orientation Week
 /** Goddard Hall: check in first (needs your NYU ID), then it's where you sleep to end the day. */
 async function dormTalk() {
   if (daysOn() && !save.flags.goddardCheckin) {

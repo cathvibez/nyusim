@@ -696,7 +696,7 @@ export class WorldScene extends Phaser.Scene {
     this.smoothZoom(dms);
     const urgent = this.race.targetPoint() ?? this.heist.targetPoint();
     const target = urgent ?? this.questTarget();
-    const direction = target && { target, urgent: !!urgent };
+    const direction = target && { target, urgent: !!urgent, main: !urgent && !!nextGoal() };
     if (this.views.active) {
       // The DOM mini-games handle their own animation and input. Leave the
       // last park frame behind them without competing for the GPU.
@@ -979,7 +979,7 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  /** Orientation Week (behind ?dayretry): the orientation leader greets you; reaching Silver counts as finding it. */
+  /** Retain the original Jess and Silver encounters for orientation preview saves. */
   private storyTriggers() {
     if (!daysOn() || session.busy) return;
     const a = (this.anchorCache ??= this.anchors());
@@ -1107,7 +1107,7 @@ export class WorldScene extends Phaser.Scene {
     if (d < 60) return;
     const r = 1.6 * CHAR_SCALE * S;
     const ax = px + Math.cos(ang) * r, ay = py + Math.sin(ang) * r;
-    this.arrow.fillStyle(urgent ? 0xe63946 : 0x8900e1, urgent ? 0.95 : 0.8); // red = timed, violet = side quest
+    this.arrow.fillStyle(urgent ? 0xe63946 : direction.main ? 0xffb825 : 0x8900e1, urgent ? 0.95 : 0.8); // red = timed, violet = side quest
     this.arrow.fillTriangle(
       ax + Math.cos(ang) * 14, ay + Math.sin(ang) * 14,
       ax + Math.cos(ang + 2.4) * 10, ay + Math.sin(ang + 2.4) * 10,
@@ -1324,7 +1324,7 @@ export class WorldScene extends Phaser.Scene {
       { label: 'Silver', pin: 'pin_silver', p: a.silverGuard },
       { label: 'Bobst', pin: 'pin_bobst', p: a.bobst },
       { label: 'Kimmel', pin: 'pin_kimmel', p: daysOn() ? a.kimmel : a.idDesk, below: true },
-      { label: 'W 4 St station', pin: 'emoji:🚇', p: [a.subway[0], a.subway[1] + 1.5], pulse: !sub().visited },
+      { label: 'W 4 St station', pin: 'emoji:🚇', p: [a.subway[0], a.subway[1] + 1.5], pulse: (!save.flags.story || save.flags.firstClass) && !sub().visited },
       // Tourist Dad's list marks the Arch photo spot once you have his number
       ...(spotsRevealed() && !hasPhoto('arch') ? [{ label: 'Arch photo spot', pin: 'emoji:📸', p: a.archPhoto, below: true }] : []),
       { label: 'Goddard Hall', pin: 'emoji:🛏️', p: a.goddard },
