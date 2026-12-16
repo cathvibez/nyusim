@@ -1,3 +1,4 @@
+import { walkToBridge } from '../../ui/overlook';
 // Subway UI modals used by the interactive W 4 St SubwayScene:
 // turnstile payment, 5-language MetroCard Vending Machine (with purchase confirmation),
 // Swipe guy confirmation, live arrival/call board, and DUMBO Polaroid snap.
@@ -7,7 +8,7 @@ import {
   FARE, sub, giveCard, activateUnlimited, isCardUnlimited, unlimitedDaysLeft,
   cardCanPay, cardPay, cardLabel,
 } from '../../game/subway';
-import { PHOTO_SPOTS, takePhoto, hasPhoto, polaroidHtml, photoCount } from '../../content/photos';
+import { brooklynArrival } from '../../ui/brooklyn';
 import { LINES, LINE_BY_ID, LineId, SubwayDir, randomFareJoke } from './subwayData';
 
 // ---------------------------------------------------------------- 5-language MetroCard Vending Machine
@@ -464,38 +465,6 @@ export function openDestinationModal(opts: {
     );
   };
   const { card } = m;
-  const spot = PHOTO_SPOTS.find((p) => p.id === 'dumbo')!;
-  const had = hasPhoto('dumbo');
-  const frame = el('div', { className: 'pol-frame', html: `<svg viewBox="0 0 200 160" preserveAspectRatio="xMidYMid slice">${spot.svg}</svg>` });
-
-  const snap = el('button', {
-    className: 'primary',
-    text: had ? '📸 Snap it again (you already have this one)' : '📸 Take the photo',
-    onClick: () => {
-      snap.disabled = true;
-      frame.classList.add('flash');
-      const fresh = takePhoto('dumbo');
-      setTimeout(() => {
-        if (!snap.isConnected) return;
-        card.replaceChildren(
-          el('h3', { text: fresh ? '📷 New Polaroid!' : '📷 Nice shot' }),
-          el('div', { className: 'polaroid big', html: polaroidHtml(spot) }),
-          el('p', { className: 'fine', text: fresh ? `Saved to your Polaroid album (${photoCount()} / ${PHOTO_SPOTS.length}). Find it on your phone.` : 'Same view, still great.' }),
-          el('div', { className: 'btn-row' }, [
-            el('button', { className: 'primary', text: 'Return to W 4 St', onClick: chooseReturn }),
-          ]),
-        );
-      }, 450);
-    },
-  });
-
-  card.replaceChildren(
-    el('div', { className: 'sub-dumbo-head' }, [
-      bullet(opts.line),
-      el('h3', { text: `DUMBO · +${opts.min} min` }),
-    ]),
-    el('p', { className: 'sub-msg', text: opts.arrival }),
-    frame,
-    el('div', { className: 'btn-row' }, [snap, el('button', { text: 'Return to W 4 St', onClick: chooseReturn })]),
-  );
+  const film = () => brooklynArrival(card, opts.line, opts.min, chooseReturn);
+  void walkToBridge(card, film, chooseReturn);
 }

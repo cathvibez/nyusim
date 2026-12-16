@@ -13,12 +13,13 @@ import { addSubwayEntrance } from './entrance';
 import { addGround } from './ground';
 import { addBenches, addLamps } from './furniture';
 import { campusName, facesWest, nearbyCampus } from '../campusArt';
-import { arch, fountainBasin } from '../mapData';
+import { arch, findBuilding, fountainBasin } from '../mapData';
 import { addLandmarks } from './landmarks';
 import { Overlay } from './overlay';
 import { addPlantings } from './plantings';
 import { addTrees } from './trees';
 
+const goddard = findBuilding('Paulette Goddard Hall');
 const PITCH = THREE.MathUtils.degToRad(23);
 const MAX_BUFFER_PIXELS = 6_000_000;
 
@@ -51,6 +52,7 @@ export class ThreeWorld implements ParkRenderer {
   private height = 0;
   private ratio = 0;
   private exterior = false;
+  private atWindow = false;
   private entryZoom = 1;
   private lastDraw = -Infinity;
 
@@ -91,7 +93,12 @@ export class ThreeWorld implements ParkRenderer {
   private resize() {
     const { width, height } = this.world.scale;
     const ratio = Math.min(window.devicePixelRatio, 3, Math.sqrt(MAX_BUFFER_PIXELS / (width * height)));
-    if (width === this.width && height === this.height && ratio === this.ratio) return;
+    const framingChanged = this.atWindow !== this.world.windowView;
+    this.atWindow = this.world.windowView;
+    if (width === this.width && height === this.height && ratio === this.ratio) {
+      if (framingChanged) this.frameCamera();
+      return;
+    }
     this.width = width;
     this.height = height;
     this.ratio = ratio;
@@ -99,6 +106,20 @@ export class ThreeWorld implements ParkRenderer {
     // buffer at the previous dimensions during rotation or a monitor change.
     this.renderer.setDrawingBufferSize(width, height, ratio);
     this.overlay.resize(this.renderer.domElement);
+    this.frameCamera();
+  }
+
+  private frameCamera() {
+    const { width, height } = this;
+    if (this.atWindow) {
+      // Center the view in the opening, without the offset reserved for the HUD.
+      // Keep a 40° horizontal field on phones so neither landmark falls behind a curtain.
+      const halfAngle = THREE.MathUtils.degToRad(20);
+      this.camera.fov = Math.max(24, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(halfAngle) * height / width)));
+      this.camera.aspect = width / height;
+      this.camera.clearViewOffset();
+      return;
+    }
     // Frame the Arch and both towers below the controls on narrow screens.
     // setViewOffset also refreshes the projection after the FOV change.
     const portrait = width < height;
@@ -170,7 +191,14 @@ export class ThreeWorld implements ParkRenderer {
       this.entryZoom = cam.zoom;
       this.lightMinute = -1;
     }
-    if (looking && site) {
+    if (this.atWindow) {
+      // The west wall faces the Square. Angle slightly north to include the Arch.
+      const { minX, minY } = goddard.b;
+      this.camera.position.set(minX - 1.5, goddard.h - 3, minY + 1.5);
+      this.camera.lookAt(fountainBasin.x, 4, (fountainBasin.z + arch.b.maxY) / 2 + 2);
+      this.fog.near = 145;
+      this.fog.far = 296;
+    } else if (looking && site) {
       const west = facesWest(site);
       const { minX, maxX, minY, maxY } = site.b;
       const cx = west ? minX : (minX + maxX) / 2;
@@ -195,11 +223,12 @@ export class ThreeWorld implements ParkRenderer {
     }
     this.lightPark(x, z);
     this.landmarks(w.time.now / 1000, x, z);
-    if (looking && site) this.trees(site.door[0], site.door[1], true);
+    if (this.atWindow) this.trees(fountainBasin.x, fountainBasin.z, 'window');
+    else if (looking && site) this.trees(site.door[0], site.door[1], true);
     else this.trees(x, z);
     this.actors.update(this.lighting.sunLight, this.night);
     this.renderer.render(this.scene, this.camera);
-    this.overlay.draw(direction, looking);
+    this.overlay.draw(direction, looking || this.atWindow);
   }
 
   openStation(scene: SubwayScene) {

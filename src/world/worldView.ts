@@ -15,6 +15,7 @@ export function initialView(): WorldView {
 export interface Direction {
   target: Pt;
   urgent: boolean;
+  main?: boolean;
 }
 
 export interface ParkRenderer {

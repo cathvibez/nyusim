@@ -1,0 +1,74 @@
+# How the world opens up
+
+## Playable route in PR #19
+
+Start a fresh game or open [the isolated story preview](http://localhost:5182/?story) with the dev server on port 5182. The preview uses a tab-local save. Existing normal saves keep free roam. The gold star and Phone → To-do both open the current map destination. Discovered side quests are optional.
+
+1. Pick up the ID at Kimmel, order lunch at Sami’s and enroll in at least one course on Albert at Bobst. Check in at Goddard and enter again to sleep.
+2. Tap the linen shade, swipe up or press Enter to reveal the west-facing view of the fountain and Arch from Goddard. Choose **Keep looking** when you’re ready to see the park gain depth. **Head outside** returns to the north-facing walking view. At Silver, attend the first session with Reggie. Even a Monday-only schedule gets a welcome meeting there. The professor assigns the DUMBO photo.
+3. Enter W 4 St and take the downtown F to York St. The short first-person walk compresses the route to the river. Tap to pause, drag to look or use the movement keys. Raise the camera and choose **Frame photo**. Save the shot, return to the park and check Phone → Polaroids.
+4. For just the waterfront, open [arrival practice](http://localhost:5182/playtest.html?game=subway). On the first visit, pause at the stairs until you choose **Walk to the river**, then take in the view until you choose **Raise camera**. The first walk and morning reveal can be skipped. Reduced motion starts at the overlook with film playback opt-in.
+
+[Replay the shade scene](http://localhost:5182/playtest.html?game=morning) without changing your story save. The sash and lock stay fixed. A silent eight-second film combines an original 180 × 240 pixel drawing with a render of the game’s own 2.5D park. Playback runs at 80% speed. The blind follows the first 4.2 seconds of the film. It holds at 1.4 seconds and again on the completed view until you advance. From 1.55 to 5.7 seconds, the picture gains depth from the lawn up to the sky. Reduced motion or a failed video load reveals a still instead.
+
+![The park gaining depth](concepts/goddard-reveal.jpg)
+![Goddard morning](concepts/goddard-morning.jpg)
+![The 3D DUMBO overlook](concepts/dumbo-overlook.jpg)
+
+## Original design exploration
+
+The ideas below include possible later interactions. The playable route uses existing activities and a single class assignment. Music remains a shortlist.
+
+Design proposal for a first playthrough. The four opening activities and the three visual stages are the direction. The specific story choices, shots and music cues below are ideas to playtest.
+
+Each chapter gives the student a new reason to look around. Carry one familiar object through each change in perspective. Let the player cause the reveal.
+
+## Day 1 · Move in, in Classic 2D
+
+Keep the route small and the art simple. Four short interactions fit the target of three to five mini-games. Show one next action at a time. No high score required.
+
+1. **Kimmel** — line up your ID portrait. Keep the pixel photo on your card.
+2. **Sami’s cart** — pick your first lunch, confirm the price and eat. A student sharing the bench mentions registration.
+3. **Bobst** — fit a first class into your schedule on Albert. Circle the time and room at Silver for tomorrow.
+4. **Goddard Hall** — swipe the same ID, drop your suitcase and pin your schedule beside the bed. Turn off the lamp to sleep.
+
+**Morning reveal.** Once all four are done, waking up puts the player beside a glowing window. Pull the curtains. The flat Arch outside stays aligned while the trees separate into layers, morning light spills across the sidewalk and the camera settles behind the familiar pixel student in 2.5D. The alarm gives way to the fountain and a few live piano notes. The circled class on the wall becomes the next phone reminder.
+
+## Day 2 · Find your people, in 2.5D
+
+Walk through the Square to **Silver** and attend the class you picked. Inside, a classmate shows two pictures of the same bridge taken years apart. The assignment is to bring back a picture of a place you want to remember.
+
+Choose one way to follow up. Both lead to the same first trip, with different reasons to go.
+
+- **Bobst reading room** — find the old bridge photo, turn it over for the location and try to match its framing on your own.
+- **Kimmel student lounge** — meet the photo club, accept a sunset invitation and take a picture for the club wall.
+
+First class plus either lead reveals the route to York St. Keep park arcade games optional. Let the student linger or go another day. Keep the trip available if they decline the fare or need to earn it first.
+
+## First Brooklyn trip · Discover depth in 3D
+
+**Arrival reveal.** Take the downtown F from W 4 St to York St. Keep the subway ride underground. At the exit, follow the light up the steps. The rectangle of daylight echoes the dorm window. As the player crosses the last step, the camera drops to eye level. Give control back for the first look around DUMBO. Let the player turn toward the river and walk to the Brooklyn Bridge overlook.
+
+**First photograph.** Raise the camera at the overlook. Match the 3D skyline to real footage in the viewfinder. Let the player find their own frame. The shutter freezes it into a dated Polaroid that slides beside the pixel ID portrait. On return, compare it with the archive print or see it pinned on the club wall. Later visits go straight to exploration.
+
+The first walkable section covers the stairs and one overlook. Test the first turn and the moment the player raises the camera before expanding the map.
+
+## Music shortlist
+
+Listening references only. No music is bundled. Save the strongest musical change for the first unobstructed view.
+
+| Cue | Track | Direction |
+| --- | --- | --- |
+| Brooklyn Bridge from DUMBO | [Ice Cream — Scott Buckley](https://www.scottbuckley.com.au/library/ice-cream/) | First choice. Start with footsteps and waterfront sound. Bring in the playful piano as the bridge comes into view. Leave space for the shutter. |
+| Williamsburg at dusk | [Origami — Scott Buckley](https://www.scottbuckley.com.au/library/origami/) | First choice for the walk toward a music venue. Let the groove grow clearer as the player approaches the door. Save a heavier beat for inside. |
+| Dorm window or looking back through the album | [Childhood — Scott Buckley](https://www.scottbuckley.com.au/library/childhood/) | Try a few quiet piano and string phrases for a reflective moment. |
+| Optional waterfront stroll | [Local Forecast (Slower) — Kevin MacLeod](https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1300011) | Alternate laid-back jazz loop for a return visit. |
+
+All four are listed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). When selecting an excerpt, retain the title, artist, source and license links in accessible credits and note edits.
+
+## Continuity checks for implementation
+
+- Move Albert registration from Day 2 to Day 1 in the proposed story. Use the actual scheduled class on Day 2. Reconcile the existing three-card subway unlock with the new story route so players never need unrelated wins.
+- Preserve existing saves and unlocked destinations. Keep previously available views accessible. Share one simulation, clock, wallet and route across views. Respect pass validity and paid trip confirmation.
+- Skip or shorten reveals for reduced motion. Offer the same story beats with stills in Classic if WebGL or video fails. Reloading after a reveal should restore control without replaying it.
+- Playtest both paths. At the dorm window, can players tell where they are going tomorrow? At the waterfront, do they remember who the picture is for?

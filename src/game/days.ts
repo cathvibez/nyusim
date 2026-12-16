@@ -1,5 +1,4 @@
-// Daily recap and sleep are always available. Only the optional Orientation Week
-// preview checks unfinished tasks and can require replaying a day.
+// New stories follow the orientation tasks. Existing free-roam saves retain optional sleep.
 import { save, session, persist, emit, on, currentDay, redoDay, advanceToNextDay, snapshotDayStart, dailyStats } from './state';
 import { MIDNIGHT } from '../config';
 import { showRecap } from '../ui/dayCycle';
@@ -11,19 +10,23 @@ import { el, modal, toast } from '../ui/dom';
 
 type Pt = [number, number];
 
-export const daysOn = () => feature('dayRetry');
+export const daysOn = () => !!save.flags.story || feature('dayRetry');
 
-export const taskById = (id: string) => TASKS.find((t) => t.id === id);
 export const isDone = (t: DayTask) => (typeof t.check === 'function' ? t.check() : METRICS[t.check]() > 0);
-/** The task this one is waiting on, if that one isn't done yet. */
-export const blockedBy = (t: DayTask) => {
-  const n = t.needs ? taskById(t.needs) : undefined;
-  return n && !isDone(n) ? n : undefined;
-};
 export const mustDos = (day: number) => TASKS.filter((t) => t.day === day && t.required);
 export const unfinishedToday = () => mustDos(currentDay()).filter((t) => !isDone(t));
-/** How many must-dos are left today, for the phone badges (0 when the feature is off or before the intro). */
-export const todoLeft = () => (daysOn() && save.flags.todoIntro ? unfinishedToday().length : 0);
+/** Keep later destinations hidden until the player has a reason to go. */
+export function nextGoal(): DayTask | undefined {
+  if (!daysOn()) return;
+  const day = currentDay();
+  const goal = TASKS.find(t => t.day && t.day <= day && !isDone(t));
+  if (!goal && day === 1) return {
+    id: 'sleep', text: 'Sleep at Goddard Hall', pin: 'Goddard Hall',
+    where: 'Your room · sleep until morning', check: () => currentDay() > 1,
+  };
+  return goal;
+}
+export const todoLeft = () => nextGoal() ? 1 : 0;
 
 /** Mark a story flag (e.g. 'nyuId') and let the HUD/phone badges refresh. */
 export function setStoryFlag(k: string) {
@@ -41,7 +44,7 @@ const missedLines = (left: DayTask[]) => left.map((t) => t.missed ?? `Dang it, I
 
 // ---------------------------------------------------------------- replaying a day undoes that day's must-dos
 /** Story flags that must-dos set. Replaying a day puts them back to how the day started. */
-const TASK_FLAGS = ['nyuId', 'goddardCheckin', 'foundSilver'];
+const TASK_FLAGS = ['nyuId', 'goddardCheckin', 'foundSilver', 'firstClass'];
 
 function captureDayTasks() {
   save.dayTasks = {
@@ -49,6 +52,7 @@ function captureDayTasks() {
     flags: Object.fromEntries(TASK_FLAGS.map((k) => [k, !!save.flags[k]])),
     halalOrders: save.halalOrders,
     albertRuns: save.albert.runs,
+    schedule: save.albert.schedule?.slice(),
   };
   persist();
 }
@@ -63,6 +67,8 @@ function restoreDayTasks() {
     else delete save.flags[k];
   }
   save.halalOrders = Math.min(save.halalOrders, t.halalOrders);
+  if (currentDay() === 1 && !t.albertRuns) delete save.albert.schedule;
+  if (t.schedule) save.albert.schedule = t.schedule.slice();
   save.albert.runs = Math.min(save.albert.runs, t.albertRuns);
   persist();
   emit('todo');
@@ -84,12 +90,14 @@ export async function askToEndDay() {
 }
 
 let ending = false;
+let revealMorning: () => Promise<void>;
 let wakeUp: () => void = () => {};
 let teleport: (p: Pt) => void = () => {};
 let rememberSpot: () => void = () => {};
 
 /** Call once the world has restored the clock and the player's spot. */
-export function initDays(hooks: { wakeUp: () => void; teleport: (p: Pt) => void; rememberSpot: () => void }) {
+export function initDays(hooks: { revealMorning: () => Promise<void>; wakeUp: () => void; teleport: (p: Pt) => void; rememberSpot: () => void }) {
+  revealMorning = hooks.revealMorning;
   wakeUp = hooks.wakeUp;
   teleport = hooks.teleport;
   rememberSpot = hooks.rememberSpot;
@@ -141,11 +149,17 @@ function endDay(canCancel = false) {
   session.busy = true;
   const release = () => { session.busy = false; ending = false; };
   if (!daysOn() || !unfinishedToday().length) {
-    showRecap(() => {
+    showRecap(async () => {
       wakeUp();
       rememberSpot();
+      const reveal = save.flags.story && currentDay() === 1 && !save.flags.parkUnlocked;
+      if (reveal) {
+        save.flags.parkUnlocked = true;
+        save.settings.view = 'perspective';
+      }
       const nd = advanceToNextDay();
-      release();
+      try { if (reveal) await revealMorning(); }
+      finally { release(); }
       const expired = save.subway?.card?.unlimitedEndDay === nd - 1;
       toast(`☀️ Good morning! Day ${nd}${expired ? ' · 7-Day Unlimited expired' : ''}`, 'good', 3400);
     }, canCancel ? release : undefined);

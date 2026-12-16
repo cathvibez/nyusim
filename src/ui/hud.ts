@@ -1,6 +1,6 @@
 // Heads-up display: clock, money, stamina, objective, action button, phone, joystick.
 import { el, uiRoot, isTouch } from './dom';
-import { todoLeft, daysOn } from '../game/days';
+import { nextGoal, todoLeft, daysOn } from '../game/days';
 import { save, session, on, fmtDayClock, persist, type WorldView } from '../game/state';
 
 export interface HudCallbacks {
@@ -10,6 +10,7 @@ export interface HudCallbacks {
   onZoom(dir: 1 | -1): void;
   onPause(): void;
   onMap(): void;
+  onGoal(pin: string): void;
   onView(view: WorldView): void;
 }
 
@@ -19,6 +20,7 @@ export class Hud {
   private moneyEl = el('div', { className: 'hud-money' });
   private staminaFill = el('div', { className: 'stamina-fill' });
   private buffIcon = el('img', { className: 'px-icon buff-icon hidden', attrs: { src: 'sprites/item_halal_platter.png', alt: 'Halal buff', title: 'Fueled by Sami\'s halal' } });
+  private story = el('button', { className: 'story-chip hidden' });
   private objective = el('div', { className: 'hud-objective hidden' });
   private waitBtn: HTMLButtonElement;
   private actionBtn: HTMLButtonElement;
@@ -61,7 +63,11 @@ export class Hud {
       if (e.key === ' ' || e.key === 'Enter') e.stopPropagation();
     });
     this.waitBtn = el('button', { className: 'hud-btn bench-wait hidden', text: isTouch() ? '⏳ Wait' : '⏳ Wait (T)', onClick: cb.onWait });
-    uiRoot.append(this.waitBtn);
+    uiRoot.append(this.waitBtn, this.story);
+    this.story.onclick = () => {
+      const pin = nextGoal()?.pin;
+      if (pin && !session.busy) cb.onGoal(pin);
+    };
     this.actionBtn = el('button', { className: 'action-btn hidden', text: 'E', onClick: cb.onAction });
     const pauseBtn = el('button', { className: 'hud-btn small pause-btn', html: '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><rect x="4" y="3" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="12" y="3" width="4" height="14" rx="1.2" fill="currentColor"/></svg>', attrs: { 'aria-label': 'Pause (Esc)', title: 'Pause (Esc)' }, onClick: cb.onPause });
     const mapBtn = el('button', { className: 'hud-btn map-btn', html: '<i class="hud-ico" aria-hidden="true">🗺️</i><span>Map</span>', attrs: { 'aria-label': 'Map and travel (M)', title: 'Map and travel (M)' }, onClick: cb.onMap });
@@ -170,6 +176,11 @@ export class Hud {
   /** Orientation Week to-do: how many must-dos are left, and a glow until the phone is opened after Jess's intro. */
   refreshTodo() {
     if (!this.phoneBadge.parentElement) this.phoneBtn.append(this.phoneBadge);
+    const goal = nextGoal();
+    this.story.dataset.goal = goal?.id ?? '';
+    this.story.classList.toggle('hidden', !goal);
+    if (goal) this.story.textContent = '★  ' + goal.text + '  ›';
+    this.viewSwitch.classList.toggle('hidden', !!save.flags.story && !save.flags.parkUnlocked);
     const left = todoLeft();
     this.phoneBadge.textContent = String(left);
     this.phoneBadge.classList.toggle('hidden', !left);
@@ -184,6 +195,7 @@ export class Hud {
   tick() {
     // self-heal: if a mini-game closed without restoring the HUD, bring the buttons back
     if (!session.busy && uiRoot.classList.contains('hud-hidden')) this.setVisible(true);
+    if (daysOn() && !session.busy && this.story.dataset.goal !== (nextGoal()?.id ?? '')) this.refreshTodo();
     const hour = session.clock / 60;
     const icon = hour < 6 || hour >= 20 ? '🌙' : hour < 9 ? '🌅' : hour < 17 ? '☀️' : '🌇';
     const clock = `${icon} ${fmtDayClock()}`;

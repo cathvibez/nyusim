@@ -143,7 +143,7 @@ export class Overlay {
     g.translate(p.x, p.y - h / 2);
     g.rotate(Math.atan2(dz * -Math.sin(this.camera.rotation.x), dx));
     g.translate(h / 2 + 20, 0);
-    g.fillStyle = direction.urgent ? '#e63946' : '#8900e1';
+    g.fillStyle = direction.urgent ? '#e63946' : direction.main ? '#ffb825' : '#8900e1';
     g.beginPath();
     g.moveTo(11, 0);
     g.lineTo(-9, -9);

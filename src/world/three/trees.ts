@@ -232,7 +232,7 @@ export function addTrees(scene: THREE.Scene, npcHomes: readonly Pt[], camera: TH
 
   const frustum = new THREE.Frustum(), bounds = new THREE.Sphere(new THREE.Vector3(), 19);
   const matrix = new THREE.Matrix4(), size = new THREE.Vector3();
-  return (playerX: number, playerZ: number, exterior = false) => {
+  return (playerX: number, playerZ: number, exterior: boolean | 'window' = false) => {
     const eye = camera.position;
     const viewX = Math.sin(camera.rotation.y), viewZ = Math.cos(camera.rotation.y);
     const dx = eye.x - playerX, dz = eye.z - playerZ;
@@ -266,7 +266,7 @@ export function addTrees(scene: THREE.Scene, npcHomes: readonly Pt[], camera: TH
         const center = Math.abs((x - eye.x) * viewZ - (z - eye.z) * viewX);
         const door = Math.abs((x - playerX) * dz - (z - playerZ) * dx) / distance;
         const cross = Math.min(door, center);
-        scale = THREE.MathUtils.lerp(0.32, 1, THREE.MathUtils.smoothstep(cross, 6, 23));
+        scale = THREE.MathUtils.lerp(exterior === 'window' ? 0.49 : 0.32, 1, THREE.MathUtils.smoothstep(cross, 6, 23));
       }
       const width = radius / 3.6 * scale ** 0.86;
       size.set(width, height / 9.5 * scale, width);

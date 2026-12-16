@@ -1,7 +1,8 @@
 // Mini-game: Next Class, the arcade dash.
 // A 30–40 second lane runner up a Washington Square path to your building, then the
 // door gauntlet: ID tap (Reggie at Silver / Bobst turnstile) and elevator vs. stairs.
-import { attend, nextMeeting } from '../../game/schedule';
+import { assignment } from '../../content/days';
+import { attend, firstSession, nextMeeting } from '../../game/schedule';
 import { finishActivity, minutes, bedtime } from '../../game/activities';
 import { save, session, addMoney, persist, fmtClock, bumpFriend } from '../../game/state';
 import { el, modal, isTouch } from '../../ui/dom';
@@ -523,6 +524,7 @@ export function openClassDash(onDone: () => void) {
       addMoney(reward);
     }
     const grade = !onTime ? (spare > -20 ? 'C' : spare > -60 ? 'D' : 'F') : hits === 0 && spare > 15 ? 'S' : spare > 20 ? 'A' : 'B';
+    const welcome = !!firstSession();
     if (course) attend(course, grade, onTime);
     persist();
     const verdict = onTime
@@ -536,7 +538,7 @@ export function openClassDash(onDone: () => void) {
           el('p', { className: 'big', text: onTime ? `${Math.floor(spare)}s to spare` : `${Math.floor(-spare)}s late` }),
         ]),
       ]),
-      el('p', { text: verdict }),
+      el('p', { text: welcome ? assignment : verdict }),
       el('div', { className: 'lr-stats' }, [
         el('div', { className: 'lr-stat' }, [el('b', { text: route.short }), el('span', { text: route.room })]),
         el('div', { className: 'lr-stat' }, [el('b', { text: String(hits) }), el('span', { text: 'Collisions' })]),

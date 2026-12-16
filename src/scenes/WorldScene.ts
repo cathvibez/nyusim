@@ -22,7 +22,9 @@ import { openPhone } from '../ui/phone';
 import { checkReminders } from '../game/reminders';
 import { checkContactTexts, spotsRevealed } from '../game/contacts';
 import { hasPhoto } from '../content/photos';
-import { initDays, checkDay, daysOn, setStoryFlag, lunchRushLocked } from '../game/days';
+import { morningWindow } from '../ui/morning';
+import { sideByNpc } from '../content/days';
+import { nextGoal, initDays, checkDay, daysOn, setStoryFlag, lunchRushLocked } from '../game/days';
 import { toast, uiRoot, isTouch, modal, el } from '../ui/dom';
 import { openWorldMap } from '../ui/worldMap';
 import { findPath } from '../world/pathfind';
@@ -105,6 +107,7 @@ export class WorldScene extends Phaser.Scene {
   flash!: Phaser.GameObjects.Rectangle;
   cart!: Phaser.GameObjects.Image;
   private views!: WorldViews;
+  windowView = false;
   private firstFrame = true;
   private modalOpen = false;
   hooks!: GameHooks;
@@ -197,6 +200,7 @@ export class WorldScene extends Phaser.Scene {
       onZoom: (d) => this.zoom(d),
       onPause: () => this.pause(),
       onMap: () => this.toggleOverview(),
+      onGoal: pin => this.showOnMap(pin),
       onView: (view) => void this.views.select(view),
     });
     this.views = new WorldViews(this);
@@ -230,6 +234,17 @@ export class WorldScene extends Phaser.Scene {
     window.addEventListener('pagehide', onHide);
     this.rememberSpot();
     initDays({
+      revealMorning: async () => {
+        this.hud.setVisible(false);
+        try {
+          await morningWindow(() => this.views.select('perspective'), active => { this.windowView = active; });
+        }
+        finally {
+          this.input.keyboard?.resetKeys();
+          this.hud.setVisible(true);
+          this.hud.refresh();
+        }
+      },
       wakeUp: () => {
         this.heist.cancel();
         this.teleportPlayer(this.freeSpotNear(this.anchors().goddard, this.pathFree()));
@@ -650,7 +665,7 @@ export class WorldScene extends Phaser.Scene {
     this.smoothZoom(dms);
     const urgent = this.race.targetPoint() ?? this.heist.targetPoint();
     const target = urgent ?? this.questTarget();
-    const direction = target && { target, urgent: !!urgent };
+    const direction = target && { target, urgent: !!urgent, main: !urgent && !!nextGoal() };
     if (this.views.active) {
       // The DOM mini-games handle their own animation and input. Leave the
       // last park frame behind them without competing for the GPU.
@@ -941,7 +956,7 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  /** Orientation Week (behind ?dayretry): the orientation leader greets you; reaching Silver counts as finding it. */
+  /** Retain the original Jess and Silver encounters for orientation preview saves. */
   private storyTriggers() {
     if (!daysOn() || session.busy) return;
     const a = (this.anchorCache ??= this.anchors());
@@ -954,7 +969,7 @@ export class WorldScene extends Phaser.Scene {
         return;
       }
     }
-    if (!save.flags.foundSilver && Math.hypot(a.silverGuard[0] - px, a.silverGuard[1] - py) < 6) {
+    if (!save.flags.story && !save.flags.foundSilver && Math.hypot(a.silverGuard[0] - px, a.silverGuard[1] - py) < 6) {
       setStoryFlag('foundSilver');
       toast('🏛️ Found Silver. So that\'s what "SILV" means.', 'good', 3600);
     }
@@ -969,6 +984,8 @@ export class WorldScene extends Phaser.Scene {
       n.ch.facing = this.player.x < n.ch.x ? -1 : 1;
       this.player.face(n.ch.x - this.player.x, n.ch.y - this.player.y);
       this.player.moving = false;
+      const side = sideByNpc[n.def.id];
+      if (daysOn() && side && !(side === 'lunchrush' && lunchRushLocked())) setStoryFlag('met_' + side);
       n.def.talk(this.hooks);
       return;
     }
@@ -1039,6 +1056,18 @@ export class WorldScene extends Phaser.Scene {
   /** Side quest guidance: Piano 101 at Pless, then back to the piano to practice. */
   private questTarget(): Pt | null {
     if (session.busy || this.overview) return null;
+    const goal = nextGoal();
+    if (goal) {
+      const a = (this.anchorCache ??= this.anchors());
+      switch (goal.id) {
+        case 'nyu_id': return a.idDesk;
+        case 'lunch': return a.halalCart;
+        case 'albert': return a.bobst;
+        case 'checkin': case 'sleep': return a.goddard;
+        case 'silver': return a.silverGuard;
+        default: return a.subway;
+      }
+    }
     const step = questStep();
     if (step !== 'class' && step !== 'practice') return null;
     const a = (this.anchorCache ??= this.anchors());
@@ -1055,7 +1084,7 @@ export class WorldScene extends Phaser.Scene {
     if (d < 60) return;
     const r = 1.6 * CHAR_SCALE * S;
     const ax = px + Math.cos(ang) * r, ay = py + Math.sin(ang) * r;
-    this.arrow.fillStyle(urgent ? 0xe63946 : 0x8900e1, urgent ? 0.95 : 0.8); // red = timed, violet = side quest
+    this.arrow.fillStyle(urgent ? 0xe63946 : direction.main ? 0xffb825 : 0x8900e1, urgent ? 0.95 : 0.8); // red = timed, violet = side quest
     this.arrow.fillTriangle(
       ax + Math.cos(ang) * 14, ay + Math.sin(ang) * 14,
       ax + Math.cos(ang + 2.4) * 10, ay + Math.sin(ang + 2.4) * 10,
@@ -1272,7 +1301,7 @@ export class WorldScene extends Phaser.Scene {
       { label: 'Silver', pin: 'pin_silver', p: a.silverGuard },
       { label: 'Bobst', pin: 'pin_bobst', p: a.bobst },
       { label: 'Kimmel', pin: 'pin_kimmel', p: daysOn() ? a.kimmel : a.idDesk, below: true },
-      { label: 'W 4 St station', pin: 'emoji:🚇', p: [a.subway[0], a.subway[1] + 1.5], pulse: !sub().visited },
+      { label: 'W 4 St station', pin: 'emoji:🚇', p: [a.subway[0], a.subway[1] + 1.5], pulse: (!save.flags.story || save.flags.firstClass) && !sub().visited },
       // Tourist Dad's list marks the Arch photo spot once you have his number
       ...(spotsRevealed() && !hasPhoto('arch') ? [{ label: 'Arch photo spot', pin: 'emoji:📸', p: a.archPhoto, below: true }] : []),
       { label: 'Goddard Hall', pin: 'emoji:🛏️', p: a.goddard },
@@ -1329,7 +1358,7 @@ export class WorldScene extends Phaser.Scene {
     openPhone({
       albert: () => this.hooks.openAlbert(),
       race: () => this.hooks.startRace(),
-      map: () => this.toggleOverview(),
+      map: pin => pin ? this.showOnMap(pin) : this.toggleOverview(),
     });
   }
 

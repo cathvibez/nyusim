@@ -7,7 +7,7 @@ export const FARE = 3;
 export const FOUND_BALANCE = 5.8;
 
 export const sub = () => (save.subway ??= {});
-export const subwayUnlocked = () => !!sub().unlocked;
+export const subwayUnlocked = () => save.flags.story ? !!save.flags.firstClass : !!sub().unlocked;
 export function unlockSubway() { sub().unlocked = true; persist(); }
 
 export function giveCard(from: 'found' | 'machine' | 'floor', balance: number) {
