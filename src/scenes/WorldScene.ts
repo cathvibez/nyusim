@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { bootProgress } from '../ui/boot';
 import { BIKE_SPEED, REAL_WALK_SPEED, REAL_RUN_SPEED, S, WALK_SPEED, SPRINT_SPEED, PLAYER_RADIUS, INTERACT_RANGE, TIME_SCALE, COLORS, CHAR_SCALE } from '../config';
 import { MapRenderer, BenchSpot } from '../world/mapRenderer';
+import { classicEntrance } from '../world/classicStreet';
 import { CaptionLayout } from '../world/captions';
 import { campusEntranceAt } from '../world/campusArt';
 import { WorldViews, initialView, type Direction } from '../world/worldView';
@@ -336,6 +337,7 @@ export class WorldScene extends Phaser.Scene {
       if (y < top || y > n.ch.y + 0.6 || Math.abs(x - n.ch.x) > 1.1) continue;
       const d = Math.hypot(x - n.ch.x, y - (n.ch.y - h / 2));
       if (d < bd) { bd = d; best = n; }
+
     }
     return best;
   }
@@ -570,53 +572,17 @@ export class WorldScene extends Phaser.Scene {
   /** Drawn props: the subway entrance (green globes, railings, sign) and the Arch photo spot. */
   private drawProp(kind: 'subway' | 'photo', X: number, Y: number): Phaser.GameObjects.Image {
     const key = `prop_drawn_${kind}`;
-    if (!this.textures.exists(key)) {
+    if (kind === 'subway') classicEntrance(this, key);
+    else if (!this.textures.exists(key)) {
       const g = this.make.graphics({ x: 0, y: 0 }, false);
-      if (kind === 'subway') {
-        // 80 x 70: railings around a stairwell, two green globe lamps, the station sign on top
-        g.fillStyle(0x000000, 0.18).fillEllipse(40, 66, 78, 10);
-        g.fillStyle(0x3b3b3b).fillRect(8, 36, 64, 28);
-        g.fillStyle(0x5a5a5a); for (let i = 0; i < 6; i++) g.fillRect(12, 40 + i * 4, 56, 2);
-        g.lineStyle(3, 0x1f5f3a).strokeRect(8, 34, 64, 30);
-        g.fillStyle(0x1f5f3a).fillRect(6, 20, 3, 44).fillRect(71, 20, 3, 44);
-        g.fillStyle(0x7ee081).fillCircle(7, 17, 6).fillCircle(72, 17, 6);
-        g.lineStyle(1.5, 0x1f5f3a).strokeCircle(7, 17, 6).strokeCircle(72, 17, 6);
-        g.fillStyle(0x111111).fillRect(14, 2, 52, 14);
-      } else {
-        // 34 x 46: a little sign on a post with a camera
-        g.fillStyle(0x000000, 0.18).fillEllipse(17, 43, 26, 6);
-        g.fillStyle(0x6b4f3a).fillRect(15, 18, 4, 26);
-        g.fillStyle(0xfff8e6).fillRoundedRect(2, 2, 30, 20, 4);
-        g.lineStyle(2, 0x4a3524).strokeRoundedRect(2, 2, 30, 20, 4);
-        g.fillStyle(0x2e2a3a).fillRoundedRect(9, 7, 16, 11, 2);
-        g.fillStyle(0xffd166).fillCircle(17, 12.5, 3.5);
-      }
-      if (kind === 'subway') {
-        // Classic keeps its illustrated sign. The 2.5D entrance uses the same anchor.
-        const sign = this.textures.createCanvas(key, 80, 80)!;
-        const ctx = sign.getContext();
-        const stairs = document.createElement('canvas');
-        stairs.width = 80;
-        stairs.height = 70;
-        g.generateTexture(stairs, 80, 70);
-        ctx.drawImage(stairs, 0, 10);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#fff';
-        ctx.font = 'bold 10px Helvetica, Arial, sans-serif';
-        ctx.fillText('W 4 St', 40, 19);
-        ctx.font = 'bold 6px Helvetica, Arial, sans-serif';
-        [...'ACEBDFM'].forEach((line, i) => {
-          const x = 16 + 8 * i;
-          ctx.fillStyle = i < 3 ? '#0039a6' : '#ff6319';
-          ctx.beginPath();
-          ctx.arc(x, 6, 3.6, 0, 2 * Math.PI);
-          ctx.fill();
-          ctx.fillStyle = '#fff';
-          ctx.fillText(line, x, 6);
-        });
-        sign.refresh();
-      } else g.generateTexture(key, 34, 46);
+      // 34 x 46: a little sign on a post with a camera
+      g.fillStyle(0x000000, 0.18).fillEllipse(17, 43, 26, 6);
+      g.fillStyle(0x6b4f3a).fillRect(15, 18, 4, 26);
+      g.fillStyle(0xfff8e6).fillRoundedRect(2, 2, 30, 20, 4);
+      g.lineStyle(2, 0x4a3524).strokeRoundedRect(2, 2, 30, 20, 4);
+      g.fillStyle(0x2e2a3a).fillRoundedRect(9, 7, 16, 11, 2);
+      g.fillStyle(0xffd166).fillCircle(17, 12.5, 3.5);
+      g.generateTexture(key, 34, 46);
       g.destroy();
     }
     return this.add.image(X, Y + 6, key).setOrigin(0.5, 1).setDepth(Y);
@@ -887,6 +853,7 @@ export class WorldScene extends Phaser.Scene {
       const behind = py < s.depth && px > s.rect.x - 6 && px < s.rect.right + 6 && headY < s.rect.bottom && py > s.rect.y;
       const target = behind ? 0.28 : 1;
       s.g.alpha += (target - s.g.alpha) * 0.2;
+      if (s.shops) for (const shop of s.shops) shop.alpha = s.g.alpha;
       if (s.label) s.label.alpha = s.g.alpha;
     }
     for (const t of this.map.treeSprites) {
@@ -950,15 +917,22 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     let best: Npc | null = null;
+    let stairs: Npc | null = null;
     let bd = INTERACT_RANGE;
     for (const n of this.npcs) {
       if (!n.def.talk) continue;
       const d = Math.hypot(n.ch.x - this.player.x, n.ch.y - this.player.y);
       if (d < bd) { bd = d; best = n; }
+      // Cover both ends of the W 4 St threshold and the sidewalk in front.
+      if (n.def.prop === 'subway') {
+        const depth = this.player.y - n.ch.y;
+        if (depth >= 0 && depth <= 3.5 && Math.abs(this.player.x - n.ch.x) <= 3.4) stairs = n;
+      }
     }
     // A close conversation takes priority over the wider building approach.
     const entrance = campusEntranceAt(this.player.x, this.player.y);
     if (!best && entrance) best = this.npcs.find(n => n.def.id === entrance.host) ?? null;
+    best ??= stairs;
     this.nearest = best;
     let bestBench: BenchSpot | null = null;
     let bbd = 2.3;

@@ -1,3 +1,5 @@
+import { shopRow, marquee } from '../village';
+import { storefront, cinemaFront } from './street';
 import * as THREE from 'three';
 import { campusName, facesWest } from '../campusArt';
 import { campusRoof, entrance, goddardWall, kimmel, nameplate } from './campus';
@@ -24,6 +26,10 @@ function buildingGeometry(b: Building, fullHeight: number) {
   const floors = Math.max(1, Math.round(height / 3.6));
   const story = height / floors;
   const campus = campusName(b);
+  if (b.id === marquee) {
+    mesh.volume(ring, 0, 5, 0x352d38, 0x725653, cinemaFront);
+    return mesh.geometry();
+  }
   if (campus) entrance(mesh, b);
   if (campus && !facesWest(b)) campusRoof(mesh, b, height);
   if (campus === 'Kimmel') {
@@ -33,7 +39,9 @@ function buildingGeometry(b: Building, fullHeight: number) {
   mesh.volume(ring, 0, height, base, 0x91827a, wall => {
     const { length, panel, index, at } = wall;
     const [x, , z] = at(length / 2, 0, 0);
-    const hasDoor = Math.hypot(x - b.door[0], z - b.door[1]) < 0.01;
+    const row = wall.dx < -0.98 ? shopRow(b, z, length) : undefined;
+    if (row) storefront(wall, row, height);
+    const hasDoor = !row && Math.hypot(x - b.door[0], z - b.door[1]) < 0.01;
     const houses = wall.dx < -0.98 && z > b.b.maxY - 1 ? houseCount(b.id, length) : 0;
     if (wing && z > b.b.maxY - 1 && length > 5) return parkWing(wall, height);
     if (houses) return townhouses(wall, height, houses, base);
@@ -57,7 +65,7 @@ function buildingGeometry(b: Building, fullHeight: number) {
       const mid = length * (col + 0.5) / bays;
       const left = mid - 0.73, right = mid + 0.73;
       const aboveDoor = hasDoor && Math.abs(mid - length / 2) < 2.8;
-      for (let floor = aboveDoor ? 1 : 0; floor < floors; floor++) {
+      for (let floor = aboveDoor || row ? 1 : 0; floor < floors; floor++) {
         const y = floor * story + story * 0.2, top = y + story * 0.55;
         const lit = hash(`${floor}-${col}-${index}-${b.id}`);
         const tile = lit < 0.35 ? 1 : lit < 0.72 ? 2 : 3;
@@ -177,7 +185,7 @@ export function addBuildings(scene: THREE.Scene) {
   skyline(scene, material);
   const blocks = buildings.filter(b => b.kind !== 'arch').map(b => {
     const campus = campusName(b);
-    const height = campus ? b.h : visualHeight(b.h);
+    const height = b.id === marquee ? 5 : campus ? b.h : visualHeight(b.h);
     const mesh = new THREE.Mesh(buildingGeometry(b, height), material);
     mesh.castShadow = mesh.receiveShadow = true;
     scene.add(mesh);
