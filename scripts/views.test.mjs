@@ -34,7 +34,7 @@ async function newPage(t, options = {}) {
 
 async function ready(page, view) {
   await page.locator('#loading.ready').waitFor({ state: 'attached' });
-  await page.locator(`.view-switch[aria-busy=false] [data-view=${view}][aria-pressed=true]`).waitFor();
+  await page.locator(`.view-switch[aria-busy=false] [data-view=${view}][aria-pressed=true]`).waitFor({ state: 'attached' });
   if (view === 'perspective') await page.waitForFunction(() =>
     window.__game.scene.keys.world.views.active.renderer.info.render.frame > 0);
 }
@@ -407,7 +407,7 @@ test('phone, Albert and map controls fit narrow touch screens', async t => {
 
 test('crowded captions yield to speech in both park views', async t => {
   const page = await newPage(t);
-  await page.goto(url);
+  await page.goto(url + '?free');
   await ready(page, 'classic');
   await enter(page);
   await page.evaluate(() => {
@@ -515,7 +515,11 @@ test('DUMBO keeps a framed memory across the return journey and reload', async t
     game.scene.sleep('subway');
     game.scene.keys.subway.onCutsceneDone({ ok: true, line: 'F', min: 14, text: 'York St' });
   });
-  await page.getByText('Open camera').tap();
+  await page.locator('.river-walk').waitFor();
+  await page.getByText('Skip', {exact: true}).tap();
+  await page.getByText('Raise camera').tap();
+  assert.equal(await page.locator('.river-walk').count(), 0);
+  await page.getByText('Frame photo').tap();
   await page.getByRole('button', { name: 'Zoom in' }).tap();
   await page.waitForFunction(() => document.querySelector('.bk-view img').naturalWidth > 0);
   const left = () => page.locator('.bk-view img').evaluate(img => img.offsetLeft);
@@ -541,4 +545,97 @@ test('DUMBO keeps a framed memory across the return journey and reload', async t
   await page.getByText(/DUMBO · Day 1/).waitFor();
   await page.waitForFunction(() => document.querySelector('.album .pol-pic img')?.naturalWidth === 500);
   assert.equal(await page.evaluate(() => window.__game.scene.keys.world.saveData.money), 40);
+});
+
+test('the planner leads from the ID desk through enrollment and sunrise to the Brooklyn assignment', async t => {
+  const page = await newPage(t, { viewport:{width:375,height:740}, hasTouch:true });
+  await page.goto(url);
+  await ready(page, 'classic');
+  await enter(page);
+  await page.evaluate(() => { window.__game.scene.keys.world.saveData.settings.textSpeed = 'instant'; });
+  assert.ok(await page.locator('.view-switch').isHidden());
+  const tap = text => page.getByText(text, {exact:true}).tap();
+  const next = () => page.locator('.dlg-next').tap();
+  const action = () => page.locator('.action-btn').tap();
+  const visit = async (goal, pin) => {
+    await page.locator('.story-chip').filter({hasText:goal}).tap();
+    await page.locator(`.wm-pin[aria-label="${pin}"]`).tap();
+    await tap('Citi Bike');
+    await page.locator('.wm-close').waitFor({state:'detached'});
+    await action();
+  };
+  await page.locator('.phone-btn').tap();
+  await tap('To-do');
+  await page.getByText('Side quests · optional').waitFor();
+  await page.getByText('Show on map →').tap();
+  await page.locator('.wm-pin[aria-label="NYU ID desk"]').tap();
+  await tap('Citi Bike');
+  await action();
+  await next();
+  await next();
+  await visit('first lunch', "Sami's cart");
+  await page.getByText(/Chicken over rice/).tap();
+  await page.getByText(/White sauce only/).tap();
+  await page.getByText(/Pay and eat/).tap();
+  await next();
+  await next();
+  await visit('Register', 'Bobst');
+  await page.getByText(/Log into Albert/).tap();
+  await page.getByText('Add to cart').first().tap();
+  await page.locator('.alb-footer .primary').tap();
+  await page.locator('.alb-login button').tap();
+  await page.locator('.duo-approve').tap();
+  await page.locator('.alb-table input').check();
+  await page.locator('.alb-countdown').filter({hasText:'OPEN'}).waitFor();
+  await tap('Enroll');
+  await tap('Finish Enrolling');
+  // Albert can simulate one traffic error. Retry from its confirmation screen.
+  await page.getByText('See my schedule').or(page.getByText('Finish Enrolling', {exact:true})).waitFor();
+  if (await page.getByText('Finish Enrolling', {exact:true}).isVisible()) await tap('Finish Enrolling');
+  await tap('See my schedule');
+  await tap('Log out of Albert');
+  await visit('Move into', 'Goddard Hall');
+  await next();
+  await action();
+  await page.getByText(/Sleep 💤/).tap();
+  await tap('Sleep until 8 AM · Day 2');
+  await page.locator('.morning-room button').tap();
+  await ready(page, 'perspective');
+  await page.reload();
+  await ready(page, 'perspective');
+  assert.equal(await page.locator('.morning-room').count(), 0);
+  await visit('first class', 'Silver');
+  await page.getByText(/Attend first class/).tap();
+  await page.locator('.dlg-text').filter({hasText:'DUMBO'}).waitFor();
+  await next();
+  await page.locator('.story-chip').filter({hasText:'Ride to Brooklyn'}).waitFor();
+  assert.ok(await page.evaluate(() => window.__game.scene.keys.world.saveData.subway.unlocked));
+});
+
+test('reduced motion and a missing waterfront renderer still allow the assignment photo', async t => {
+  const page = await newPage(t, { reducedMotion:'reduce' });
+  await page.goto(url);
+  await ready(page, 'classic');
+  await enter(page);
+  await page.evaluate(() => window.__game.scene.keys.world.hooks.openSubway());
+  await page.locator('.sub-hud').waitFor();
+  await page.evaluate(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function(type, ...args) {
+      if (this.classList.contains('river-walk')) return null;
+      return original.call(this, type, ...args);
+    };
+    const game = window.__game;
+    game.scene.sleep('subway');
+    game.scene.keys.subway.onCutsceneDone({ ok:true, line:'F', min:14, text:'York St' });
+  });
+  await page.getByText('Frame photo').click();
+  assert.ok(await page.locator('.bk-view video').evaluate(video => video.paused && !video.src));
+  await page.waitForFunction(() => document.querySelector('.bk-view img').naturalWidth > 0);
+  await page.getByRole('button', {name:'Take the photo'}).click();
+  await page.getByText('Keep photo').click();
+  await page.getByText('Return to W 4 St').click();
+  await page.getByText('Walk free · 50 min').click();
+  await page.waitForFunction(() => window.__game.scene.isActive('world'));
+  assert.equal(await page.locator('.river-walk, .bk-view').count(), 0);
 });
