@@ -21,6 +21,7 @@ import { openPhone } from '../ui/phone';
 import { checkReminders } from '../game/reminders';
 import { checkContactTexts, spotsRevealed } from '../game/contacts';
 import { hasPhoto } from '../content/photos';
+import { morningWindow } from '../ui/morning';
 import { sideByNpc } from '../content/days';
 import { nextGoal, initDays, checkDay, daysOn, setStoryFlag, lunchRushLocked } from '../game/days';
 import { toast, uiRoot, isTouch, modal, el } from '../ui/dom';
@@ -231,6 +232,15 @@ export class WorldScene extends Phaser.Scene {
     window.addEventListener('pagehide', onHide);
     this.rememberSpot();
     initDays({
+      revealMorning: async () => {
+        this.hud.setVisible(false);
+        try { await morningWindow(() => this.views.select('perspective')); }
+        finally {
+          this.input.keyboard?.resetKeys();
+          this.hud.setVisible(true);
+          this.hud.refresh();
+        }
+      },
       wakeUp: () => {
         this.heist.cancel();
         this.teleportPlayer(this.freeSpotNear(this.anchors().goddard, this.pathFree()));
@@ -982,7 +992,7 @@ export class WorldScene extends Phaser.Scene {
         return;
       }
     }
-    if (!save.flags.foundSilver && Math.hypot(a.silverGuard[0] - px, a.silverGuard[1] - py) < 6) {
+    if (!save.flags.story && !save.flags.foundSilver && Math.hypot(a.silverGuard[0] - px, a.silverGuard[1] - py) < 6) {
       setStoryFlag('foundSilver');
       toast('🏛️ Found Silver. So that\'s what "SILV" means.', 'good', 3600);
     }

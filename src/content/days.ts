@@ -1,7 +1,8 @@
 // Orientation Week: which task belongs to which day.
 //
 import type { AutoKey } from '../game/reminders';
-import { save } from '../game/state';
+import { firstSession } from '../game/schedule';
+import { save, fmtClock } from '../game/state';
 
 export interface DayTask {
   id: string;
@@ -30,6 +31,8 @@ export const sideByNpc: Record<string, string> = {
   teddy: 'chess', piano: 'piano', halal: 'lunchrush', hazel: 'squirrel', ari: 'heist', host: 'lookalike',
 };
 
+export const assignment = 'First assignment. Bring back a picture of the Manhattan Bridge from DUMBO. Take the downtown F from W 4 St to York St.';
+
 export const TASKS: DayTask[] = [
   {
     id: 'nyu_id', day: 1, required: true, text: 'Get your NYU ID', check: flag('nyuId'),
@@ -50,7 +53,10 @@ export const TASKS: DayTask[] = [
   },
   {
     id: 'silver', day: 2, required: true, text: 'Attend your first class', check: flag('firstClass'),
-    where: 'Silver · meet Reggie at the entrance', pin: 'Silver',
+    get where() {
+      const course = firstSession();
+      return course ? `${course.room} · ${fmtClock(course.start)} · ${course.title}` : 'Silver · meet Reggie at the entrance';
+    }, pin: 'Silver',
   },
   {
     id: 'brooklyn', day: 2, text: 'Ride to Brooklyn', check: flag('arrivedBrooklyn'),

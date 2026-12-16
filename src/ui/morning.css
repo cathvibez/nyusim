@@ -1,0 +1,20 @@
+.morning-room { position:fixed; inset:0; z-index:10000; overflow:hidden; color:#fff5d1; background:#231936;
+  display:grid; place-items:center; font-family:var(--font); }
+.morning-room button { position:absolute; top:calc(16px + env(safe-area-inset-top)); right:18px;
+  padding:10px 20px; border:1px solid #ffeac68f; background:#261b3bca; color:#fff5d1; border-radius:30px; cursor:pointer; }
+.morning-room.unfold { background:transparent; animation:wake 8s both }
+.morning-frame { display:none; position:absolute; width:72vmin; height:68vmin; background:
+  linear-gradient(90deg, transparent 49%,#573147 49% 51%,transparent 51%),
+  linear-gradient(transparent 35%,#573147 35% 38%,transparent 38%);
+  box-shadow:0 0 0 9px #f2af82,0 0 0 15px #693850,0 0 0 110vmax #33223f; overflow:hidden; }
+.unfold .morning-frame { display:block; animation:window-out 8s both }
+.morning-frame i { position:absolute; inset:0 50% 0 0; background:repeating-linear-gradient(90deg,#673366 0 9%,#8d467c 9% 16%,#aa5782 16% 21%,#512953 21% 25%);
+  border-right:4px solid #ffcb86; animation:curtain 8s both }
+.morning-frame i+i { inset:0 0 0 50%; scale:-1 1 }
+.unfold .morning-light { position:absolute; inset:0; background:radial-gradient(ellipse at 50% 43%,#fffbd8,#ffb15888 40%,#7c446104 80%); animation:daybreak 8s both }
+.morning-caption { position:absolute; bottom:10%; font-size:clamp(17px,4vmin,28px); text-shadow:0 2px 5px #24193b }
+.unfold .morning-caption { animation:daybreak 8s both }
+@keyframes wake { 0%,15% {background:#211a32; filter:brightness(.04)} 44% {filter:brightness(1)} }
+@keyframes curtain { 0%,22% {transform:translateX(0)} 40% {transform:translateX(-8%)} 70%,100% {transform:translateX(-97%)} }
+@keyframes window-out { 0%,56% {transform:scale(1)} 85%,100% {transform:scale(2.7);opacity:0} }
+@keyframes daybreak { 0%,28%,94%,100% {opacity:0} 51%,65% {opacity:1} }

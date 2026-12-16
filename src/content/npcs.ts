@@ -6,7 +6,9 @@ import type { Pt } from '../world/geometry';
 import { say, endTalk, Speaker } from '../ui/dialogue';
 import { save, session, addMoney, bumpFriend, persist } from '../game/state';
 import { toast } from '../ui/dom';
-import { currentDay } from '../game/state';
+import { assignment } from './days';
+import { firstSession, attend } from '../game/schedule';
+import { fmtClock, currentDay } from '../game/state';
 import { daysOn, goToSleep, sleepWarning, setStoryFlag, nextGoal, lunchRushLocked } from '../game/days';
 import { questStep } from '../game/pianoQuest';
 import { ContactId, wantsToOffer, declineOffer, saveNumber, hasNumber } from '../game/contacts';
@@ -86,6 +88,20 @@ export const SPEAKERS = {
 // ---------------------------------------------------------------- scripts
 async function guardTalk(h: GameHooks) {
   const s = SPEAKERS.guard;
+  const course = firstSession();
+  if (course) {
+    const late = session.clock >= course.end;
+    const choice = await say(s, `${course.title} · ${course.room}. ${late ? 'You can still catch the make-up session.' : 'Your first meeting starts at ' + fmtClock(course.start) + '.'}`, [
+      'Attend first class', 'Come back later',
+    ]);
+    if (choice === 0) {
+      await say({ ...SPEAKERS.bobst, name: course.professor }, assignment);
+      attend(late ? { ...course, end: session.clock + 15 } : course, 'Attended', session.clock <= course.start);
+      persist();
+    }
+    endTalk();
+    return;
+  }
   const f = save.friendship.guard ?? 0;
   const greet =
     f === 0 ? 'Silver Center. ID, please. Tap it on the reader.' :

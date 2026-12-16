@@ -1315,3 +1315,7 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
 .story-history {margin:14px 0; line-height:1.6; color:#f3ebff}
 .story-history summary {cursor:pointer}
 .story-side {background:#dfd1f9; color:#392650; padding:8px; border-radius:9px; margin:6px 0}
+@media(max-width: 850px) and (min-height:491px) {
+  #ui:has(.campus-view:not(.hidden)) .story-chip { top:calc(160px + var(--safe-t)); }
+}
+@media(max-height:490px) { #ui:has(.campus-view:not(.hidden)) .story-chip { top:calc(8px + var(--safe-t)); } }

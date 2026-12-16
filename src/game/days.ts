@@ -97,12 +97,14 @@ export async function askToEndDay() {
 }
 
 let ending = false;
+let revealMorning: () => Promise<void>;
 let wakeUp: () => void = () => {};
 let teleport: (p: Pt) => void = () => {};
 let rememberSpot: () => void = () => {};
 
 /** Call once the world has restored the clock and the player's spot. */
-export function initDays(hooks: { wakeUp: () => void; teleport: (p: Pt) => void; rememberSpot: () => void }) {
+export function initDays(hooks: { revealMorning: () => Promise<void>; wakeUp: () => void; teleport: (p: Pt) => void; rememberSpot: () => void }) {
+  revealMorning = hooks.revealMorning;
   wakeUp = hooks.wakeUp;
   teleport = hooks.teleport;
   rememberSpot = hooks.rememberSpot;
@@ -154,11 +156,17 @@ function endDay(canCancel = false) {
   session.busy = true;
   const release = () => { session.busy = false; ending = false; };
   if (!daysOn() || !unfinishedToday().length) {
-    showRecap(() => {
+    showRecap(async () => {
       wakeUp();
       rememberSpot();
+      const reveal = save.flags.story && currentDay() === 1 && !save.flags.parkUnlocked;
+      if (reveal) {
+        save.flags.parkUnlocked = true;
+        save.settings.view = 'perspective';
+      }
       const nd = advanceToNextDay();
-      release();
+      try { if (reveal) await revealMorning(); }
+      finally { release(); }
       const expired = save.subway?.card?.unlimitedEndDay === nd - 1;
       toast(`☀️ Good morning! Day ${nd}${expired ? ' · 7-Day Unlimited expired' : ''}`, 'good', 3400);
     }, canCancel ? release : undefined);

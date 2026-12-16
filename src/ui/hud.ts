@@ -177,6 +177,7 @@ export class Hud {
   refreshTodo() {
     if (!this.phoneBadge.parentElement) this.phoneBtn.append(this.phoneBadge);
     const goal = nextGoal();
+    this.story.dataset.goal = goal?.id ?? '';
     this.story.classList.toggle('hidden', !goal);
     if (goal) this.story.textContent = '★  ' + goal.text + '  ›';
     this.viewSwitch.classList.toggle('hidden', !!save.flags.story && !save.flags.parkUnlocked);
@@ -194,10 +195,7 @@ export class Hud {
   tick() {
     // self-heal: if a mini-game closed without restoring the HUD, bring the buttons back
     if (!session.busy && uiRoot.classList.contains('hud-hidden')) this.setVisible(true);
-    if (daysOn() && !session.busy && this.story.dataset.goal !== (nextGoal()?.id ?? '')) {
-      this.story.dataset.goal = nextGoal()?.id ?? '';
-      this.refreshTodo();
-    }
+    if (daysOn() && !session.busy && this.story.dataset.goal !== (nextGoal()?.id ?? '')) this.refreshTodo();
     const hour = session.clock / 60;
     const icon = hour < 6 || hour >= 20 ? '🌙' : hour < 9 ? '🌅' : hour < 17 ? '☀️' : '🌇';
     const clock = `${icon} ${fmtDayClock()}`;
