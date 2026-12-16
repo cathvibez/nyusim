@@ -21,7 +21,7 @@ export function brooklynArrival(card: HTMLElement, line: string, minutes: number
     href: 'brooklyn/credits.txt', target: '_blank', rel: 'noopener',
   } });
   const replay = el('button', { text: 'Play film' });
-  const action = el('button', { className: 'bk-action', text: 'Open camera' });
+  const action = el('button', { className: 'bk-action', text: 'Frame photo' });
   const bottom = el('div', { className: 'bk-controls' }, [replay, action]);
   const exit = el('button', { text: 'Return to W 4 St' });
   const top = el('div', { className: 'bk-info' }, [

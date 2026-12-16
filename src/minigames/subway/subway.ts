@@ -1,3 +1,4 @@
+import { walkToBridge } from '../../ui/overlook';
 // Subway UI modals used by the interactive W 4 St SubwayScene:
 // turnstile payment, 5-language MetroCard Vending Machine (with purchase confirmation),
 // Swipe guy confirmation, live arrival/call board, and DUMBO Polaroid snap.
@@ -464,5 +465,6 @@ export function openDestinationModal(opts: {
     );
   };
   const { card } = m;
-  brooklynArrival(card, opts.line, opts.min, chooseReturn);
+  const film = () => brooklynArrival(card, opts.line, opts.min, chooseReturn);
+  void walkToBridge(card, film, chooseReturn);
 }
