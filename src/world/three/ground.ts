@@ -1,5 +1,9 @@
 // Bake the ground in meters. Perspective filtering handles the distant
 // streets without needing a mesh or a draw call for every strip of paint.
+import { cage, paintCourt } from '../village';
+import { addCage } from './street';
+import { paving, handball } from '../paving';
+import type { Pt } from '../geometry';
 import * as THREE from 'three';
 import { MAP_W, MAP_H, areas, roads, paths, lamps, trees, tables, buildings, archPiers, fountainBasin } from '../mapData';
 import { boundsOf, type Bounds, type Poly } from '../geometry';
@@ -8,6 +12,7 @@ import { hash } from '../mapRenderer';
 // The plaza needs finer joints and bevels than the distant streets. Bake a
 // small high-resolution inset instead of increasing resolution citywide.
 export function addGround(scene: THREE.Scene, stairs: Bounds) {
+  addCage(scene);
   addSurface(scene, MAP_W / 2, MAP_H / 2, MAP_W, MAP_H, 3072, { stairs });
   addSurface(scene, fountainBasin.x, fountainBasin.z, 80, 80, 1536, { inset: true });
 }
@@ -52,8 +57,18 @@ function addSurface(scene: THREE.Scene, cx: number, cz: number, width: number, h
     g.fill();
   }
 
+  const line = (a: Pt, b: Pt, w: number, color: number) => {
+    trace([a, b]); stroke('#' + color.toString(16), w);
+  };
+  const cover = ([x, z]: Pt) => {
+    dot(x, z, 0.68, 0.68, '#40414d');
+    dot(x, z, 0.53, 0.53, '#827e80');
+    dot(x, z, 0.4, 0.4, '#555362');
+  };
+  if (!inset) paving(line, cover, true);
   for (const r of roads) { trace(r.line); stroke('#bab4ab', r.w + 1); }
   for (const r of roads) { trace(r.line); stroke(r.kind === 'pedestrian' ? '#d5c9b9' : '#646674', r.w); }
+  if (!inset) paving(line, cover, false);
   g.lineCap = 'butt';
   for (const r of roads) {
     if (r.kind === 'pedestrian' || r.kind === 'service' || r.w < 10) continue;
@@ -115,6 +130,11 @@ function addSurface(scene: THREE.Scene, cx: number, cz: number, width: number, h
     g.fillStyle = colors[a.kind] ?? colors.grass;
     g.fill();
     g.clip();
+    if (a.id === '370073472') {
+      g.translate(cage.x, cage.z);
+      g.rotate(cage.angle);
+      paintCourt(g);
+    }
     if (a.kind === 'park') {
       g.fillStyle = pattern;
       g.fillRect(minX, minY, maxX - minX, maxY - minY);
@@ -160,6 +180,7 @@ function addSurface(scene: THREE.Scene, cx: number, cz: number, width: number, h
     g.restore();
   }
 
+  if (!inset) handball(line);
   for (const b of buildings) {
     for (const poly of b.kind === 'arch' ? archPiers(b) : [b.poly]) {
       trace(poly);

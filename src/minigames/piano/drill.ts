@@ -1,8 +1,8 @@
 // A "wait for me" piano drill: shows the next key, waits until the player presses it, plays it.
 // No timing, no failing. Used by Piano 101 (the class) and the Rhapsody practice room.
-import { el, isTouch } from '../../ui/dom';
+import { el } from '../../ui/dom';
 import { Band } from './jazzHands';
-import { KEY_OF, NAME, buildPiano, midiFromKey, flashKey } from './keyboard';
+import { NAME, buildPiano, midiFromKey, flashKey } from './keyboard';
 
 export interface DrillStep {
   /** What the teacher says before this step (HTML allowed). */
@@ -35,7 +35,7 @@ export function runDrill(host: HTMLElement, opts: DrillOpts): () => void {
     bubble.innerHTML = `<b>${opts.speaker}:</b> ${extra || s.say}`;
     const m = s.notes[idx];
     const tag = s.tags?.[idx];
-    guide.innerHTML = `${tag ? `<span class="drill-tag">${tag}</span>` : ''}Next: ${isTouch() ? '' : `<kbd>${KEY_OF(m)}</kbd> `}<b>${NAME(m)}</b>${m < 72 && !isTouch() ? ' <small>(hold Shift)</small>' : ''}`;
+    guide.innerHTML = `${tag ?? ""} Next · <b>${NAME(m)}</b>`;
     progress.replaceChildren(...s.notes.map((n, i) => el('span', { className: i < idx ? 'ok' : i === idx ? 'cur' : '', text: NAME(n) })));
     keys.forEach((k, km) => k.classList.toggle('hint', km === m));
     host.querySelector('.drill-steps')!.textContent = `Exercise ${step + 1} of ${opts.steps.length}`;
@@ -72,7 +72,12 @@ export function runDrill(host: HTMLElement, opts: DrillOpts): () => void {
   document.addEventListener('keydown', onKey);
 
   host.replaceChildren(
-    el('div', { className: 'drill-steps' }),
+    el('div', { className: 'drill-row' }, [
+      el('div', { className: 'drill-steps' }),
+      el('button', { text: '♫ Hear it', onClick: () => {
+        if (!done) cur().notes.forEach((m,i) => band.piano(m, band.ctx.currentTime + i * 0.31, 0.4, 0.28));
+      } }),
+    ]),
     bubble,
     el('div', { className: 'drill-row' }, [guide, progress]),
     wrap,

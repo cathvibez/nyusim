@@ -1,10 +1,14 @@
 // Renders the baked OSM map in a flat 2.5D "illustrated map" style.
 // Static ground art is baked into chunked RenderTextures; buildings and trees are
 // depth-sorted objects so characters can walk behind them.
+import { classicCourt, classicShop } from './classicStreet';
+import { shopRow, marquee } from './village';
+import { paving, handball } from './paving';
 import Phaser from 'phaser';
 import { S, HEIGHT_K, COLORS } from '../config';
 import { Pt, Poly, centroid } from './geometry';
 import { classicFacade, classicRoof, classicRoofRise } from './classicBuildings';
+import { campusName, facesWest } from './campusArt';
 import { northBrick, TWO_FIFTH, WING_BRICK, WING_HEIGHT } from './northSide';
 import {
   collision, MAP_W, MAP_H, areas, roads, paths, buildings, trees, benches, lamps, tables, Building, fountain, fountainArt,
@@ -22,6 +26,7 @@ const CHUNK = 1024;
 export interface BuildingSprite {
   b: Building;
   g: Phaser.GameObjects.Graphics;
+  shops?: Phaser.GameObjects.Image[];
   label?: Phaser.GameObjects.Text;
   /** Screen-space bounds (px) of the whole extruded building. */
   rect: Phaser.Geom.Rectangle;
@@ -150,6 +155,7 @@ const BUILDING_PALETTE: Record<string, number[]> = {
   default: [0xc9a688, 0xb88a72, 0xd4bea0, 0xa77b66, 0xbfb3a3],
 };
 const SPECIAL_COLOR: Record<string, number> = {
+  'Paulette Goddard Hall': 0xdec39f,
   'Elmer Holmes Bobst Library': 0xa9533e,
   'Silver Center for Arts and Science': 0xe0d4ba,
   'Helen and Martin Kimmel Center for University Life': 0xcab193,
@@ -195,6 +201,7 @@ export class MapRenderer {
   build() {
     this.makePropTextures();
     this.drawBuildings();
+    classicCourt(this.scene);
     this.placeTrees();
     this.placeProps();
     this.placeFountain();
@@ -258,6 +265,13 @@ export class MapRenderer {
     g.fillStyle(COLORS.ground, 1);
     g.fillRect(0, 0, this.widthPx, this.heightPx);
 
+    const line = (a: Pt, b: Pt, w: number, color: number) => thickLine(g, [a, b], w, color);
+    const cover = ([x, y]: Pt) => {
+      for (const [r, color] of [[0.68, 0x40414d], [0.53, 0x827e80], [0.4, 0x555362]]) {
+        g.fillStyle(color).fillCircle(x * S, y * S, r * S);
+      }
+    };
+    paving(line, cover, true);
     // roads: curb, asphalt, lane paint
     for (const r of roads) thickLine(g, r.line, r.w + 0.8, 0xc9c2b4);
     for (const r of roads) thickLine(g, r.line, r.w, r.kind === 'pedestrian' ? 0xd9d0c0 : COLORS.asphalt);
@@ -265,6 +279,8 @@ export class MapRenderer {
       if (r.kind === 'pedestrian' || r.kind === 'service' || r.w < 10) continue;
       this.dashedLine(g, r.line, 0.18, 3, 3, COLORS.laneLine, 0.75);
     }
+
+    paving(line, cover, false);
 
     // areas (park paving first, then lawns etc.)
     const fills: Record<string, number> = {
@@ -281,6 +297,7 @@ export class MapRenderer {
       if (a.kind === 'grass') this.speckle(g, a.poly, 0xb4dc93, 0.25, 0.012);
     }
 
+    handball(line);
     // crosswalks & steps
     for (const p of paths) {
       if (p.kind === 'crossing') this.crosswalk(g, p.line);
@@ -491,9 +508,9 @@ export class MapRenderer {
       if (b.kind === 'arch') { this.placeArch(b); continue; }
       const g = this.scene.add.graphics();
       const base = buildingColor(b);
-      const fullHeight = lift(visualHeight(b.h));
+      const fullHeight = lift(b.id === marquee ? 5 : visualHeight(b.h));
       const vh = b.id === TWO_FIFTH ? WING_HEIGHT : visualHeight(b.h);
-      const H = lift(vh);
+      const H = b.id === marquee ? fullHeight : lift(vh);
       const pts = b.poly.map(px);
       {
         // walls: sort edges back-to-front so near walls paint last
@@ -529,17 +546,53 @@ export class MapRenderer {
         const c = centroid(pts);
         g.lineStyle(1.5, shade(roofColor, 1.14), 0.9);
         g.strokePoints(roof.map((v) => new Phaser.Math.Vector2(c[0] + (v.x - c[0]) * 0.94, c[1] - H + (v.y - c[1] + H) * 0.94)), true);
-        if (!classicRoof(g, b, H, fullHeight)) this.roofDetails(g, b, roof, base);
+        if (b.id !== marquee && !classicRoof(g, b, H, fullHeight)) this.roofDetails(g, b, roof, base);
       }
 
       const minX = Math.min(...pts.map((p) => p[0]));
       const maxX = Math.max(...pts.map((p) => p[0]));
       const minY = Math.min(...pts.map((p) => p[1])) - fullHeight - classicRoofRise(b);
       const maxY = Math.max(...pts.map((p) => p[1]));
-      const depth = maxY;
+      const depth = b.id === marquee ? maxY + 6 * S : maxY;
       g.setDepth(depth);
       const sprite: BuildingSprite = { b, g, rect: new Phaser.Geom.Rectangle(minX, minY, maxX - minX, maxY - minY), depth };
 
+      const row = shopRow(b, b.b.maxY, b.b.maxX - b.b.minX);
+      if (row || b.id === marquee) {
+        const shops = row ?? [-1];
+        // Match the street edge, not the width of a wider rear annex.
+        const edge = b.id === marquee ? pts : pts.filter(p => p[1] >= maxY - S);
+        const start = Math.min(...edge.map(p => p[0]));
+        const width = (Math.max(...edge.map(p => p[0])) - start) / shops.length;
+        sprite.shops = shops.map((index, i) =>
+          classicShop(this.scene, index, start + (i + 0.5) * width, maxY, width).setDepth(depth + 0.1));
+      }
+      // The roof hides west and north entrances. Project the flag toward the park.
+      if (campusName(b)) {
+        const [x, y] = px(b.door);
+        const west = facesWest(b);
+        const door = this.scene.add.graphics().setPosition(x, y).setDepth(west ? depth + 0.1 : y - 3 * S);
+        if (west) door.setRotation(-Math.PI / 2);
+        const half = west ? 18 : 49;
+        const stone = b.id === '248166208' ? 0xa95640 : 0xdac6a5;
+        // Show the recess and the glass doors in plan along the footprint edge.
+        door.fillStyle(COLORS.outline).fillRect(-half - 6, 0, half * 2 + 12, 27);
+        for (let s = -half; s < half; s += 14) {
+          door.fillStyle(0x4e6671).fillRect(s, 5, 12, 18);
+          door.fillStyle(0x95bbbe).fillRect(s, 5, 12, 4);
+        }
+        for (const s of [-half - 9, half + 1]) {
+          door.fillStyle(stone).fillRect(s, -5, 9, 34);
+          door.fillStyle(0xffeace).fillRect(s, -5, 9, 4);
+        }
+        door.fillStyle(COLORS.outline).fillRect(-half, -6, half * 2, 10);
+        door.fillStyle(0x748d95).fillRect(-half + 2, -5, half * 2 - 4, 5);
+        door.fillStyle(0xead6af).fillRect(-half, -9, half * 2, 3);
+        door.fillStyle(COLORS.outline).fillRect(half, -30, 2, 30);
+        door.fillStyle(COLORS.violet).fillRect(half + 2, -28, 15, 19);
+        door.fillStyle(0xffffff).fillRect(half + 8, -24, 3, 11).fillRect(half + 5, -21, 9, 3);
+        if (!west) g.setDepth(minY);
+      }
       if (b.name && b.isNYU && b.h > 6) {
         const c = centroid(pts);
         const label = this.scene.add
@@ -686,6 +739,7 @@ export class MapRenderer {
 
 export function shortName(name: string): string {
   const map: Record<string, string> = {
+    'Paulette Goddard Hall': 'Goddard Hall',
     'Helen and Martin Kimmel Center for University Life': 'Kimmel',
     'Elmer Holmes Bobst Library': 'Bobst',
     'Silver Center for Arts and Science': 'Silver',

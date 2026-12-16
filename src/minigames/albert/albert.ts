@@ -1,6 +1,7 @@
 // Mini-game 1: the Albert course registration rush.
 // Plan a cart → survive Duo → wait for 9:00:00 → check boxes, Enroll, Finish Enrolling
 // while seats evaporate, the wheel spins, and the group chat melts down.
+import { finishActivity, minutes } from '../../game/activities';
 import { CATALOG, Course, conflicts, fmtTime, GROUP_CHAT } from '../../content/courses';
 import { save, addMoney, persist } from '../../game/state';
 import { el, modal } from '../../ui/dom';
@@ -27,7 +28,8 @@ export function openAlbert(onDone: () => void) {
   let errorMsg = '';
   let afterDuo: Screen = 'cart';
 
-  const { card, close } = modal('albert', () => { clearInterval(iv); onDone(); }, {
+  let pending = 0;
+  const { card, close } = modal('albert', () => { clearTimeout(pending); clearInterval(iv); onDone(); }, {
     button: false, inPlay: () => !(screen === 'summary' || tRel === -Infinity), confirmText: () => 'Abandon registration? Press Esc again.',
   });
   const clockEl = el('div', { className: 'alb-clock' });
@@ -71,7 +73,7 @@ export function openAlbert(onDone: () => void) {
   }, 100);
 
   const seatText = (c: Course) => {
-    const s = Math.ceil(seats.get(c.id)!);
+    const s = Math.floor(seats.get(c.id)!);
     return s > 0 ? `${s} open` : 'Closed';
   };
   function updateSeatCells() {
@@ -86,17 +88,19 @@ export function openAlbert(onDone: () => void) {
 
   // ------------------------------------------------------------ screens
   function render() {
+    const scroll = screen === 'search' && !errorMsg ? main.scrollTop : 0;
     main.innerHTML = '';
     if (errorMsg) {
       main.append(el('div', { className: 'alb-error', text: `⚠️ ${errorMsg}` }));
       errorMsg = '';
     }
     ({ search, login, duo, cart: cartScreen, confirm: confirmScreen, processing, results, summary } as Record<Screen, () => void>)[screen]();
+    main.scrollTop = scroll;
   }
 
   function courseRow(c: Course, extra: HTMLElement) {
-    return el('tr', {}, [
-      el('td', { html: `<b>${c.code}</b><br>${c.title}${c.note ? `<br><small class="note">${c.note}</small>` : ''}` }),
+    return el('tr', { className: cart.some(other => other !== c && conflicts(c, other)) ? 'clash' : '' }, [
+      el('td', { html: `<b>${c.code}</b><br>${c.title} · ${c.professor}${c.note ? `<br><small class="note">${c.note}</small>` : ''}` }),
       el('td', { text: `${c.days} ${fmtTime(c.start)}–${fmtTime(c.end)}` }),
       el('td', { text: c.room }),
       el('td', { text: `${c.credits}` }),
@@ -131,12 +135,18 @@ export function openAlbert(onDone: () => void) {
     table.append(tbody);
     const cr = cart.reduce((s, c) => s + c.credits, 0);
     const clashes = cart.flatMap((a, i) => cart.slice(i + 1).filter((b) => conflicts(a, b)).map((b) => `${a.title} ↔ ${b.title}`));
+    const calendar = el('div', { className: 'alb-planner' }, [...'MTWRF'].map((day, i) => {
+      const classes = cart.filter(c => c.days.includes(day));
+      const clash = classes.some(c => classes.some(other => other !== c && conflicts(c, other)));
+      return el('span', { className: clash ? 'conflict' : '', text: ['Mon','Tue','Wed','Thu','Fri'][i] + ' ' + (clash ? '!' : classes.length) });
+    }));
     main.append(
       table,
       el('div', { className: 'alb-footer' }, [
-        el('div', { html: `🛒 ${cart.length} classes · ${cr} credits${clashes.length ? `<br><span class="warn">Time conflicts: ${clashes.join('; ')}</span>` : ''}` }),
+        calendar,
+        el('div', { html: `🛒 ${cart.length} ${cart.length === 1 ? 'class' : 'classes'} · ${cr} credits${clashes.length ? `<br><span class="warn">Time conflicts: ${clashes.join('; ')}</span>` : ''}` }),
         el('button', {
-          className: 'alb-btn primary', text: 'Log in for my 9:00 AM appointment →',
+          className: 'alb-btn primary', text: '9 AM login →',
           onClick: () => {
             if (!cart.length) { errorMsg = 'Your cart is empty. Bold strategy.'; render(); return; }
             screen = 'login';
@@ -153,7 +163,7 @@ export function openAlbert(onDone: () => void) {
         el('h2', { text: 'NYU Login' }),
         el('input', { attrs: { value: 'abc1234', 'aria-label': 'NetID', readonly: 'true' } }),
         el('input', { attrs: { value: '••••••••••', type: 'text', 'aria-label': 'Password', readonly: 'true' } }),
-        el('button', { className: 'alb-btn primary', text: 'Log in', onClick: () => { afterDuo = 'cart'; screen = 'duo'; render(); } }),
+        el('button', { className: 'alb-btn primary', text: `Log in · ${minutes.registration} min`, onClick: () => { afterDuo = 'cart'; screen = 'duo'; render(); } }),
       ]),
     );
   }
@@ -206,7 +216,7 @@ export function openAlbert(onDone: () => void) {
     main.append(
       table,
       el('div', { className: 'alb-footer' }, [
-        el('button', { className: 'alb-btn ghost', text: 'Select all', onClick: () => { cart.forEach((c) => !enrolled.includes(c) && checked.add(c.id)); render(); } }),
+        el('button', { className: 'alb-btn ghost', text: 'Select all', onClick: () => { cart.forEach((c) => !enrolled.includes(c) && !waitlisted.some(w => w.course === c) && checked.add(c.id)); render(); } }),
         el('button', {
           className: 'alb-btn primary', text: 'Enroll',
           onClick: () => {
@@ -247,7 +257,7 @@ export function openAlbert(onDone: () => void) {
   function processing() {
     main.append(el('div', { className: 'alb-processing' }, [el('div', { className: 'spinner' }), el('p', { text: 'Processing… Do not refresh. Do not breathe.' })]));
     const wait = 700 + Math.random() * 2800;
-    setTimeout(() => {
+    pending = window.setTimeout(() => {
       if (!highTrafficOnce && Math.random() < 0.3) {
         highTrafficOnce = true;
         errorMsg = 'Albert is experiencing high traffic. Please try again.';
@@ -326,7 +336,9 @@ export function openAlbert(onDone: () => void) {
 
     if (!(card as HTMLElement).dataset.scored) {
       (card as HTMLElement).dataset.scored = '1';
+      finishActivity('registration');
       save.albert.runs++;
+      if (enrolled.length) save.albert.schedule = enrolled.map(c => c.id);
       if (score > save.albert.bestScore) {
         save.albert.bestScore = score;
         save.albert.bestSchedule = enrolled.map((c) => `${c.title} (${c.days} ${fmtTime(c.start)})`);
@@ -346,6 +358,7 @@ export function openAlbert(onDone: () => void) {
       el('h2', { text: `${title}` }),
       el('p', { className: 'big', text: `Score ${score} · ${credits} credits` }),
       week,
+      el('p', { text: enrolled.length ? 'Saved to Next Class. Day 1 is Monday.' : 'Your previous schedule is unchanged.' }),
       el('ul', { className: 'alb-notes', html: notes.map((n) => `<li>${n}</li>`).join('') + waitlisted.map((w) => `<li>🕒 Waitlist #${w.pos}: ${w.course.title}${w.pos <= 5 ? ' (looking good)' : ' (pray)'}</li>`).join('') }),
       el('p', { className: 'fine', text: reward > 0 ? `+$${reward}: your parents were so relieved they Venmo'd you.` : 'No reward. Albert wins this round.' }),
       el('div', { className: 'alb-footer' }, [el('button', { className: 'alb-btn primary', text: 'Log out of Albert', onClick: close })]),

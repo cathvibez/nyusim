@@ -2,6 +2,7 @@
 // Customers arrive at intervals and visibly queue up at the window.
 // Scoop sizzling food from recessed hotel pans (Chicken + Lamb = Combo), squeeze countertop bottles,
 // grab drinks from the ice chest, and count bills & quarters right in the integrated counter drawer.
+import { finishActivity, minutes, bedtime } from '../../game/activities';
 import { save, addMoney, persist, bumpFriend } from '../../game/state';
 import { el, modal } from '../../ui/dom';
 
@@ -97,19 +98,21 @@ function playSfx(kind: 'scoop' | 'squirt' | 'clink' | 'coin' | 'bill' | 'serve' 
   } catch { /* ignore audio errors */ }
 }
 
-function makeCustomer(id: number, elapsed: number): Customer {
-  const patience = Math.max(16, 26 - elapsed / 10);
-  if (id === 4 || (id > 6 && Math.random() < 0.15)) {
+const shifts = ['First shift', 'Lunch rush', 'After class', 'Midnight rush', 'Sami’s day off'];
+const shiftLevel = () => Math.min(4, Math.floor(save.lunch.served / 4));
+function makeCustomer(id: number, elapsed: number, level: number): Customer {
+  const patience = Math.max(16, 29 - level * 2 - elapsed / 10);
+  if (level >= 2 && (id === 4 || (id > 6 && Math.random() < 0.15))) {
     return {
       id, name: 'Dan (regular)', face: 'sprites/portrait_dan.png', order: { ...DAN },
       quip: '“The usual!”', pays: cashBillFor(centsOf(DAN)), patience: patience + 3, waited: 0, quirk: 'regular',
     };
   }
   const order: Order = {
-    item: id === 1 ? pick(['chicken', 'lamb', 'falafel'] as ItemId[]) : pick(ITEMS).id,
-    white: pick([0, 1, 1, 2]),
-    hot: pick([0, 0, 1, 2]),
-    drink: id <= 2 ? 'none' : pick(['none', 'none', 'water', 'soda'] as DrinkId[]),
+    item: level === 0 ? 'chicken' : id === 1 ? pick(['chicken', 'lamb', 'falafel'] as ItemId[]) : pick(ITEMS).id,
+    white: level ? pick([0, 1, 1, 2]) : 1,
+    hot: level ? pick([0, 0, 1, 2]) : id % 2 ? 0 : 1,
+    drink: !level || (level < 3 && id <= 2) ? 'none' : pick(['none', 'none', 'water', 'soda'] as DrinkId[]),
   };
   const total = centsOf(order);
   // Customer #1 always pays cash so you immediately try counting coins/bills in the unified till;
@@ -118,7 +121,7 @@ function makeCustomer(id: number, elapsed: number): Customer {
   if (id > 2 && Math.random() < 0.13) {
     return { id, name: 'Tourist', face: 'sprites/portrait_tourist_mom.png', order, quip: '“From Ohio!”', pays: cashBillFor(total), patience: patience + 3, waited: 0, quirk: 'tourist' };
   }
-  if (id > 3 && Math.random() < 0.13) {
+  if (level >= 2 && id > 3 && Math.random() < 0.13) {
     return { id, name: 'Frosh', face: 'sprites/portrait_frosh_customer.png', order, quip: '“Dining Dollars?”', pays: cashBillFor(total), patience: patience + 2, waited: 0, quirk: 'dining', diningPending: true };
   }
   return { id, name: pick(NAMES), face: pick(FACES), order, pays, patience, waited: 0 };
@@ -126,28 +129,26 @@ function makeCustomer(id: number, elapsed: number): Customer {
 
 // ---------------------------------------------------------------- Big Diegetic Food & Tool SVGs
 
+// Irregular cut edges, caramelized grill marks, parsley and a warm rim of light.
+function grill(lamb: boolean) {
+  const cols = lamb ? 4 : 5;
+  return Array.from({ length: cols * 3 }, (_, i) => {
+    const x = 13 + i % cols * (123 / cols), y = 17 + Math.floor(i / cols) * 18 + i % 3;
+    return `<g transform="translate(${x} ${y}) rotate(${i * 19 % 25 - 12} 13 10) scale(${lamb ? 1.22 : 1} 1)">
+      <path d="M0 6H4V2H16V0H22V4H26V15H21V20H5V17H0Z" stroke="#432630" stroke-width="2" fill="${lamb ? '#a65136' : '#ea8934'}"/>
+      <path d="M2 7H6V4H18V2H21" fill="none" stroke="${lamb ? '#ec9971' : '#ffcf65'}" stroke-width="3"/>
+      <path d="M3 14H10V16H19V13H24M10 7l-3 4M18 6l-4 6" fill="none" stroke="${lamb ? '#602d28' : '#ac471d'}" stroke-width="3"/>
+      <path fill="${i%2 ? '#a4c356' : '#ffe89e'}" d="M20 8h4v3h-4ZM9 12h3v3H9Z"/>
+    </g>`;
+  }).join('');
+}
+
 function steamPanSvg(id: PanId): string {
   if (id === 'chicken') {
     return `<svg viewBox="0 0 150 90" class="lr-pan-svg" aria-hidden="true">
       <rect x="4" y="8" width="142" height="76" rx="12" fill="#8b96a6" stroke="#2e2a3a" stroke-width="3"/>
       <rect x="10" y="14" width="130" height="64" rx="8" fill="#523620" stroke="#2e2a3a" stroke-width="2.2"/>
-      <g stroke="#2e2a3a" stroke-width="2.2">
-        <rect x="16" y="23" width="32" height="20" rx="8" fill="#d97b29"/>
-        <rect x="44" y="18" width="34" height="21" rx="8" fill="#e58d35"/>
-        <rect x="74" y="21" width="32" height="20" rx="8" fill="#d17021"/>
-        <rect x="102" y="25" width="32" height="20" rx="8" fill="#e0842e"/>
-        <rect x="20" y="41" width="36" height="21" rx="8" fill="#e69138"/>
-        <rect x="52" y="37" width="36" height="21" rx="8" fill="#cf6c1e"/>
-        <rect x="84" y="41" width="36" height="21" rx="8" fill="#e58d35"/>
-        <rect x="34" y="55" width="36" height="19" rx="8" fill="#d97b29"/>
-        <rect x="68" y="55" width="38" height="19" rx="8" fill="#c9651a"/>
-        <rect x="100" y="53" width="32" height="19" rx="8" fill="#e0842e"/>
-      </g>
-      <g stroke="#6b2f10" stroke-width="2" stroke-linecap="round" opacity="0.65">
-        <line x1="24" y1="30" x2="36" y2="34"/><line x1="54" y1="25" x2="66" y2="29"/>
-        <line x1="84" y1="29" x2="96" y2="32"/><line x1="60" y1="46" x2="74" y2="50"/>
-        <line x1="92" y1="49" x2="106" y2="53"/><line x1="44" y1="63" x2="58" y2="66"/>
-      </g>
+      ${grill(false)}
       <g class="lr-steam" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity="0.72">
         <path d="M40 16 Q36 8 42 3"/><path d="M78 14 Q74 7 80 2"/><path d="M112 17 Q108 9 114 4"/>
       </g>
@@ -163,19 +164,7 @@ function steamPanSvg(id: PanId): string {
     return `<svg viewBox="0 0 150 90" class="lr-pan-svg" aria-hidden="true">
       <rect x="4" y="8" width="142" height="76" rx="12" fill="#8b96a6" stroke="#2e2a3a" stroke-width="3"/>
       <rect x="10" y="14" width="130" height="64" rx="8" fill="#3a2216" stroke="#2e2a3a" stroke-width="2.2"/>
-      <g stroke="#2e2a3a" stroke-width="2.2" stroke-linejoin="round">
-        <path d="M16 31 Q42 15 68 27 Q44 41 16 31 Z" fill="#7c4024"/>
-        <path d="M58 25 Q88 13 118 27 Q90 39 58 25 Z" fill="#6a331a"/>
-        <path d="M88 33 Q114 21 136 35 Q112 47 88 33 Z" fill="#8b4a2b"/>
-        <path d="M18 49 Q48 33 78 47 Q50 61 18 49 Z" fill="#683118"/>
-        <path d="M56 45 Q90 31 124 47 Q92 61 56 45 Z" fill="#844426"/>
-        <path d="M24 66 Q56 50 88 64 Q58 76 24 66 Z" fill="#7a3e22"/>
-        <path d="M72 62 Q104 48 134 64 Q104 76 72 62 Z" fill="#663018"/>
-      </g>
-      <g stroke="#b87852" stroke-width="2" stroke-linecap="round" opacity="0.65">
-        <path d="M28 28 Q42 22 54 26"/><path d="M70 24 Q86 19 100 25"/>
-        <path d="M32 47 Q48 41 62 46"/><path d="M72 44 Q90 39 106 45"/>
-      </g>
+      ${grill(true)}
       <g class="lr-steam" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity="0.72">
         <path d="M44 16 Q40 8 46 3"/><path d="M82 14 Q78 7 84 2"/>
       </g>
@@ -330,23 +319,9 @@ function livePlatterSvg(o: Order, picked: boolean): string {
           <circle cx="126" cy="48" r="4.8" fill="#e63946" stroke="#2e2a3a" stroke-width="1.6"/>
         </g>`
       : (() => {
-          const meat = o.item === 'chicken'
-            ? `<g class="lr-drop-in" fill="#d97b29" stroke="#2e2a3a" stroke-width="2.3">
-                <rect x="46" y="42" width="26" height="15" rx="6"/><rect x="76" y="36" width="28" height="15" rx="6"/>
-                <rect x="106" y="42" width="26" height="15" rx="6"/><rect x="58" y="57" width="28" height="15" rx="6"/>
-                <rect x="90" y="55" width="28" height="15" rx="6"/>
-               </g>`
-            : o.item === 'lamb'
-              ? `<g class="lr-drop-in" fill="#7a3e24" stroke="#2e2a3a" stroke-width="2.3">
-                  <path d="M44 48 q22 -12 44 -2 q-16 12 -44 2 Z"/><path d="M74 39 q24 -10 44 0 q-17 11 -44 0 Z"/>
-                  <path d="M54 63 q24 -10 46 0 q-18 11 -46 0 Z"/><path d="M86 59 q20 -8 40 2 q-15 10 -40 -2 Z"/>
-                 </g>`
-              : `<g class="lr-drop-in" stroke="#2e2a3a" stroke-width="2.3">
-                  <rect x="46" y="42" width="26" height="14" rx="6" fill="#d97b29"/>
-                  <rect x="52" y="57" width="27" height="14" rx="6" fill="#e58c34"/>
-                  <path d="M86 42 q22 -10 40 0 q-15 11 -40 0 Z" fill="#7a3e24"/>
-                  <path d="M88 59 q22 -10 40 1 q-15 10 -40 -1 Z" fill="#6a331c"/>
-                 </g>`;
+          const meat = o.item === 'combo'
+            ? `<g class="lr-drop-in"><g transform="translate(42 30) scale(.32 .6)">${grill(false)}</g><g transform="translate(84 30) scale(.32 .6)">${grill(true)}</g></g>`
+            : `<g class="lr-drop-in"><g transform="translate(36 29) scale(.67 .62)">${grill(o.item === 'lamb')}</g></g>`;
           return `<g>
             <ellipse cx="96" cy="82" rx="72" ry="25" fill="rgba(0,0,0,0.16)"/>
             <ellipse cx="96" cy="70" rx="70" ry="34" fill="#9ea9b8" stroke="#2e2a3a" stroke-width="3"/>
@@ -399,6 +374,8 @@ function orderChipsHtml(o: Order): string {
 }
 
 export function openLunchRush(onDone: () => void) {
+  let level = shiftLevel();
+  let reaction = 0;
   let t = 0;
   let running = false;
   let nextId = 0;
@@ -422,6 +399,8 @@ export function openLunchRush(onDone: () => void) {
 
   const { card, close } = modal('lunch', () => {
     running = false;
+    clearTimeout(reaction);
+    void actx?.close(); actx = null;
     cancelAnimationFrame(raf);
     document.removeEventListener('keydown', onKey);
     onDone();
@@ -438,7 +417,7 @@ export function openLunchRush(onDone: () => void) {
       el('div', { className: 'lr-brief' }, [
         el('img', { className: 'lr-sami', attrs: { src: 'sprites/portrait_sami.png', alt: 'Sami' } }),
         el('div', {}, [
-          el('h2', { text: 'Sami’s Halal Cart' }),
+          el('h2', { text: 'Sami’s Halal Cart · ' + shifts[level] }),
           el('p', { html: '<b>Sami:</b> “Watch the cart 60s — keep the tips!”' }),
         ]),
       ]),
@@ -461,7 +440,7 @@ export function openLunchRush(onDone: () => void) {
         el('span', { className: 'lr-mini-badge', text: '🚫 No Dining Dollars' }),
       ]),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', text: 'Open the window ▶', onClick: start }),
+        el('button', { className: 'primary', text: `Open the window · ${minutes.shift} min`, onClick: start }),
         el('button', { text: 'Not today', onClick: close }),
       ]),
     );
@@ -476,6 +455,8 @@ export function openLunchRush(onDone: () => void) {
   const flashEl = el('div', { className: 'lr-flash' });
 
   const start = () => {
+    level = shiftLevel();
+    resetTicket();
     running = true;
     queue = [];
     nextId = 0;
@@ -498,12 +479,12 @@ export function openLunchRush(onDone: () => void) {
     raf = requestAnimationFrame(loop);
   };
 
-  const spawnInterval = () => Math.max(5.5, 8.6 - t * 0.05);
+  const spawnInterval = () => Math.max(3.2, 9 - level * 0.95 - t * 0.045);
 
   const spawnCustomer = (audible = true) => {
     if (queue.length >= MAX_QUEUE) return;
     nextId += 1;
-    queue.push(makeCustomer(nextId, t));
+    queue.push(makeCustomer(nextId, t, level));
     if (audible) playSfx('arrive');
     renderWindow();
     renderCounter();
@@ -904,6 +885,7 @@ export function openLunchRush(onDone: () => void) {
     } else if (given > expected) {
       playSfx('oops');
       const diff = (given - expected) / 100;
+      wrong++;
       tips -= diff;
       completeSale(false, `Overpaid by $${diff.toFixed(2)}!`);
     } else {
@@ -929,7 +911,8 @@ export function openLunchRush(onDone: () => void) {
       flash('meh', note);
     }
     phase = 'react';
-    setTimeout(() => running && advanceLine(), 480);
+    windowEl.querySelector('.lr-face')?.classList.add(clean ? 'delighted' : 'upset');
+    reaction = window.setTimeout(() => running && advanceLine(), 600);
   };
 
   const reactFail = (line: string) => {
@@ -937,7 +920,8 @@ export function openLunchRush(onDone: () => void) {
     combo = 0;
     flash('bad', line);
     phase = 'react';
-    setTimeout(() => running && advanceLine(), 780);
+    windowEl.querySelector('.lr-face')?.classList.add('upset');
+    reaction = window.setTimeout(() => running && advanceLine(), 780);
   };
 
   const flash = (kind: 'good' | 'bad' | 'meh', text: string) => {
@@ -1003,7 +987,9 @@ export function openLunchRush(onDone: () => void) {
 
   const finish = () => {
     running = false;
+    clearTimeout(reaction);
     const earned = Math.max(0, Math.round(tips * 100) / 100);
+    finishActivity('shift');
     addMoney(earned);
     save.lunch.runs += 1;
     save.lunch.bestTips = Math.max(save.lunch.bestTips, earned);
@@ -1020,9 +1006,9 @@ export function openLunchRush(onDone: () => void) {
       el('div', { className: 'lr-stats' }, [
         stat('Tips', `$${earned.toFixed(2)}`), stat('Served', String(served)), stat('Mistakes', String(wrong)), stat('Left line', String(walked)), stat('Streak', String(bestCombo)),
       ]),
-      el('p', { className: 'fine', text: `Best shift: $${save.lunch.bestTips.toFixed(2)}` }),
+      el('p', { className: 'fine', text: `Best $${save.lunch.bestTips.toFixed(2)} · ${shifts[shiftLevel()]} · ${save.lunch.served >= 20 ? 'Staff meals unlocked!' : (20 - save.lunch.served) + ' orders to staff meals'}` }),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', text: 'Another shift', onClick: () => { reset(); start(); } }),
+        el('button', { className: 'primary', attrs: bedtime() ? { disabled: '' } : undefined, text: shifts[shiftLevel()] + ' · 90 min', onClick: () => { reset(); start(); } }),
         el('button', { text: 'Back to park', onClick: close }),
       ]),
     );

@@ -1,7 +1,7 @@
-// Mini-game: Squirrel Whisperer. Toss a nut when the squirrel's nerves are calm to tame it,
-// and fill out the Squirrel Dex. Rarer squirrels are twitchier (faster meter, smaller sweet spot).
+// Aim a peanut at a moving squirrel in the grove.
+import { finishActivity, minutes, bedtime } from '../../game/activities';
 import { save, persist, addMoney, bumpFriend } from '../../game/state';
-import { el, modal, isTouch } from '../../ui/dom';
+import { el, modal } from '../../ui/dom';
 
 interface Breed { id: string; name: string; blurb: string; filter: string; scale: number; speed: number; zone: number; weight: number; reward: number }
 
@@ -27,16 +27,24 @@ export function openSquirrelWhisperer(done: () => void) {
   let inPlay = false;
   let closed = false;
   let raf = 0;
-  const onKey = (e: KeyboardEvent) => { if (e.code === 'Space') { e.preventDefault(); toss(); } };
-  const cleanup = () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', onKey); };
+  let timer = 0;
+  const onKey = (e: KeyboardEvent) => {
+    if (locked || !['ArrowLeft','ArrowRight','Space','Enter'].includes(e.code)) return;
+    e.preventDefault();
+    if (e.code === 'Space' || e.code === 'Enter') { if (!e.repeat) toss(); return; }
+    aim = Math.min(.94,Math.max(.06,aim + (e.code === 'ArrowLeft' ? -.035 : .035)));
+    preview();
+  };
+  const cleanup = () => { clearTimeout(timer); cancelAnimationFrame(raf); window.removeEventListener('keydown', onKey); };
 
+  const pending = new Set<string>();
   let nuts = NUTS, tamed = 0, earned = 0;
   let breed = rollBreed();
-  let t = 0, last = 0, locked = false;
+  let locked = false;
   let center = 0.5;
 
   const dex = () => el('div', { className: 'sq-dex' }, BREEDS.map((b) => {
-    const got = save.squirrel.dex.includes(b.id);
+    const got = save.squirrel.dex.includes(b.id) || pending.has(b.id);
     return el('div', { className: `sq-dex-item ${got ? 'got' : ''}`, attrs: { title: got ? b.name : '???' } }, [
       el('img', { attrs: { src: 'sprites/critter_squirrel.png', alt: '', style: `filter:${got ? b.filter : 'brightness(0)'}` } }),
     ]);
@@ -46,101 +54,139 @@ export function openSquirrelWhisperer(done: () => void) {
     card.replaceChildren(
       el('h2', { text: '🐿️ Squirrel Whisperer' }),
       el('p', { text: 'Hazel has a bag of peanuts and a dream: befriend every squirrel in Washington Square.' }),
-      el('ul', { className: 'rules' }, [
-        el('li', { html: `The squirrel's <b>nerve meter</b> swings back and forth. Toss when it's in the <b style="color:var(--green)">calm zone</b>.` }),
-        el('li', { html: isTouch() ? 'Tap <b>Toss</b> to throw.' : 'Press <kbd>Space</kbd> or click <b>Toss</b>.' }),
-        el('li', { html: `You have ${NUTS} peanuts. Rare squirrels are twitchy, and the white one is a legend.` }),
-      ]),
+      el('p', { text: '🥜 Pull back → Aim the dots → Release' }),
       el('h3', { text: `Your Squirrel Dex (${save.squirrel.dex.length}/${BREEDS.length})` }),
       dex(),
       el('div', { className: 'btn-row' }, [
         el('button', { className: 'btn', text: 'Maybe later', onClick: close }),
-        el('button', { className: 'btn primary', text: '🥜 Grab the peanuts', onClick: start }),
+        el('button', { className: 'btn primary', text: `🥜 Grab the peanuts · ${minutes.squirrels} min`, onClick: start }),
       ]),
     );
   };
 
-  const needle = el('div', { className: 'sq-needle' });
-  const zone = el('div', { className: 'sq-zone' });
   const sq = el('img', { className: 'sq-critter', attrs: { src: 'sprites/critter_squirrel.png', alt: '' } });
   const msg = el('div', { className: 'sq-msg' });
   const head = el('div', { className: 'sq-head' });
-
-  function paintSquirrel() {
+  const field = el('div', { className: 'sq-grove' });
+  // CSS custom-property URLs otherwise resolve against the bundled stylesheet in assets/.
+  const tree = (name: string) => `url("${new URL('sprites/tree_' + name + '.png', document.baseURI).href}")`;
+  field.style.setProperty('--maple', tree('autumn_maple'));
+  field.style.setProperty('--oak', tree('oak'));
+  const peanut = el('button', { className: 'sq-peanut', attrs: { 'aria-label': 'Throw peanut' } },
+    [el('img', { attrs:{ src:'sprites/item_peanut.png', alt:'' } })]);
+  const dots = Array.from({length:12}, () => el('i'));
+  field.append(...dots, sq, peanut);
+  let aim = .5, pointer = -1, origin = 0, flight = 0, destination = .5;
+  let target = .5, startAt = 0;
+  const position = (node: HTMLElement, x: number, y: number) => {
+    node.style.left = x * 100 + '%';
+    node.style.top = y * 100 + '%';
+  };
+  function arc(node: HTMLElement, f: number) {
+    position(node, .5 + (aim - .5) * f, .78 - .34 * f - 1.22 * f * (1 - f));
+  }
+  function preview() { dots.forEach((dot,i) => arc(dot,(i+1)/dots.length)); }
+  function appear() {
+    locked = false;
+    pointer = -1;
+    aim = .5;
+    startAt = performance.now();
+    breed = rollBreed();
+    if (nuts === NUTS && (save.squirrel.dex.length === BREEDS.length)) breed = BREEDS[5];
+    center = .28 + Math.random() * .44;
+    sq.className = 'sq-critter';
     sq.style.filter = breed.filter;
     sq.style.setProperty('--s', String(breed.scale));
-    zone.style.left = `${(center - breed.zone / 2) * 100}%`;
-    zone.style.width = `${breed.zone * 100}%`;
-    head.innerHTML = `<b>${breed.name}</b> appears! <span>🥜 × ${nuts} · tamed ${tamed}</span>`;
+    head.replaceChildren(el('b', { text: breed.name }), el('span', { text: `🥜 × ${nuts} · ${tamed} friends` }));
+    msg.textContent = 'Pull the peanut back to aim. Release to toss.';
+    field.classList.remove('flying');
+    peanut.hidden = false;
+    preview();
   }
-
   function start() {
     inPlay = true;
-    nuts = NUTS; tamed = 0; earned = 0;
-    breed = rollBreed();
-    center = 0.3 + Math.random() * 0.4;
-    msg.textContent = 'Steady...';
-    sq.className = 'sq-critter';
-    card.replaceChildren(
-      head,
-      el('div', { className: 'sq-stage' }, [sq]),
-      el('div', { className: 'sq-meter' }, [zone, needle]),
-      msg,
-      el('div', { className: 'btn-row' }, [el('button', { className: 'btn primary', text: '🥜 Toss', onClick: toss })]),
-    );
-    paintSquirrel();
+    nuts = NUTS; tamed = earned = 0;
+    card.replaceChildren(head,field,msg,dex());
+    appear();
     window.addEventListener('keydown', onKey);
-    last = performance.now();
-    t = Math.random() * 3;
-    locked = false;
     loop();
   }
-
-  const pos = () => (Math.sin(t * Math.PI * breed.speed) + 1) / 2;
-
   function loop() {
     const now = performance.now();
-    if (!locked) t += (now - last) / 1000;
-    last = now;
-    needle.style.left = `${pos() * 100}%`;
-    raf = requestAnimationFrame(loop);
-  }
-
-  function toss() {
-    if (locked || nuts <= 0) return;
-    locked = true;
-    nuts -= 1;
-    const off = Math.abs(pos() - center);
-    const hit = off <= breed.zone / 2;
-    if (hit) {
-      tamed += 1;
-      earned += breed.reward;
-      const isNew = !save.squirrel.dex.includes(breed.id);
-      if (isNew) save.squirrel.dex.push(breed.id);
-      msg.innerHTML = `${isNew ? '✨ NEW! ' : ''}<b>${breed.name}</b> takes the peanut. ${breed.blurb} <b>+$${breed.reward}</b>`;
-      sq.className = 'sq-critter happy';
+    if (!locked) {
+      const t = (now-startAt)/1000;
+      target = center + .14 * Math.sin(t * breed.speed * 1.65);
+      position(sq, target, .44);
+      if (pointer < 0) arc(peanut,0);
     } else {
-      msg.textContent = off < breed.zone ? 'So close. It grabbed the peanut and bolted.' : 'Too twitchy! It ran up a tree.';
-      sq.className = 'sq-critter flee';
+      const f = Math.min(1,(now-flight)/540);
+      arc(peanut,f);
+      if (f === 1) resolve();
     }
-    head.innerHTML = `<b>${breed.name}</b> <span>🥜 × ${nuts} · tamed ${tamed}</span>`;
-    setTimeout(() => {
-      if (closed) return;
-      if (nuts <= 0) { finish(); return; }
-      breed = rollBreed();
-      center = 0.25 + Math.random() * 0.5;
-      sq.className = 'sq-critter';
-      msg.textContent = 'Another one approaches...';
-      paintSquirrel();
-      locked = false;
-    }, hit ? 1900 : 1200);
+    if (inPlay && !closed) raf = requestAnimationFrame(loop);
+  }
+  field.onpointerdown = e => {
+    if (locked || !inPlay || pointer >= 0) return;
+    pointer = e.pointerId;
+    origin = e.clientX;
+    field.setPointerCapture(pointer);
+    if (e.target !== peanut) {
+      aim = Math.max(.06,Math.min(.94,(e.clientX-field.getBoundingClientRect().left)/field.clientWidth));
+      preview();
+    }
+  };
+  field.onpointermove = e => {
+    if (pointer !== e.pointerId || locked) return;
+    const dx = (e.clientX - origin) / field.clientWidth;
+    if (Math.abs(dx) < .01) return;
+    aim = Math.max(.06, Math.min(.94,.5 - dx * 1.6));
+    position(peanut,.5 + dx * .45,.84);
+    preview();
+  };
+  field.onpointerup = e => { if (pointer === e.pointerId) toss(); };
+  field.onpointercancel = () => { pointer = -1; };
+  peanut.onclick = e => { if (!e.detail) toss(); };
+  function toss() {
+    if (locked || !inPlay) return;
+    pointer = -1;
+    locked = true;
+    field.classList.add('flying');
+    flight = performance.now();
+    destination = target;
+    nuts--;
+  }
+  function resolve() {
+    if (peanut.hidden) return;
+    peanut.hidden = true;
+    const off = Math.abs(aim-destination);
+    const hit = off <= breed.zone/2;
+    if (hit) {
+      tamed++;
+      earned += breed.reward;
+      const fresh = !save.squirrel.dex.includes(breed.id) && !pending.has(breed.id);
+      if (fresh) pending.add(breed.id);
+      position(sq, aim, off < .032 ? .74 : .48);
+      sq.className = 'sq-critter happy';
+      msg.textContent = (fresh ? '✨ New! ' : off < .032 ? 'Perfect! ' : '') + breed.blurb;
+      card.querySelector('.sq-dex')?.replaceWith(dex());
+    } else {
+      sq.className = 'sq-critter flee';
+      const stolen = breed.id === 'chonk' && nuts > 0;
+      if (stolen) nuts--;
+      msg.textContent = stolen ? 'He stole an extra peanut!' : aim < destination ? 'A little farther right!' : 'A little farther left!';
+    }
+    timer = window.setTimeout(() => nuts ? appear() : finish(), 1150);
   }
 
   function finish() {
     inPlay = false;
     cleanup();
+    save.squirrel.dex.push(...pending);
+    pending.clear();
     save.squirrel.whisperRuns += 1;
     save.squirrel.bestTamed = Math.max(save.squirrel.bestTamed, tamed);
+    finishActivity('squirrels');
+    earned = Math.min(10, Math.ceil(earned / 2));
     addMoney(earned);
     if (tamed >= 5) bumpFriend('hazel');
     persist();
@@ -152,7 +198,7 @@ export function openSquirrelWhisperer(done: () => void) {
       dex(),
       el('div', { className: 'btn-row' }, [
         el('button', { className: 'btn', text: 'Done', onClick: close }),
-        el('button', { className: 'btn primary', text: '🥜 Another bag ($0)', onClick: start }),
+        el('button', { className: 'btn primary', attrs: bedtime() ? { disabled: '' } : undefined, text: '🥜 Another bag · 15 min', onClick: start }),
       ]),
     );
   }

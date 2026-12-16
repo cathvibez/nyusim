@@ -4,7 +4,7 @@ import type { Pt } from '../geometry';
 import { trees } from '../mapData';
 import { hash } from '../mapRenderer';
 
-const foliage = [0xa0ae63, 0x7d9b5c, 0x749056, 0x91a763, 0xe6b56a, 0xdba558, 0x8aa165];
+const foliage = [0xb2c971, 0x84b96b, 0x72a86a, 0xa1bf60, 0xffcc69, 0xfabb59, 0x91bb77];
 
 // Both detail levels grow from the same branch tips. Leave daylight between
 // the lower boughs so the main fork reads against the park from the south.
@@ -19,8 +19,8 @@ interface Cluster {
 type Limb = Cluster & { fork: number };
 type Bough = Limb | (Cluster & { parent: Limb });
 
-const left: Limb = { x: -2.62, y: 5.42, z: 0.44, radius: 1.98, fork: 2.38 };
-const right: Limb = { x: 2.66, y: 5.5, z: 0.3, radius: 1.96, fork: 2.14 };
+const left: Limb = { x: -2.78, y: 5.28, z: 0.44, radius: 1.98, fork: 2.38 };
+const right: Limb = { x: 2.54, y: 5.96, z: 0.3, radius: 1.96, fork: 2.14 };
 const boughs: Bough[] = [
   left, right,
   { x: 2.14, y: 5.82, z: -1.32, radius: 1.84, parent: right, gold: true },
@@ -32,11 +32,11 @@ const boughs: Bough[] = [
   { x: -1.42, y: 7.22, z: 1.44, radius: 1.98, fork: 4.73 },
   { x: 0.88, y: 7.75, z: -0.94, radius: 2.32, fork: 5.32 },
   { x: 0.28, y: 7.38, z: 1.48, radius: 1.94, fork: 4.98, gold: true },
-  { x: -0.22, y: 8.32, z: 0.08, radius: 2.38, fork: 5.85 },
+  { x: -0.53, y: 8.58, z: 0.08, radius: 2.38, fork: 5.85 },
 ];
 
 function limbJoint({ x, y, z, fork }: Limb) {
-  return new THREE.Vector3(x * 0.62, fork + (y - 0.63 - fork) * 0.35, z * 0.58);
+  return new THREE.Vector3(x * 0.55, fork + (y - 0.63 - fork) * 0.48, z * 0.58);
 }
 
 function trunkGeometry(distant: boolean) {
@@ -112,239 +112,76 @@ function trunkGeometry(distant: boolean) {
   return mergeGeometries(wood);
 }
 
-/** Painterly cluster of crisp overlapping maple/oak leaves. Deep leaf shadows
- * sit beneath brighter sunlit leaves, with individual lobed leaves radiating
- * around the edge so canopy silhouettes read as lush foliage, never smooth blobs. */
+// Four sprays share one atlas. Paint in pixel-sized steps, from the shaded
+// lower leaves up to the small patches of sunlight on each tuft.
 function leafTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
-  ctx.translate(128, 128);
   let seed = 53;
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const tones = ['#414868', '#626780', '#828591', '#a5a699', '#c9c7a3', '#e9e4ac', '#fff9cd'];
 
-  const drawLeaf = (cx: number, cy: number, angle: number, len: number, wid: number, fill: string, rim: string, vein?: string) => {
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(angle);
-    // Soft underside drop shadow so overlapping leaves separate smoothly.
-    ctx.fillStyle = 'rgba(34, 40, 24, 0.22)';
-    ctx.beginPath();
-    ctx.ellipse(len * 0.42, 2.5, len * 0.46, wid * 0.54, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.beginPath();
-    // Broad 3-lobed maple / London plane silhouette.
-    ctx.moveTo(-len * 0.18, 0);
-    ctx.quadraticCurveTo(len * 0.02, -wid * 0.76, len * 0.32, -wid * 0.94);
-    ctx.quadraticCurveTo(len * 0.46, -wid * 0.5, len * 0.62, -wid * 0.62);
-    ctx.quadraticCurveTo(len * 0.84, -wid * 0.34, len, 0);
-    ctx.quadraticCurveTo(len * 0.84, wid * 0.34, len * 0.62, wid * 0.62);
-    ctx.quadraticCurveTo(len * 0.46, wid * 0.5, len * 0.32, wid * 0.94);
-    ctx.quadraticCurveTo(len * 0.02, wid * 0.76, -len * 0.18, 0);
-    ctx.closePath();
-    ctx.fillStyle = fill;
-    ctx.fill();
-    ctx.strokeStyle = rim;
-    ctx.lineWidth = 1.1;
-    ctx.stroke();
-    if (vein) {
-      ctx.strokeStyle = vein;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(len * 0.78, 0);
-      ctx.moveTo(len * 0.25, 0);
-      ctx.lineTo(len * 0.48, -wid * 0.46);
-      ctx.moveTo(len * 0.25, 0);
-      ctx.lineTo(len * 0.48, wid * 0.46);
-      ctx.stroke();
+  function leaf(x: number, y: number, size: number, tone: number) {
+    ctx.fillStyle = tones[THREE.MathUtils.clamp(tone, 0, tones.length - 1)];
+    const lean = random() < 0.5 ? -1 : 1;
+    for (let row = -size; row <= size; row++) {
+      const w = size - Math.abs(row);
+      ctx.fillRect(Math.round(x - w + lean * row * 0.6), Math.round(y + row), w * 2 + 1, 1);
     }
-    ctx.restore();
-  };
-
-  // Small opaque deep-shadow core so inner canopy puffs never show holes.
-  ctx.fillStyle = '#5f6b4d';
-  ctx.beginPath();
-  ctx.arc(0, 0, 56, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Back ring: darker shaded outer leaves establishing deep leafy edges.
-  const backLeaves = 18;
-  for (let i = 0; i < backLeaves; i++) {
-    const a = (i + (random() - 0.5) * 0.4) * Math.PI * 2 / backLeaves;
-    const dist = 54 + random() * 18;
-    drawLeaf(Math.cos(a) * dist, Math.sin(a) * dist, a + (random() - 0.5) * 0.45,
-      50 + random() * 14, 24 + random() * 7, '#899371', 'rgba(82, 92, 64, 0.52)');
   }
 
-  // Mid ring: rich mid-tone overlapping foliage leaves filling out the cluster.
-  const midLeaves = 22;
-  for (let i = 0; i < midLeaves; i++) {
-    const a = (i + 0.5 + (random() - 0.5) * 0.5) * Math.PI * 2 / midLeaves;
-    const dist = 28 + random() * 44;
-    const tone = i % 2 ? '#b7c291' : '#9eae79';
-    drawLeaf(Math.cos(a) * dist, Math.sin(a) * dist, a + (random() - 0.5) * 0.9,
-      44 + random() * 14, 21 + random() * 7, tone, 'rgba(98, 108, 78, 0.44)', 'rgba(255,255,235,0.28)');
+  for (let tile = 0; tile < 4; tile++) {
+    ctx.setTransform(1, 0, 0, 1, 64 + tile % 2 * 128, 64 + Math.floor(tile / 2) * 128);
+    const tufts = Array.from({ length: 48 }, (_, i) => {
+      const a = i * 2.4;
+      const r = Math.sqrt(i / 48) * (39 + random() * 8);
+      return { x: r * Math.cos(a), y: r * Math.sin(a), size: 11 + random() * 5 };
+    });
+    for (const { x, y, size } of tufts.sort((a, b) => b.y - a.y)) {
+      const light = 3.5 - y / 31 - x / 48 + random() * 1.9 - 0.95;
+      const leaves = Array.from({ length: 65 }, () => {
+        const a = random() * Math.PI * 2, r = Math.sqrt(random()) * size;
+        return { dx: Math.cos(a) * r, dy: Math.sin(a) * r };
+      });
+      leaf(x, y, 11, Math.floor(light - 1));
+      for (const { dx, dy } of leaves.sort((a, b) => b.dy - a.dy)) {
+        const tone = Math.floor(light - dy / 6 - dx / 12 + random() * 1.6 - 0.8);
+        leaf(x + dx, y + dy, 2 + Math.floor(random() * 3), tone);
+      }
+    }
   }
-
-  // Top sunlit leaves: crisp bright broad leaves catching top-left light.
-  const topLeaves = 20;
-  for (let i = 0; i < topLeaves; i++) {
-    const a = random() * Math.PI * 2;
-    const dist = Math.sqrt(random()) * 66;
-    const bright = i > 9 ? '#e7edcb' : '#d5dfb9';
-    drawLeaf(Math.cos(a) * dist, Math.sin(a) * dist, a + (random() - 0.5) * 1.1,
-      36 + random() * 14, 18 + random() * 6, bright, 'rgba(128, 138, 104, 0.4)', 'rgba(255,255,244,0.52)');
-  }
-
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
+  map.magFilter = THREE.NearestFilter;
   return map;
 }
 
 function crownGeometry(distant: boolean) {
-  const pieces: THREE.BufferGeometry[] = [];
-  const crownCenter = new THREE.Vector3(0, 6.75, 0);
-  const up = new THREE.Vector3(0, 0, 1);
-  const tmpPos = new THREE.Vector3();
-  const crownN = new THREE.Vector3();
-  const localN = new THREE.Vector3();
-  const finalN = new THREE.Vector3();
-  const q = new THREE.Quaternion();
-
-  // Unified smooth canopy shading so overlapping leafy clusters blend into one
-  // lush, billowy sunlit crown with deep shadowed underside and bough separation.
-  const shadeVertex = (
-    vx: number, vy: number, vz: number,
-    lx: number, ly: number, lz: number,
-    gold: boolean, clusterTone: number,
-  ) => {
-    crownN.set((vx - crownCenter.x) / 3.9, (vy - crownCenter.y) / 2.65, (vz - crownCenter.z) / 3.8);
-    if (crownN.lengthSq() < 1e-4) crownN.set(0, 1, 0);
-    else crownN.normalize();
-    localN.set(lx, ly, lz);
-    if (localN.lengthSq() < 1e-4) localN.copy(crownN);
-    else localN.normalize();
-    finalN.copy(crownN).multiplyScalar(0.76).addScaledVector(localN, 0.24).normalize();
-
-    const heightT = THREE.MathUtils.clamp((vy - 4.2) / 5.2, 0, 1);
-    const radial = THREE.MathUtils.clamp(
-      Math.hypot((vx - crownCenter.x) / 4.0, (vy - crownCenter.y) / 2.8, (vz - crownCenter.z) / 3.9),
-      0, 1.25,
-    );
-    const topLight = THREE.MathUtils.clamp(0.45 + 0.55 * (-0.38 * finalN.x + 0.86 * finalN.y + 0.24 * finalN.z), 0, 1);
-    const ao = 0.42 + 0.58 * THREE.MathUtils.smoothstep(radial, 0.22, 0.96);
-    const lum = (0.46 + heightT * 0.52 + topLight * 0.48) * ao * clusterTone;
-    const warm = 0.08 * topLight * heightT;
-    const goldR = gold ? 1.18 : 1;
-    const goldG = gold ? 1.05 : 1;
-    const goldB = gold ? 0.8 : 1;
-    return {
-      nx: finalN.x, ny: finalN.y, nz: finalN.z,
-      r: (lum + warm * 1.45) * goldR,
-      g: (lum + warm * 0.72) * goldG,
-      b: (lum - warm * 0.85) * goldB,
-    };
-  };
-
-  // 1. Tucked deep-shadow interior volume: hidden well inside the outer leaves
-  // so no polygon facets ever show on the silhouette, while blocking empty holes.
-  boughs.forEach(({ x, y, z, radius, gold }, i) => {
-    if (distant && i % 2 === 1) return;
-    const g = new THREE.IcosahedronGeometry(1, 0);
-    const pos = g.attributes.position;
-    const norm = g.attributes.normal;
-    const uv = g.attributes.uv;
-    const colors = new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3);
-    const coreR = radius * 0.58;
-    for (let k = 0; k < pos.count; k++) {
-      const dx = pos.getX(k), dy = pos.getY(k), dz = pos.getZ(k);
-      const vx = x + dx * coreR, vy = y + dy * coreR * 0.78, vz = z + dz * coreR;
-      pos.setXYZ(k, vx, vy, vz);
-      uv.setXY(k, 0.5 + dx * 0.14, 0.5 + dz * 0.14);
-      const s = shadeVertex(vx, vy, vz, dx, dy, dz, !!gold, 0.56);
-      norm.setXYZ(k, s.nx, s.ny, s.nz);
-      colors.setXYZ(k, s.r, s.g, s.b);
+  // The camera always faces north. Curve each spray over its branch tip
+  // so the layers have real depth and cast shadows across one another.
+  const pieces = boughs.map(({ x, y, z, radius, gold }, i) => {
+    const segments = distant ? 2 : 4;
+    const g = new THREE.PlaneGeometry(2, 2, segments, segments);
+    const { position, normal, uv } = g.attributes;
+    const colors = new THREE.BufferAttribute(new Float32Array(position.count * 3), 3);
+    const tile = i % 4;
+    // The back boughs fan out to catch overhead sun and fill the shadow.
+    const tilt = z < 0 ? 0.92 : 0.32;
+    const n = new THREE.Vector3();
+    for (let k = 0; k < position.count; k++) {
+      const u = position.getX(k), v = position.getY(k);
+      const depth = 0.68 - 0.39 * (u * u + v * v);
+      position.setXYZ(k, x + u * radius * 1.18, y + v * radius * 0.86, z + radius * (depth - v * tilt));
+      n.set(u * 0.6 + x * 0.12, v * 0.65 + 0.45, 1).normalize();
+      normal.setXYZ(k, n.x, n.y, n.z);
+      uv.setXY(k, (tile % 2 + uv.getX(k)) / 2, (Math.floor(tile / 2) + uv.getY(k)) / 2);
+      const light = 1.03 + (y - 6) * 0.16 + v * 0.34;
+      colors.setXYZ(k, light * (gold ? 1.22 : 1), light, light * (gold ? 0.84 : 1.15));
     }
     g.setAttribute('color', colors);
-    pieces.push(g);
+    return g;
   });
-
-  // 2. Lush shell of overlapping, gently cupped broad-leaf clusters distributed
-  // around every bough's exterior hemisphere (full rounded leafy volume, zero
-  // flat pagoda plates and zero faceted clay blobs).
-  const addCluster = (
-    cx: number, cy: number, cz: number,
-    dir: THREE.Vector3, cardRadius: number, rollAngle: number,
-    gold: boolean, tone: number,
-  ) => {
-    const raw = new THREE.CircleGeometry(cardRadius, distant ? 5 : 6);
-    const g = raw.index ? raw.toNonIndexed() : raw;
-    const pos = g.attributes.position;
-    const norm = g.attributes.normal;
-    const uv = g.attributes.uv;
-    const colors = new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3);
-
-    q.setFromUnitVectors(up, dir);
-    q.premultiply(new THREE.Quaternion().setFromAxisAngle(dir, rollAngle));
-
-    for (let k = 0; k < pos.count; k++) {
-      const px = pos.getX(k), py = pos.getY(k);
-      const r2 = (px * px + py * py) / (cardRadius * cardRadius);
-      // Gentle dome curvature so each leafy bunch has soft 3D volume from any angle.
-      tmpPos.set(px, py, (1 - r2) * cardRadius * 0.28).applyQuaternion(q);
-      const vx = cx + tmpPos.x, vy = cy + tmpPos.y, vz = cz + tmpPos.z;
-      pos.setXYZ(k, vx, vy, vz);
-      uv.setXY(k, 0.5 + px / (cardRadius * 2), 0.5 + py / (cardRadius * 2));
-
-      const s = shadeVertex(vx, vy, vz, dir.x, dir.y, dir.z, gold, tone * (0.94 + 0.12 * (1 - r2)));
-      norm.setXYZ(k, s.nx, s.ny, s.nz);
-      colors.setXYZ(k, s.r, s.g, s.b);
-    }
-    g.setAttribute('color', colors);
-    pieces.push(g);
-  };
-
-  // Golden-angle exterior cluster offsets around each bough.
-  const clusterCount = distant ? 3 : 6;
-  boughs.forEach(({ x, y, z, radius, gold }, i) => {
-    const boughOut = new THREE.Vector3(x - crownCenter.x, (y - crownCenter.y) * 1.1, z - crownCenter.z);
-    if (boughOut.lengthSq() < 0.05) boughOut.set(0, 1, 0);
-    else boughOut.normalize();
-
-    for (let c = 0; c < clusterCount; c++) {
-      const a = i * 2.13 + c * 2.39996;
-      const elev = c === 0 ? 0.55 : -0.18 + (c / clusterCount) * 0.92;
-      const horiz = Math.sqrt(Math.max(0.08, 1 - elev * elev));
-      const dir = new THREE.Vector3(
-        Math.cos(a) * horiz * 0.72 + boughOut.x * 0.65,
-        elev * 0.72 + boughOut.y * 0.5 + 0.16,
-        Math.sin(a) * horiz * 0.72 + boughOut.z * 0.65,
-      ).normalize();
-
-      const dist = radius * (c === 0 ? 0.42 : 0.68 + (c % 2) * 0.14);
-      const cx = x + dir.x * dist;
-      const cy = y + dir.y * dist * 0.78;
-      const cz = z + dir.z * dist;
-      const cardR = radius * (distant ? 0.88 : 0.68 + (c % 3) * 0.08);
-      // Subtle painterly per-cluster tonal variety so overlapping leafy boughs separate cleanly.
-      const tone = 0.9 + 0.22 * Math.sin(i * 4.7 + c * 2.9) * 0.5 + 0.11;
-
-      // Tilt the leaf card slightly upward toward the 23° viewing camera while staying
-      // radially varied so clusters never stack into horizontal shelves or vanish edge-on.
-      const faceDir = dir.clone().add(new THREE.Vector3(0, 0.28, 0)).normalize();
-      addCluster(cx, cy, cz, faceDir, cardR, a * 1.37, !!gold, tone);
-
-      // On near trees, add an angled cross-tuft on outer shoulder clusters so
-      // silhouettes stay thickly leafy from every side and foreground angle.
-      if (!distant && c > 0 && c <= 3) {
-        const cross = new THREE.Vector3(-dir.z * 0.55 + dir.x * 0.7, dir.y * 0.45 + 0.42, dir.x * 0.55 + dir.z * 0.7).normalize();
-        addCluster(cx, cy, cz, cross, cardR * 0.86, a * 2.1 + 1.1, !!gold, tone * 0.96);
-      }
-    }
-  });
-
   return mergeGeometries(pieces);
 }
 
@@ -359,7 +196,7 @@ function clearance(dx: number, dz: number, height: number, sightHeight: number) 
 export function addTrees(scene: THREE.Scene, npcHomes: readonly Pt[], camera: THREE.Camera) {
   const bark = new THREE.MeshLambertMaterial({ color: 0x714931, vertexColors: true });
   const leaves = new THREE.MeshLambertMaterial({
-    map: leafTexture(), alphaTest: 0.45, side: THREE.DoubleSide, shadowSide: THREE.FrontSide, vertexColors: true,
+    map: leafTexture(), alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: true,
   });
   // Continue the street trees up Fifth beyond the playable map.
   const sites = [...trees];
@@ -380,23 +217,26 @@ export function addTrees(scene: THREE.Scene, npcHomes: readonly Pt[], camera: TH
   const near = batch(false), far = batch(true);
   const grove = sites.map(([x, z]) => {
     const kind = hash(`kind:${z}:${x}`), seed = hash(`${x},${z}`);
-    const maple = seed > 0.5 ? 0xe09954 : 0xd88a4b;
+    const maple = seed > 0.5 ? 0xffa655 : 0xf68949;
     // A little more gold around the park edge gives the grove the autumn rhythm
     // of the concept art without turning the playable plaza orange.
     const color = new THREE.Color(kind >= 0.76 ? maple : foliage[Math.floor(kind * foliage.length / 0.76)]);
     const nearby = npcHomes.filter(([nx, nz]) => z >= nz - 5 && z < nz + 36 && Math.abs(x - nx) < 32);
     // Face either side of the fork toward the camera with a little rotation.
-    const yaw = (seed > 0.5 ? Math.PI : 0) + (seed % 0.5 - 0.25) * 1.96;
+    const yaw = (seed - 0.5) * 1.15;
     return {
-      x, z, color, yaw, nearby, height: 8 + (seed * 7 % 1) * 3, radius: 3.03 + seed * 0.76,
+      x, z, color, yaw, nearby, height: 8 + (seed * 7 % 1) * 3, radius: (kind < 0.58 ? 2.8 : kind < 0.76 ? 3.4 : 2.95) + seed * 0.68,
       range: 65 + seed * 12, distant: false,
     };
   });
 
   const frustum = new THREE.Frustum(), bounds = new THREE.Sphere(new THREE.Vector3(), 19);
   const matrix = new THREE.Matrix4(), size = new THREE.Vector3();
-  return (playerX: number, playerZ: number) => {
+  return (playerX: number, playerZ: number, exterior: boolean | 'window' = false) => {
     const eye = camera.position;
+    const viewX = Math.sin(camera.rotation.y), viewZ = Math.cos(camera.rotation.y);
+    const dx = eye.x - playerX, dz = eye.z - playerZ;
+    const distance = Math.max(1, Math.hypot(dx, dz));
     const slope = eye.y / Math.max(1, eye.z - playerZ);
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -421,9 +261,16 @@ export function addTrees(scene: THREE.Scene, npcHomes: readonly Pt[], camera: TH
         const dx = x - nx - t * (eye.x - nx);
         scale = Math.min(scale, clearance(dx, z - nz, height, t * eye.y * 0.86));
       }
-      const width = radius / 3.6 * Math.sqrt(scale);
+      // Keep the trunk and crown in proportion when clearing a sightline.
+      if (exterior) {
+        const center = Math.abs((x - eye.x) * viewZ - (z - eye.z) * viewX);
+        const door = Math.abs((x - playerX) * dz - (z - playerZ) * dx) / distance;
+        const cross = Math.min(door, center);
+        scale = THREE.MathUtils.lerp(exterior === 'window' ? 0.49 : 0.32, 1, THREE.MathUtils.smoothstep(cross, 6, 23));
+      }
+      const width = radius / 3.6 * scale ** 0.86;
       size.set(width, height / 9.5 * scale, width);
-      matrix.makeRotationY(yaw).scale(size).setPosition(x, 0, z);
+      matrix.makeRotationY(yaw + (exterior ? camera.rotation.y : 0)).scale(size).setPosition(x, 0, z);
       wood.setMatrixAt(index, matrix);
       crowns.setMatrixAt(index, matrix);
     }

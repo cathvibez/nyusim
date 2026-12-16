@@ -1,6 +1,9 @@
 // Mini-game: Next Class, the arcade dash.
 // A 30–40 second lane runner up a Washington Square path to your building, then the
 // door gauntlet: ID tap (Reggie at Silver / Bobst turnstile) and elevator vs. stairs.
+import { assignment } from '../../content/days';
+import { attend, firstSession, nextMeeting } from '../../game/schedule';
+import { finishActivity, minutes, bedtime } from '../../game/activities';
 import { save, session, addMoney, persist, fmtClock, bumpFriend } from '../../game/state';
 import { el, modal, isTouch } from '../../ui/dom';
 
@@ -23,7 +26,7 @@ const TRACK = 1050; // units to the door
 const BASE_SPEED = 34; // units per real second
 const SPRINT_SPEED = 60;
 const BOOST_SPEED = 68;
-const GAME_PER_REAL = 3; // game seconds per real second (same as the world clock)
+const GAME_PER_REAL = 3; // game seconds per real second (independent arcade timer)
 const PX = 6; // pixels per unit on screen
 
 type ObKind = 'tourist' | 'tiktok' | 'pigeons' | 'bike' | 'steam' | 'coffee' | 'halal';
@@ -42,6 +45,7 @@ const SPRITES = {
   camera: 'sprites/item_camera.png',
   bike: 'sprites/vehicle_citibike.png',
   puff: 'sprites/fx_speed_puff.png',
+  cart: 'sprites/prop_halal_cart.png',
 };
 type SpriteKey = keyof typeof SPRITES;
 let cache: Record<SpriteKey, HTMLImageElement> | null = null;
@@ -86,13 +90,21 @@ function buildCourse(): Ob[] {
 }
 
 export function openClassDash(onDone: () => void) {
-  const route = pick(ROUTES);
+  const meeting = nextMeeting();
+  const course = meeting?.offset === 0 ? meeting.course : undefined;
+  const building = course?.room.split(' ')[0] ?? '';
+  const route: Route = course ? {
+    short: building, course: course.title + ' · ' + course.professor, room: course.room,
+    to: building === 'Silver' ? 'Silver Center' : building === 'La' ? course.room : building,
+    floor: Number(course.room.match(/ (\d)(?:\d\d|-)/)?.[1] ?? 0),
+    gate: building === 'Silver' ? 'reggie' : 'none',
+  } : pick(ROUTES);
   // allotted game seconds: the run itself plus an allowance for the door gauntlet
   const runAllot = (TRACK / BASE_SPEED) * GAME_PER_REAL; // beatable without sprinting if you dodge well
   const gateAllot = (route.gate !== 'none' ? 12 : 0) + route.floor * 7;
   const allotted = Math.round(runAllot + gateAllot + 12);
-  const classStart = Math.ceil((session.clock + 1) / 60) * 60; // next :00
-  const startClock = classStart - allotted / 60;
+  const classStart = course?.start ?? session.clock + allotted / 60;
+  const startClock = Math.max(session.clock, classStart - allotted / 60);
   let gameSec = 0; // game seconds elapsed
 
   let raf = 0;
@@ -113,7 +125,7 @@ export function openClassDash(onDone: () => void) {
   const disposers: (() => void)[] = [];
   card.classList.add('dash-card');
 
-  const timeLeft = () => allotted - gameSec;
+  const timeLeft = () => Math.round((classStart - startClock) * 60) - gameSec;
   const fmtLeft = (s: number) => s >= 0 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : `-${Math.floor(-s / 60)}:${String(Math.floor(-s % 60)).padStart(2, '0')}`;
   const clockNow = () => fmtClock(startClock + gameSec / 60);
   const leftLabel = (): string => (timeLeft() >= 0 ? `${fmtLeft(timeLeft())} left` : `${fmtLeft(-timeLeft())} LATE`);
@@ -123,21 +135,16 @@ export function openClassDash(onDone: () => void) {
     card.replaceChildren(
       el('div', { className: 'dash-alert' }, [
         el('div', { className: 'dash-notif' }, [
-          el('b', { text: '📅 Calendar · now' }),
+          el('b', { text: course ? '📅 Albert · Today' : meeting ? `Bonus run · Next class ${meeting.weekday} ${fmtClock(meeting.course.start)}` : '📅 Calendar · now' }),
           el('div', { text: `${route.course}` }),
-          el('div', { className: 'fine', text: `${route.room} · starts ${fmtClock(classStart)}` }),
+          el('div', { className: 'fine', text: `${route.room} · starts ${fmtClock(classStart)} · ${course ? 'ends ' + fmtClock(course.end) : minutes.class + ' min'}` }),
         ]),
-        el('h2', { text: `It's ${fmtClock(startClock)}. RUN.` }),
-        el('p', { html: `You have <b>${fmtLeft(allotted)}</b> to get to <b>${route.to}</b>${route.floor ? `, floor ${route.floor}` : ''}.` }),
+        el('h2', { text: `${startClock > session.clock ? 'Leave at' : 'It’s'} ${fmtClock(startClock)}. RUN.` }),
+        el('p', { html: `${timeLeft() < 0 ? 'Running late! Head to' : 'You have <b>' + fmtLeft(timeLeft()) + '</b> to get to'} <b>${route.to}</b>${route.floor ? `, floor ${route.floor}` : ''}.` }),
       ]),
-      el('ul', { className: 'lr-rules' }, [
-        el('li', { html: isTouch() ? '<b>Tap left / right</b> to switch lanes. <b>Hold the middle</b> to run.' : '<kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> switch lanes · hold <kbd>↑</kbd> / <kbd>W</kbd> / <kbd>Shift</kbd> to run.' }),
-        el('li', { html: 'Dodge tour groups, TikTokers (they <i>will</i> drift into your lane), pigeons, Citi Bikes and steam stacks.' }),
-        el('li', { html: '☕ Iced coffee = speed boost. 🥙 Sami\'s halal = full stamina.' }),
-        el('li', { html: route.gate === 'reggie' ? 'At Silver, tap your ID for Reggie. Then: elevator or stairs?' : route.gate === 'turnstile' ? 'At Bobst: turnstile tap, then elevator or stairs.' : route.floor ? 'Then climb to your floor.' : 'Lecture hall is on the ground floor. Just get there.' },),
-      ]),
+      el('div', { className: 'dash-guide', html: '<b>↔ Dodge</b><b>🏃 Hold to run</b><b>☕ Boost</b><b>🥙 Refuel</b>' }),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', text: 'GO 🏃', onClick: () => void run() }),
+        el('button', { className: 'primary', text: course ? 'Attend until ' + fmtClock(course.end) : 'GO 🏃', onClick: () => void run() }),
         el('button', { text: 'Skip class (it\'s fine)', onClick: close }),
       ]),
     );
@@ -152,6 +159,7 @@ export function openClassDash(onDone: () => void) {
 
   const run = async () => {
     inPlay = true;
+    card.querySelector('button')?.setAttribute('disabled', '');
     const img = await loadSprites();
     if (closed) return;
     const tourists = [95, 150, 30, 200].map((h) => recolorHoodie(img.student, h));
@@ -245,6 +253,8 @@ export function openClassDash(onDone: () => void) {
     };
 
     const draw = (now: number) => {
+      const silver = route.short === 'Silver', stern = ['KMC','Tisch'].includes(route.short);
+      const brick = route.short === 'Bobst' ? '#9f4938' : silver ? '#d7bb91' : stern ? '#687780' : '#ad6351';
       // grass + path
       c.fillStyle = '#9ccc7a';
       c.fillRect(0, 0, W, H);
@@ -261,21 +271,40 @@ export function openClassDash(onDone: () => void) {
         const y = ((i * 97 + dist * PX) % (H + 40)) - 20;
         c.fillRect(pathL + ((i * 53) % (pathR - pathL)), y, 4, 3);
       }
+      // Cross streets, curb ramps, and scaffold walkways.
+      for (let block = 0; block < 7; block++) {
+        const y = yOf(54 + 150 * block);
+        if (y < -110 || y > H + 100) continue;
+        c.fillStyle = '#656071'; c.fillRect(0,y,W,76);
+        c.fillStyle = '#aaa198'; c.fillRect(0,y-6,W,6); c.fillRect(0,y+76,W,6);
+        c.fillStyle = '#ffefca';
+        for (let j=0;j<6;j++) c.fillRect(pathL+4,y+5+12*j,pathR-pathL-8,6);
+        for (const x of [0,pathR+8]) {
+          c.fillStyle = '#edb554'; c.fillRect(x,y+36,pathL-8,4);
+          c.fillStyle = '#354441'; c.fillRect(x+21,y-62,5,62);
+          c.fillStyle = '#25715d'; c.fillRect(x,y-58,pathL-8,19);
+          c.fillStyle = '#fff'; c.font = 'bold 10px system-ui'; c.textAlign='center';
+          c.fillText(silver ? 'WSP E' : stern ? 'W 4 ST' : 'WSP S',x+(pathL-8)/2,y-45);
+        }
+      }
       // finish: the building
       const fy = yOf(TRACK);
       if (fy > -200) {
-        c.fillStyle = '#b5523b';
-        c.fillRect(0, fy - 170, W, 170);
-        c.fillStyle = '#9c4430';
-        for (let x = 12; x < W; x += 34) for (let y = fy - 160; y < fy - 50; y += 36) c.fillRect(x, y, 18, 22);
-        c.fillStyle = '#57068c';
-        c.fillRect(W / 2 - 80, fy - 46, 160, 28);
-        c.fillStyle = '#fff';
-        c.font = '600 15px Fredoka Variable, system-ui';
-        c.textAlign = 'center';
-        c.fillText(route.to, W / 2, fy - 27);
-        c.fillStyle = '#2e2a3a';
-        c.fillRect(W / 2 - 30, fy - 16, 60, 16);
+        c.fillStyle = brick; c.fillRect(0,fy-200,W,200);
+        for (let x=5; x<W; x+=32) {
+          c.fillStyle = silver ? '#f6dcb4' : '#422e41'; c.fillRect(x,fy-200,5,200);
+          for (let y=fy-188; y<fy-65; y+=37) {
+            c.fillStyle = '#2e2a3a'; c.fillRect(x+8,y,20,28);
+            c.fillStyle = stern ? '#89bac9' : '#ffda87'; c.fillRect(x+11,y+3,14,18);
+            c.fillStyle = '#554954'; c.fillRect(x+16,y+2,2,21);
+          }
+        }
+        c.fillStyle = '#382e44'; c.fillRect(W/2-48,fy-47,96,47);
+        c.fillStyle = '#a8d2ce';
+        for(const dx of [-40,3]) c.fillRect(W/2+dx,fy-40,37,36);
+        c.fillStyle = '#57068c'; c.fillRect(0,fy-76,W,30);
+        c.fillStyle = '#fff'; c.font = 'bold 15px system-ui'; c.textAlign = 'center';
+        c.fillText(route.to, W / 2, fy-55, W-20);
       }
       // side trees (behind)
       const drawImg = (im: HTMLImageElement, x: number, y: number, scale: number, flip = false, alpha = 1) => {
@@ -287,7 +316,17 @@ export function openClassDash(onDone: () => void) {
         c.drawImage(im, -im.width * scale / 2, -im.height * scale, im.width * scale, im.height * scale);
         c.restore();
       };
+      for (let d = 27; d < TRACK - 40; d+=150) {
+        const y = yOf(d);
+        if (y < -50 || y > H + 200) continue;
+        drawImg(img.cart, pathL/2, y, pathL / img.cart.width);
+        c.fillStyle = '#284b47'; c.fillRect(pathR+9, y-126, pathL-9, 125);
+        c.fillStyle = '#f0bf60';
+        for (let i=0;i<4;i++) c.fillRect(pathR+12,y-120+i*31,pathL-15,3);
+        drawImg(stern ? img.coffee : img.bike, W-pathL/2, y-12, 0.75);
+      }
       for (const t of scenery) {
+        if (t.d % 150 < 80 || t.d > TRACK-25) continue;
         const y = yOf(t.d) + 40;
         if (y < -20 || y > H + 160) continue;
         drawImg(img[t.kind], t.side < 0 ? pathL - 40 : pathR + 40, y, 1.5 * t.s, t.side > 0);
@@ -358,7 +397,7 @@ export function openClassDash(onDone: () => void) {
   // ---------------------------------------------------------------- door gauntlet
   const gauntlet = async (hits: number) => {
     if (route.gate !== 'none') await idTap();
-    if (route.floor > 0) await goUp();
+    if (!closed && route.floor > 0) await goUp();
     finish(hits);
   };
 
@@ -475,7 +514,7 @@ export function openClassDash(onDone: () => void) {
     inPlay = false;
     const spare = timeLeft();
     const onTime = spare >= 0;
-    session.clock = startClock + gameSec / 60;
+    if (!course) finishActivity('class');
     save.race.runs++;
     let reward = 0;
     if (onTime) {
@@ -484,8 +523,10 @@ export function openClassDash(onDone: () => void) {
       reward = 3 + Math.min(5, Math.floor(spare / 10)) + (hits === 0 ? 2 : 0);
       addMoney(reward);
     }
-    persist();
     const grade = !onTime ? (spare > -20 ? 'C' : spare > -60 ? 'D' : 'F') : hits === 0 && spare > 15 ? 'S' : spare > 20 ? 'A' : 'B';
+    const welcome = !!firstSession();
+    if (course) attend(course, grade, onTime);
+    persist();
     const verdict = onTime
       ? spare > 25 ? 'Early?! Who are you? You got the seat by the outlet.' : 'Made it! You slid into your seat as the slides went up.'
       : spare > -20 ? 'You slipped in during attendance. The TA gave you a Look.' : spare > -60 ? 'You walked in mid-lecture. Everyone turned around. Everyone.' : 'At this point, just go to office hours.';
@@ -497,7 +538,7 @@ export function openClassDash(onDone: () => void) {
           el('p', { className: 'big', text: onTime ? `${Math.floor(spare)}s to spare` : `${Math.floor(-spare)}s late` }),
         ]),
       ]),
-      el('p', { text: verdict }),
+      el('p', { text: welcome ? assignment : verdict }),
       el('div', { className: 'lr-stats' }, [
         el('div', { className: 'lr-stat' }, [el('b', { text: route.short }), el('span', { text: route.room })]),
         el('div', { className: 'lr-stat' }, [el('b', { text: String(hits) }), el('span', { text: 'Collisions' })]),
@@ -505,7 +546,7 @@ export function openClassDash(onDone: () => void) {
       ]),
       el('p', { className: 'fine', text: onTime ? (hits === 0 ? 'Flawless run bonus +$2.' : 'Fewer collisions and more spare time = more money.') : 'Tip: run in open stretches, save stamina for the end, grab ☕.' }),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', text: 'Another class', onClick: () => { close(); setTimeout(() => window.dispatchEvent(new CustomEvent('nyusim:race')), 250); } }),
+        el('button', { className: 'primary', attrs: bedtime() ? { disabled: '' } : undefined, text: 'Another class', onClick: () => { close(); setTimeout(() => window.dispatchEvent(new CustomEvent('nyusim:race')), 250); } }),
         el('button', { text: 'Back to the Square', onClick: close }),
       ]),
     );

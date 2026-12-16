@@ -68,7 +68,7 @@ function intro() {
     el('div', { className: 'intro-badge', text: 'NYU SIM' }),
     el('h1', { text: 'Survive the Square' }),
     el('p', { text: 'It\'s orientation week. You just got to NYU.' }),
-    el('p', { text: 'The park is the middle of everything.' }),
+    el('p', { text: save.flags.story ? 'Jess: First stop, the NYU ID desk at Kimmel. Tap the gold star to find it.' : 'The park is the middle of everything.' }),
     el('button', { className: 'primary big-btn', text: 'Walk into the park →', onClick: close }),
   );
 }

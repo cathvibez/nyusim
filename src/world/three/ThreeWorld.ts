@@ -12,12 +12,14 @@ import { addBuildings } from './buildings';
 import { addSubwayEntrance } from './entrance';
 import { addGround } from './ground';
 import { addBenches, addLamps } from './furniture';
-import { arch, fountainBasin } from '../mapData';
+import { campusName, facesWest, nearbyCampus } from '../campusArt';
+import { arch, findBuilding, fountainBasin } from '../mapData';
 import { addLandmarks } from './landmarks';
 import { Overlay } from './overlay';
 import { addPlantings } from './plantings';
 import { addTrees } from './trees';
 
+const goddard = findBuilding('Paulette Goddard Hall');
 const PITCH = THREE.MathUtils.degToRad(23);
 const MAX_BUFFER_PIXELS = 6_000_000;
 
@@ -49,6 +51,9 @@ export class ThreeWorld implements ParkRenderer {
   private width = 0;
   private height = 0;
   private ratio = 0;
+  private exterior = false;
+  private atWindow = false;
+  private entryZoom = 1;
   private lastDraw = -Infinity;
 
   constructor(private world: WorldScene, private onLost: () => void) {
@@ -88,7 +93,12 @@ export class ThreeWorld implements ParkRenderer {
   private resize() {
     const { width, height } = this.world.scale;
     const ratio = Math.min(window.devicePixelRatio, 3, Math.sqrt(MAX_BUFFER_PIXELS / (width * height)));
-    if (width === this.width && height === this.height && ratio === this.ratio) return;
+    const framingChanged = this.atWindow !== this.world.windowView;
+    this.atWindow = this.world.windowView;
+    if (width === this.width && height === this.height && ratio === this.ratio) {
+      if (framingChanged) this.frameCamera();
+      return;
+    }
     this.width = width;
     this.height = height;
     this.ratio = ratio;
@@ -96,6 +106,20 @@ export class ThreeWorld implements ParkRenderer {
     // buffer at the previous dimensions during rotation or a monitor change.
     this.renderer.setDrawingBufferSize(width, height, ratio);
     this.overlay.resize(this.renderer.domElement);
+    this.frameCamera();
+  }
+
+  private frameCamera() {
+    const { width, height } = this;
+    if (this.atWindow) {
+      // Center the view in the opening, without the offset reserved for the HUD.
+      // Keep a 40° horizontal field on phones so neither landmark falls behind a curtain.
+      const halfAngle = THREE.MathUtils.degToRad(20);
+      this.camera.fov = Math.max(24, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(halfAngle) * height / width)));
+      this.camera.aspect = width / height;
+      this.camera.clearViewOffset();
+      return;
+    }
     // Frame the Arch and both towers below the controls on narrow screens.
     // setViewOffset also refreshes the projection after the FOV change.
     const portrait = width < height;
@@ -138,7 +162,7 @@ export class ThreeWorld implements ParkRenderer {
       this.entrance.illuminate(this.night);
       this.renderer.shadowMap.needsUpdate = true;
     }
-    this.buildings(x, z, this.night);
+    this.buildings(x, z, this.night, this.exterior);
   }
 
   render(direction: Direction | null) {
@@ -158,15 +182,53 @@ export class ThreeWorld implements ParkRenderer {
     const distance = (this.width < this.height ? 58 : 43) * w.defaultZoom() / cam.zoom;
     const followX = THREE.MathUtils.clamp(cam.midPoint.x / S, x - 3, x + 3);
     const followZ = THREE.MathUtils.clamp((cam.midPoint.y + 20) / S, z - 3, z + 3);
-    this.camera.position.set(followX, distance * Math.sin(PITCH), followZ + distance * Math.cos(PITCH));
-    this.fog.near = distance + 50;
-    this.fog.far = distance + 225;
+    // Looking at a façade is opt-in. Movement always returns to the fixed
+    // north-facing play camera before the next frame, with controls unchanged.
+    const site = !w.player.moving && !session.busy && !direction?.urgent ? nearbyCampus(x, z) : undefined;
+    const looking = w.hud.campusView(site && campusName(site));
+    if (looking !== this.exterior) {
+      this.exterior = looking;
+      this.entryZoom = cam.zoom;
+      this.lightMinute = -1;
+    }
+    if (this.atWindow) {
+      // The west wall faces the Square. Angle slightly north to include the Arch.
+      const { minX, minY } = goddard.b;
+      this.camera.position.set(minX - 1.5, goddard.h - 3, minY + 1.5);
+      this.camera.lookAt(fountainBasin.x, 4, (fountainBasin.z + arch.b.maxY) / 2 + 2);
+      this.fog.near = 145;
+      this.fog.far = 296;
+    } else if (looking && site) {
+      const west = facesWest(site);
+      const { minX, maxX, minY, maxY } = site.b;
+      const cx = west ? minX : (minX + maxX) / 2;
+      const cz = west ? (minY + maxY) / 2 : minY;
+      const span = west ? maxY - minY : maxX - minX;
+      const portrait = this.width < this.height;
+      const framing = Math.max(site.h * 2.24, span * 1.5 * this.height / this.width);
+      const range = framing * THREE.MathUtils.clamp(this.entryZoom / cam.zoom, 0.52, 1.3);
+      // Show Goddard's West 4th return, keeping the longer portrait sightline
+      // north of the buildings across Washington Square South.
+      const angle = site.id === '248166266' ? Math.asin(Math.min(Math.sin(0.55), 26 / range)) : 0.24;
+      const yaw = west ? -Math.PI / 2 + angle : Math.PI - 0.19;
+      this.camera.rotation.set(portrait ? -0.31 : -0.21, yaw, 0, 'YXZ');
+      this.camera.position.set(cx + range * Math.sin(yaw), range * 0.21, cz + range * Math.cos(yaw));
+      this.fog.near = range + 60;
+      this.fog.far = range + 170;
+    } else {
+      this.camera.rotation.set(-PITCH, 0, 0, 'YXZ');
+      this.camera.position.set(followX, distance * Math.sin(PITCH), followZ + distance * Math.cos(PITCH));
+      this.fog.near = distance + 50;
+      this.fog.far = distance + 225;
+    }
     this.lightPark(x, z);
     this.landmarks(w.time.now / 1000, x, z);
-    this.trees(x, z);
+    if (this.atWindow) this.trees(fountainBasin.x, fountainBasin.z, 'window');
+    else if (looking && site) this.trees(site.door[0], site.door[1], true);
+    else this.trees(x, z);
     this.actors.update(this.lighting.sunLight, this.night);
     this.renderer.render(this.scene, this.camera);
-    this.overlay.draw(direction);
+    this.overlay.draw(direction, looking || this.atWindow);
   }
 
   openStation(scene: SubwayScene) {

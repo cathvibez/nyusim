@@ -34,7 +34,7 @@ async function newPage(t, options = {}) {
 
 async function ready(page, view) {
   await page.locator('#loading.ready').waitFor({ state: 'attached' });
-  await page.locator(`.view-switch[aria-busy=false] [data-view=${view}][aria-pressed=true]`).waitFor();
+  await page.locator(`.view-switch[aria-busy=false] [data-view=${view}][aria-pressed=true]`).waitFor({ state: 'attached' });
   if (view === 'perspective') await page.waitForFunction(() =>
     window.__game.scene.keys.world.views.active.renderer.info.render.frame > 0);
 }
@@ -46,7 +46,7 @@ async function enter(page) {
 
 test('Classic and 2.5D share movement, station trips and the saved view', async t => {
   const page = await newPage(t);
-  await page.goto(url);
+  await page.goto(url + '?free');
   await ready(page, 'classic');
   assert.equal(await page.locator('.park-view').count(), 0);
   await enter(page);
@@ -83,6 +83,101 @@ test('Classic and 2.5D share movement, station trips and the saved view', async 
     canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
   await ready(page, 'classic');
   assert.equal(await page.locator('.park-view').count(), 0);
+});
+
+test('campus views look from the park and release the camera on movement or view change', async t => {
+  const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await page.goto(url + '?view=2.5d');
+  await ready(page, 'perspective');
+  await enter(page);
+  for (const [id, name, west] of [
+    ['goddard', 'Goddard Hall', true], ['silverGuard', 'Silver', true],
+    ['bobst', 'Bobst', false], ['kimmel', 'Kimmel', false],
+  ]) {
+    const start = await page.evaluate(id => {
+      const w = window.__game.scene.keys.world;
+      const [x, z] = w.anchors()[id];
+      w.teleportPlayer([x - 2, z]);
+      return [w.player.x, w.player.y];
+    }, id);
+    await page.getByRole('button', { name: 'View ' + name, exact: true }).tap();
+    await page.getByRole('button', { name: 'Back to park', exact: true }).waitFor();
+    const [x, z, eyeX, eyeZ] = await page.evaluate(() => {
+      const w = window.__game.scene.keys.world;
+      const eye = w.views.active.camera.position;
+      return [w.player.x, w.player.y, eye.x, eye.z];
+    });
+    assert.deepEqual([x, z], start);
+    assert.ok(west ? eyeX < x - 30 : eyeZ < z - 30);
+    if (id === 'goddard') {
+      const southFront = await page.evaluate(() => window.__game.scene.keys.world.anchors().idDesk[1]);
+      assert.ok(eyeZ < southFront, 'portrait camera stays clear of the opposite block');
+    }
+    await page.keyboard.down('a');
+    await page.waitForFunction(() => window.__game.scene.keys.world.views.active.camera.rotation.y === 0);
+    await page.keyboard.up('a');
+  }
+  await page.getByRole('button', { name: 'View Kimmel' }).tap();
+  await page.locator('[data-view=classic]').tap();
+  await ready(page, 'classic');
+  assert.equal(await page.locator('.campus-view').isVisible(), false);
+});
+
+test('W 4 St accepts both ends of the steps on touch and releases the prompt at the curb', async t => {
+  const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  // Exercise both camera modes and the station independently of story unlocks.
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page);
+  const approach = (side, depth) => page.evaluate(([side, depth]) => {
+    const w = window.__game.scene.keys.world;
+    const [x, z] = w.anchors().subway;
+    w.teleportPlayer([x + side * 2.8, z + depth]);
+  }, [side, depth]);
+  const door = page.getByRole('button', { name: 'Enter W 4 St station' });
+  await approach(-1, 3);
+  await door.waitFor();
+  await approach(-1, 6);
+  await door.waitFor({ state: 'hidden' });
+  await page.locator('[data-view=perspective]').tap();
+  await ready(page, 'perspective');
+  await approach(1, 3);
+  await door.tap();
+  await page.locator('.park-view.station-view').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.park-view:not(.station-view)').waitFor();
+  await door.waitFor();
+});
+
+test('campus doors cover both sidewalk approaches without reaching across the street', async t => {
+  const page = await newPage(t);
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page);
+  const prompt = page.locator('.hud-prompt');
+  const move = (id, west, offset, depth) => page.evaluate(({ id, west, offset, depth }) => {
+    const w = window.__game.scene.keys.world;
+    const [x, z] = w.map.buildingSprites.find(s => s.b.id === id).b.door;
+    w.teleportPlayer(west ? [x - depth, z + offset] : [x + offset, z - depth]);
+  }, { id, west, offset, depth });
+  for (const [id, name, west, offset] of [
+    ['248166266', 'Goddard Hall', true, 4],
+    ['248166211', 'Silver', true, 5],
+    ['248166208', 'Bobst', false, 7],
+    ['155075464', 'Kimmel', false, 8],
+  ]) {
+    const door = prompt.filter({ hasText: '[E] Enter ' + name });
+    for (const side of [-1, 1]) {
+      await move(id, west, side * offset, 3);
+      await door.waitFor();
+      await move(id, west, side * offset, 10);
+      await door.waitFor({ state: 'hidden' });
+    }
+  }
+  await move('155075464', false, 7, 3);
+  await prompt.filter({ hasText: 'Enter Kimmel' }).waitFor();
+  await page.keyboard.press('e');
+  await page.locator('.dlg-name').filter({ hasText: 'NYU ID desk' }).waitFor();
 });
 
 test('a save from before the view switch keeps its wallet and other preferences', async t => {
@@ -193,4 +288,408 @@ test('the playground cycles the light and links into the selected view', async t
   }
   await page.locator('.play-link').click();
   await ready(page, 'perspective');
+});
+
+test('bench waiting, dorm sleep and reloading share one day across views', async t => {
+  const page = await newPage(t, { viewport: { width: 375, height: 790 }, hasTouch: true });
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page);
+  const clock = page.locator('.hud-clock');
+  assert.match(await clock.innerText(), /Day 1 · 8:0\d AM/);
+  await page.evaluate(() => {
+    const world = window.__game.scene.keys.world;
+    const { x, y } = world.map.benchSpots[1];
+    world.teleportPlayer([x, y]);
+  });
+  await page.locator('.hud-prompt').filter({ hasText: 'Sit on bench' }).waitFor();
+  await page.locator('.action-btn').tap();
+  await page.locator('.bench-wait').tap();
+  await page.getByText(/Sunset · 6:00 PM/).tap();
+  await clock.filter({ hasText: /6:0\d PM/ }).waitFor();
+  await page.locator('[data-view=perspective]').tap();
+  await ready(page, 'perspective');
+  await page.locator('.hud-prompt').filter({ hasText: 'Stand up' }).waitFor();
+  await page.locator('.action-btn').tap();
+  await page.locator('.map-btn').tap();
+  const time = () => page.evaluate(() => window.__game.scene.keys.world.saveData.spot.clock);
+  const paused = await time();
+  await page.waitForTimeout(350);
+  assert.equal(await time(), paused);
+  await page.locator('.wm-pin[aria-label="Goddard Hall"]').tap();
+  await page.getByText('Citi Bike', { exact: true }).tap();
+  await page.locator('.hud-prompt').filter({ hasText: 'Enter Goddard Hall' }).waitFor();
+  await page.locator('.action-btn').tap();
+  await page.getByText('Sleep 💤').tap();
+  await page.getByText('Sleep until 8 AM · Day 2').tap();
+  await clock.filter({ hasText: /Day 2 · 8:0\d AM/ }).waitFor();
+  await page.reload();
+  await ready(page, 'perspective');
+  assert.match(await clock.innerText(), /Day 2 · 8:0\d AM/);
+  assert.equal(await page.evaluate(() => window.__game.scene.keys.world.saveData.dayStart.clock), 480);
+});
+
+test('midnight waits for the player and carries a legacy wallet and pass into morning', async t => {
+  const page = await newPage(t);
+  await page.addInitScript(() => {
+    localStorage.setItem('nyusim.save.v1', JSON.stringify({
+      seenIntro: true, day: 4, mapV: 2, money: 17.25, spot: { x: 369, y: 147, clock: 1439.9 },
+      subway: { card: { from: 'machine', balance: 4, unlimitedStartDay: 1, unlimitedEndDay: 7 } },
+      reminders: [{ id: 'test', text: 'Call home', done: false, due: 1450 }],
+    }));
+  });
+  await page.goto(url);
+  await ready(page, 'classic');
+  await page.getByText('Sleep until 8 AM · Day 5').waitFor();
+  assert.equal(await page.locator('.day-end').count(), 1);
+  assert.equal(await page.locator('.day-end').getByText('Stay up').count(), 0);
+  await page.keyboard.press('Enter');
+  await page.locator('.hud-clock').filter({ hasText: /Day 5 · 8:0\d AM/ }).waitFor();
+  const save = await page.evaluate(() => window.__game.scene.keys.world.saveData);
+  assert.equal(save.dayStart.money, 17.25);
+  assert.equal(save.dayStart.card.unlimitedEndDay, 7);
+  assert.equal(save.reminders[0].pinged, true);
+});
+
+test('a meal charges once at confirmation and Redo Day restores the morning', async t => {
+  const page = await newPage(t);
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page);
+  await page.evaluate(() => {
+    const world = window.__game.scene.keys.world;
+    world.saveData.settings.textSpeed = 'instant';
+    const { x, y } = world.npcs.find(n => n.def.id === 'halal').ch;
+    world.teleportPlayer([x, y]);
+  });
+  await page.locator('.hud-prompt').filter({ hasText: 'Sami' }).waitFor();
+  await page.keyboard.press('e');
+  const walletAndTime = () => page.evaluate(() => {
+    const save = window.__game.scene.keys.world.saveData;
+    return [save.money, save.spot.clock];
+  });
+  const before = await walletAndTime();
+  await page.getByText(/Chicken over rice/).click();
+  await page.getByText(/White sauce only/).click();
+  await page.getByText(/15 min.*31.00 left/).waitFor();
+  assert.deepEqual(await walletAndTime(), before);
+  await page.getByText(/Pay and eat/).click();
+  await page.locator('.dlg-next').waitFor();
+  assert.deepEqual(await walletAndTime(), [31, before[1] + 15]);
+  await page.locator('.dlg-next').click();
+  await page.locator('.pause-btn').click();
+  await page.getByText(/Start Day 2/).click();
+  await page.locator('.day-stat').filter({ hasText: 'Spent' }).getByText('$9.00').waitFor();
+  await page.getByText('Stay up').click();
+  await page.locator('.pause-btn').click();
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByText(/Redo Day 1/).click();
+  await page.locator('.hud-clock').filter({ hasText: /8:00 AM/ }).waitFor();
+  const [wallet, clock] = await walletAndTime();
+  assert.equal(wallet, 40);
+  assert.ok(clock >= 480 && clock < 481);
+});
+
+test('phone, Albert and map controls fit narrow touch screens', async t => {
+  const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await page.goto(url);
+  await ready(page, 'classic');
+  await enter(page);
+  await page.locator('.map-btn').tap();
+  for (const [width, height] of [[390, 844], [320, 568], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(() => {
+      const labels = Array.from(document.querySelectorAll('.wm-pin span'));
+      return labels.length >= 9 && labels.every(label => {
+        const r = label.getBoundingClientRect();
+        return r.width && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight &&
+          document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === label;
+      });
+    });
+  }
+  await page.locator('.wm-close').tap();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.phone-btn').tap();
+  const close = page.getByRole('button', { name: 'Close phone' });
+  await close.waitFor();
+  assert.equal(await page.getByText('Put phone away').count(), 0);
+  assert.ok(await close.evaluate(b => {
+    const r = b.getBoundingClientRect(), frame = b.parentElement.getBoundingClientRect();
+    return r.top >= frame.top && r.right <= frame.right && r.height >= 44;
+  }));
+  await close.tap();
+  await page.locator('.phone-btn').tap();
+  await page.locator('.app').filter({ hasText: 'Albert' }).tap();
+  const fits = () => page.locator('.alb-main').evaluate(e => e.scrollWidth <= e.clientWidth);
+  assert.ok(await fits());
+  await page.getByText('Add to cart').first().tap();
+  await page.locator('.alb-footer .primary').tap();
+  await page.locator('.alb-login button').tap();
+  await page.locator('.duo-approve').tap();
+  await page.locator('.alb-table input').check();
+  assert.ok(await fits());
+  await page.getByText('Enroll', { exact: true }).waitFor();
+});
+
+test('crowded captions yield to speech in both park views', async t => {
+  const page = await newPage(t);
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page);
+  await page.evaluate(() => {
+    const w = window.__game.scene.keys.world;
+    const crowd = w.npcs.filter(n => n.ch.tag && n.def.talk).slice(0, 4);
+    for (const n of crowd) {
+      n.def.behavior = 'static';
+      n.ch.x = w.player.x + 2;
+      n.ch.y = w.player.y;
+      n.def.barks = ['Hello!'];
+      n.barkCd = 0;
+    }
+  });
+  await page.waitForFunction(() => window.__game.scene.keys.world.npcs.some(n => n.ch.bubble));
+  for (const view of ['classic', 'perspective']) {
+    if (view === 'perspective') {
+      await page.locator('[data-view=perspective]').click();
+      await ready(page, view);
+    }
+    const result = await page.evaluate(() => {
+      const w = window.__game.scene.keys.world;
+      const captions = w.views.active?.overlay.captions ?? w.captions;
+      const boxes = captions.boxes;
+      return {
+        speaking: w.npcs.filter(n => n.ch.bubble).length,
+        visible: boxes.length,
+        overlap: boxes.some((a, i) => boxes.slice(i + 1).some(b =>
+          a.right > b.left && a.left < b.right && a.top < b.bottom && a.bottom > b.top)),
+      };
+    });
+    assert.equal(result.speaking, 1);
+    assert.ok(result.visible >= 2);
+    assert.equal(result.overlap, false);
+  }
+});
+
+test('a confirmed judging call survives quitting and reloading without charging a full contest', async t => {
+  const page = await newPage(t, { viewport: { width: 375, height: 667 }, hasTouch: true });
+  await page.goto(url);
+  await ready(page, 'classic');
+  await enter(page);
+  await page.evaluate(() => window.__game.scene.keys.world.hooks.openLookalike());
+  const read = () => page.evaluate(() => {
+    const { money, lookalike, spot } = window.__game.scene.keys.world.saveData;
+    return { money, ...lookalike, clock: spot.clock };
+  });
+  await page.getByText(/Take the judge/).click();
+  await page.locator('.la-contestant').first().tap();
+  const before = await read();
+  await page.getByText('Bet $2').tap();
+  await page.getByText('Cancel', { exact: true }).tap();
+  assert.deepEqual(await read(), before);
+  await page.getByText('Bet $2').tap();
+  await page.getByText('Confirm $2').tap();
+  const after = await read();
+  assert.equal(after.runs, 1);
+  assert.equal(Math.abs(after.net), 2);
+  assert.equal(after.money, before.money + after.net);
+  assert.ok(Math.abs(after.clock - before.clock - 4) < 1);
+  await page.locator('.quit-btn').tap();
+  await page.locator('.quit-btn').tap();
+  await page.reload();
+  await ready(page, 'classic');
+  assert.equal((await read()).net, after.net);
+  assert.equal((await read()).money, after.money);
+});
+
+test('narrow screens keep Albert actions visible and free chess preserves the wallet', async t => {
+  const page = await newPage(t, { viewport: { width: 375, height: 667 }, hasTouch: true });
+  await page.goto(url + '?view=2.5d');
+  await ready(page, 'perspective');
+  await enter(page);
+  await page.evaluate(() => window.__game.scene.keys.world.hooks.openAlbert());
+  await page.getByText('Add to cart').first().tap();
+  assert.ok(await page.locator('.alb-main').evaluate(e => e.scrollWidth <= e.clientWidth));
+  await page.locator('.alb-x').tap();
+  await page.locator('.albert.modal-backdrop').waitFor({ state: 'detached' });
+  await page.evaluate(() => window.__game.scene.keys.world.hooks.openChess('teddy', 'practice'));
+  await page.getByText('Resign', { exact: true }).tap();
+  assert.match(await page.locator('.chess-status').innerText(), /resigned/);
+  await page.getByText('Leave table').tap();
+  assert.equal(await page.evaluate(() => window.__game.scene.keys.world.saveData.money), 40);
+  await page.evaluate(() => window.__game.scene.keys.world.hooks.openSquirrelWhisperer());
+  await page.getByText(/Grab the peanuts/).tap();
+  await page.locator('.sq-grove').waitFor();
+  const trees = await page.locator('.sq-grove').evaluate(e => getComputedStyle(e).backgroundImage);
+  assert.ok(trees.includes(new URL('sprites/tree_oak.png', url).href));
+  await page.locator('.sq-peanut').tap();
+  await page.waitForSelector('.sq-peanut[hidden]', { state: 'attached' });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.locator('.whisper.modal-backdrop').waitFor({ state: 'detached' });
+});
+
+test('DUMBO keeps a framed memory across the return journey and reload', async t => {
+  const page = await newPage(t, { viewport: { width: 375, height: 667 }, hasTouch: true });
+  await page.goto(url);
+  await ready(page, 'classic');
+  await enter(page);
+  await page.evaluate(() => window.__game.scene.keys.world.hooks.openSubway());
+  await page.locator('.sub-hud').waitFor();
+  // Enter through the same callback as the completed train ride.
+  await page.evaluate(() => {
+    const game = window.__game;
+    game.scene.sleep('subway');
+    game.scene.keys.subway.onCutsceneDone({ ok: true, line: 'F', min: 14, text: 'York St' });
+  });
+  await page.locator('.river-walk.at-stairs').waitFor();
+  await page.getByText('Walk to the river').tap();
+  await page.locator('.river-walk.emerge').waitFor();
+  await page.getByText('Skip', {exact: true}).tap();
+  await page.getByText(/seen this view on postcards/).waitFor();
+  await page.getByText('Raise camera').tap();
+  assert.equal(await page.locator('.river-walk').count(), 0);
+  await page.getByText('Frame photo').tap();
+  await page.getByRole('button', { name: 'Zoom in' }).tap();
+  await page.waitForFunction(() => document.querySelector('.bk-view img').naturalWidth > 0);
+  const left = () => page.locator('.bk-view img').evaluate(img => img.offsetLeft);
+  const before = await left();
+  const box = await page.locator('.bk-view').boundingBox();
+  await page.mouse.move(box.x + 80, box.y + 80);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 120, box.y + 80);
+  await page.mouse.up();
+  assert.ok(await left() > before);
+  await page.getByRole('button', { name: 'Take the photo' }).tap();
+  await page.getByText('Retake').tap();
+  assert.equal(await page.evaluate(() => window.__game.scene.keys.world.saveData.photos?.dumbo), undefined);
+  await page.getByRole('button', { name: 'Take the photo' }).tap();
+  await page.getByText('Keep photo').tap();
+  await page.getByText('Return to W 4 St').tap();
+  await page.getByText('Walk free · 50 min').tap();
+  await page.waitForFunction(() => window.__game.scene.isActive('world'));
+  await page.reload();
+  await ready(page, 'classic');
+  await page.keyboard.press('p');
+  await page.locator('.app').filter({ hasText: 'Polaroids' }).tap();
+  await page.getByText(/DUMBO · Day 1/).waitFor();
+  await page.waitForFunction(() => document.querySelector('.album .pol-pic img')?.naturalWidth === 500);
+  assert.equal(await page.evaluate(() => window.__game.scene.keys.world.saveData.money), 40);
+});
+
+test('the planner leads from the ID desk through enrollment and sunrise to the Brooklyn assignment', async t => {
+  const page = await newPage(t, { viewport:{width:375,height:740}, hasTouch:true });
+  await page.goto(url);
+  await ready(page, 'classic');
+  await enter(page);
+  await page.evaluate(() => { window.__game.scene.keys.world.saveData.settings.textSpeed = 'instant'; });
+  assert.ok(await page.locator('.view-switch').isHidden());
+  const tap = text => page.getByText(text, {exact:true}).tap();
+  const next = () => page.locator('.dlg-next').tap();
+  const action = () => page.locator('.action-btn').tap();
+  const visit = async (goal, pin) => {
+    await page.locator('.story-chip').filter({hasText:goal}).tap();
+    await page.locator(`.wm-pin[aria-label="${pin}"]`).tap();
+    await tap('Citi Bike');
+    await page.locator('.wm-close').waitFor({state:'detached'});
+    await action();
+  };
+  await page.locator('.phone-btn').tap();
+  await tap('To-do');
+  await page.getByText('Side quests · optional').waitFor();
+  await page.getByText('Show on map →').tap();
+  await page.locator('.wm-pin[aria-label="NYU ID desk"]').tap();
+  await tap('Citi Bike');
+  await action();
+  await next();
+  await next();
+  await visit('first lunch', "Sami's cart");
+  await page.getByText(/Chicken over rice/).tap();
+  await page.getByText(/White sauce only/).tap();
+  await page.getByText(/Pay and eat/).tap();
+  await next();
+  await next();
+  await visit('Register', 'Bobst');
+  await page.getByText(/Log into Albert/).tap();
+  await page.getByText('Add to cart').first().tap();
+  await page.locator('.alb-footer .primary').tap();
+  await page.locator('.alb-login button').tap();
+  await page.locator('.duo-approve').tap();
+  await page.locator('.alb-table input').check();
+  await page.locator('.alb-countdown').filter({hasText:'OPEN'}).waitFor();
+  await tap('Enroll');
+  await tap('Finish Enrolling');
+  // Albert can simulate one traffic error. Retry from its confirmation screen.
+  await page.getByText('See my schedule').or(page.getByText('Finish Enrolling', {exact:true})).waitFor();
+  if (await page.getByText('Finish Enrolling', {exact:true}).isVisible()) await tap('Finish Enrolling');
+  await tap('See my schedule');
+  await tap('Log out of Albert');
+  await visit('Move into', 'Goddard Hall');
+  await next();
+  await action();
+  await page.getByText(/Sleep 💤/).tap();
+  await tap('Sleep until 8 AM · Day 2');
+  // The dorm looks west across the Square, then hands back the normal north-facing camera.
+  await page.waitForFunction(() => {
+    const view = window.__game.scene.keys.world.views.active;
+    return view?.camera.rotation.y > 1 && view.camera.position.y > 15 && !view.camera.view?.enabled;
+  });
+  const film = page.locator('.morning-room video');
+  const sash = page.locator('.morning-sash');
+  const closed = await sash.boundingBox();
+  assert.ok(await film.evaluate(v => v.paused && v.currentTime === 0));
+  await page.getByRole('button', { name: 'Lift shade' }).tap();
+  const look = page.getByRole('button', { name: 'Keep looking' });
+  await look.waitFor();
+  assert.ok(await film.evaluate(v => v.paused && v.currentTime < 1.55));
+  await look.tap();
+  await page.waitForFunction(() => document.querySelector('.morning-room video')?.currentTime > 2.6);
+  assert.deepEqual(await sash.boundingBox(), closed);
+  assert.ok(await page.locator('.morning-shade').evaluate(e => e.getBoundingClientRect().bottom <
+    document.querySelector('.morning-sash').getBoundingClientRect().top));
+  await page.getByRole('button', { name: 'Head outside' }).waitFor();
+  assert.ok(await film.evaluate(v => v.paused && v.currentTime >= 7.75));
+  await page.keyboard.press('Enter');
+  await page.locator('.morning-room').waitFor({state: 'detached'});
+  await page.waitForFunction(() => {
+    const view = window.__game.scene.keys.world.views.active;
+    return view?.camera.rotation.y === 0 && view.camera.view?.enabled;
+  });
+  await ready(page, 'perspective');
+  await page.reload();
+  await ready(page, 'perspective');
+  assert.equal(await page.locator('.morning-room').count(), 0);
+  await visit('first class', 'Silver');
+  await page.getByText(/Attend first class/).tap();
+  await page.locator('.dlg-text').filter({hasText:'DUMBO'}).waitFor();
+  await next();
+  await page.locator('.story-chip').filter({hasText:'Ride to Brooklyn'}).waitFor();
+  assert.ok(await page.evaluate(() => window.__game.scene.keys.world.saveData.subway.unlocked));
+});
+
+test('reduced motion and a missing waterfront renderer still allow the assignment photo', async t => {
+  const page = await newPage(t, { reducedMotion:'reduce' });
+  await page.goto(url);
+  await ready(page, 'classic');
+  await enter(page);
+  await page.evaluate(() => window.__game.scene.keys.world.hooks.openSubway());
+  await page.locator('.sub-hud').waitFor();
+  await page.evaluate(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function(type, ...args) {
+      if (this.classList.contains('river-walk')) return null;
+      return original.call(this, type, ...args);
+    };
+    const game = window.__game;
+    game.scene.sleep('subway');
+    game.scene.keys.subway.onCutsceneDone({ ok:true, line:'F', min:14, text:'York St' });
+  });
+  await page.getByText('Frame photo').click();
+  assert.ok(await page.locator('.bk-view video').evaluate(video => video.paused && !video.src));
+  await page.waitForFunction(() => document.querySelector('.bk-view img').naturalWidth > 0);
+  await page.getByRole('button', {name:'Take the photo'}).click();
+  await page.getByText('Keep photo').click();
+  await page.getByText('Return to W 4 St').click();
+  await page.getByText('Walk free · 50 min').click();
+  await page.waitForFunction(() => window.__game.scene.isActive('world'));
+  assert.equal(await page.locator('.river-walk, .bk-view').count(), 0);
 });

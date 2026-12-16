@@ -1,18 +1,21 @@
 // Content: who lives in the Square, where they stand, and what they say.
 // Dialogue scripts are async functions so branching reads top-to-bottom.
+import { finishActivity, minutes } from '../game/activities';
 import type { Look, Art } from '../world/character';
 import type { Pt } from '../world/geometry';
 import { say, endTalk, Speaker } from '../ui/dialogue';
 import { save, session, addMoney, bumpFriend, persist } from '../game/state';
 import { toast } from '../ui/dom';
-import { currentDay } from '../game/state';
-import { daysOn, goToSleep, sleepWarning, setStoryFlag, blockedBy, taskById, lunchRushLocked, unfinishedToday } from '../game/days';
+import { assignment } from './days';
+import { firstSession, attend } from '../game/schedule';
+import { fmtClock, currentDay } from '../game/state';
+import { daysOn, goToSleep, sleepWarning, setStoryFlag, nextGoal, lunchRushLocked } from '../game/days';
 import { questStep } from '../game/pianoQuest';
 import { ContactId, wantsToOffer, declineOffer, saveNumber, hasNumber } from '../game/contacts';
 
 /** Hooks the scripts can call back into the game. */
 export interface GameHooks {
-  openChess(hustlerId: string): void;
+  openChess(hustlerId: string, mode?: 'practice' | 'final'): void;
   openAlbert(): void;
   openLunchRush(): void;
   openJazzHands(): void;
@@ -85,6 +88,20 @@ export const SPEAKERS = {
 // ---------------------------------------------------------------- scripts
 async function guardTalk(h: GameHooks) {
   const s = SPEAKERS.guard;
+  const course = firstSession();
+  if (course) {
+    const late = session.clock >= course.end;
+    const choice = await say(s, `${course.title} · ${course.room}. ${late ? 'You can still catch the make-up session.' : 'Your first meeting starts at ' + fmtClock(course.start) + '.'}`, [
+      'Attend first class', 'Come back later',
+    ]);
+    if (choice === 0) {
+      await say({ ...SPEAKERS.bobst, name: course.professor }, assignment);
+      attend(late ? { ...course, end: session.clock + 15 } : course, 'Attended', session.clock <= course.start);
+      persist();
+    }
+    endTalk();
+    return;
+  }
   const f = save.friendship.guard ?? 0;
   const greet =
     f === 0 ? 'Silver Center. ID, please. Tap it on the reader.' :
@@ -164,7 +181,9 @@ async function halalTalk(h: GameHooks) {
     const item = MENU.find((m) => m.id === save.usualOrder)!;
     opening = `My friend! The usual? ${item.label}, extra white sauce?`;
   }
-  const opts = MENU.map((m) => `${m.label} ($${m.price})`);
+  const staff = save.lunch.served >= 20;
+  const menu = MENU.map(m => ({ ...m, price: staff ? (m.id === 'chicken' ? 0 : m.price - 2) : m.price }));
+  const opts = menu.map(m => `${m.label} ($${m.price})${staff ? ' · Staff' : ''}`);
   opts.push('Just looking', 'Ask Sami about the park');
   if (!lunchRushLocked()) opts.push('🥙 Need a hand? (Lunch Rush)');
   const c = await say(s, opening, opts);
@@ -175,13 +194,16 @@ async function halalTalk(h: GameHooks) {
     return;
   }
   if (c < MENU.length) {
-    const item = MENU[c];
+    const item = menu[c];
     if (save.money < item.price) {
       await say(s, `That's $${item.price}, and you have $${save.money.toFixed(0)}. Go win some chess money, then come back!`);
       endTalk();
       return;
     }
     const sauce = await say(s, 'White sauce, hot sauce?', ['White sauce only', 'White AND hot sauce', 'Extra hot sauce. I can handle it.']);
+    const confirm = await say(s, `${item.label} · $${item.price.toFixed(2)} · ${minutes.meal} min. You’ll have $${(save.money - item.price).toFixed(2)} left.`, ['Pay and eat', 'Cancel']);
+    if (confirm !== 0) { endTalk(); return; }
+    finishActivity('meal');
     buy(item.id, item.price);
     if (sauce === 2) {
       await say(s, 'My friend... the red one is very, very spicy. You sure? ...Okay. I warned you.');
@@ -202,6 +224,9 @@ async function halalTalk(h: GameHooks) {
       'The chess guys in the corner? They eat here every day. The Professor never tips. Don\'t tell him I said.',
       'Finals week I sell out by 2. Midterms, 3. Albert registration day? People forget to eat. Bad for business.',
     ]));
+  }
+  if (daysOn() && c < MENU.length && nextGoal()?.id === 'albert') {
+    await say(s, 'Registration’s open. Try the computer at Bobst before the good classes fill up!');
   }
   if ((save.friendship.halal ?? 0) >= 3) await offerNumber('halal', s, 'You are a regular now. Take my number, I tell you when the line is short.');
   endTalk();
@@ -268,7 +293,12 @@ function hustlerTalk(id: HustlerId) {
       return;
     }
     const beat = save.chess.beaten.includes(id);
-    const c = await say(H.speaker, (beat ? 'Back for more? ' : '') + H.pitch, [`Play for $${H.stake}`, 'Who\'s the best here?', 'Not today']);
+    const c = await say(H.speaker, (beat ? 'Back for more? ' : '') + H.pitch, [`Play for $${H.stake} · ${minutes.chess} min${save.money >= H.stake ? ' · Lose → $' + (save.money - H.stake).toFixed(2) : ''}`, 'Who\'s the best here?', 'Not today', 'Practice free · 20 min', ...(save.chess.beaten.length >= 3 ? ['🏆 Park final · free · 20 min'] : [])]);
+    if (c === 3 || c === 4) {
+      endTalk();
+      h.openChess(c === 4 ? 'prof' : id, c === 4 ? 'final' : 'practice');
+      return;
+    }
     if (c === 0) {
       if (save.money < H.stake) {
         await say(H.speaker, `You got $${save.money.toFixed(0)}? Come back with $${H.stake}. I don\'t play for IOUs.`);
@@ -295,8 +325,8 @@ async function ariTalk(h: GameHooks) {
   if (h.heistActive()) { await say(s, 'WHY ARE YOU TALKING TO ME. CHASE IT.'); endTalk(); return; }
   if (h.raceActive()) { await say(s, 'You look busy. Go, go.'); endTalk(); return; }
   const c = await say(s, save.squirrel.heistWins
-    ? 'Okay so... it happened again. Same squirrel. I think it\'s personal now.'
-    : 'I put my AirPods down for ONE second to open a granola bar and a squirrel just... took them. Like a professional.', ['🐿️ I\'ll get them back! (AirPod Heist)', 'That\'s rough, buddy']);
+    ? `Okay so... it took my ${['AirPods','camera','iced coffee'][save.squirrel.heistWins % 3]}. Same squirrel. I think it’s personal now.`
+    : 'I put my AirPods down for ONE second to open a granola bar and a squirrel just... took them. Like a professional.', [`🐿️ I’ll get them back! (AirPod Heist · ${minutes.squirrels} min)`, 'That\'s rough, buddy']);
   endTalk();
   if (c === 0) h.startHeist();
 }
@@ -339,7 +369,7 @@ async function ivoryTalk(h: GameHooks) {
   }
   const c = await say(SPEAKERS.ivory, questStep() === 'class'
     ? 'Ah. Sent by the gentleman with the piano by the fountain? He sends me all his strays. MPAP-UE 1601 starts now. Coming?'
-    : 'MPAP-UE 1601, Keyboard for the Terrified. We have one seat left. We always have one seat left.', ['🎹 Take Piano 101 (50 min)', 'Not today']);
+    : 'MPAP-UE 1601, Keyboard for the Terrified. We have one seat left. We always have one seat left.', [`🎹 Take Piano 101 (${minutes.class} min)`, 'Not today']);
   endTalk();
   if (c === 0) h.openPianoClass();
 }
@@ -458,20 +488,20 @@ async function froshTalk(h: GameHooks) {
   endTalk();
 }
 
-// ---------------------------------------------------------------- Orientation Week (behind ?dayretry)
+// ---------------------------------------------------------------- Orientation Week
 /** Goddard Hall: check in first (needs your NYU ID), then it's where you sleep to end the day. */
 async function dormTalk() {
-  if (!save.flags.goddardCheckin) {
-    const t = taskById('checkin')!;
-    if (blockedBy(t)) {
-      await say(SPEAKERS.you, t.blocked!);
+  if (daysOn() && !save.flags.goddardCheckin) {
+    const next = nextGoal();
+    if (next && next.id !== 'checkin') {
+      await say(SPEAKERS.you, `Before I unpack… ${next.text}. ${next.where}`);
       endTalk();
       return;
     }
     await say(SPEAKERS.dorm, 'Welcome to Goddard! NYU ID? ...Perfect. Room 4B. Your roommate already took the bed by the window.');
     endTalk();
     setStoryFlag('goddardCheckin');
-    toast('🧳 Checked in at Goddard. You can finally put your luggage down.', 'good', 4000);
+    toast('🧳 Room 4B · Enter Goddard again to sleep.', 'good', 4000);
     return;
   }
   const warn = sleepWarning();
@@ -488,7 +518,7 @@ async function idDeskTalk() {
     return;
   }
   await say(SPEAKERS.idDesk, 'Welcome to NYU! Look at the camera... and smile. 📸');
-  await say(SPEAKERS.idDesk, "Here's your NYU ID. It opens your dorm, the library, and a lot of doors you don't know about yet.");
+  await say(SPEAKERS.idDesk, "Here's your NYU ID. Sami’s cart is just across the street if you’re hungry.");
   endTalk();
   setStoryFlag('nyuId');
   toast('🪪 Got your NYU ID', 'good', 3400);
@@ -503,8 +533,8 @@ async function leaderTalk() {
     setStoryFlag('todoIntro');
     return;
   }
-  const next = unfinishedToday().find((t) => !blockedBy(t)) ?? unfinishedToday()[0];
-  await say(SPEAKERS.leader, next ? `Next on your list: ${next.text.replace(/^\S+ /, '')}. ${next.where ?? ''}` : "You're all done for today! Go explore. 💜");
+  const next = nextGoal();
+  await say(SPEAKERS.leader, next ? `Next on your list: ${next.text}. ${next.where ?? ''}` : "You're all done for today! Go explore. 💜");
   endTalk();
 }
 
@@ -638,6 +668,11 @@ export function npcDefs(anchors: {
       id: 'subway', name: 'W 4 St station', behavior: 'static', at: () => anchors.subway, speaker: SPEAKERS.bobst, verb: 'Enter',
       talk: async (h) => {
         if (h.raceActive()) { await say(SPEAKERS.bobst, 'No time for the subway. You have a class to make.'); endTalk(); return; }
+        if (save.flags.story && !save.flags.firstClass) {
+          await say(SPEAKERS.you, 'My first class at Silver comes before my first trip to Brooklyn.');
+          endTalk();
+          return;
+        }
         h.openSubway();
       },
       look: { skin: 0, hair: 0, top: 0, bottom: 0 }, prop: 'subway',
@@ -647,18 +682,17 @@ export function npcDefs(anchors: {
       talk: async (h) => { h.snapPhoto('arch'); },
       look: { skin: 0, hair: 0, top: 0, bottom: 0 }, prop: 'photo',
     },
-  ];
-  // Orientation Week days (behind ?dayretry)
-  if (daysOn()) defs.push(
     {
       id: 'goddard', name: 'Goddard Hall', behavior: 'static', at: () => anchors.goddard, speaker: SPEAKERS.dorm, talk: dormTalk,
-      get verb() { return save.flags.goddardCheckin ? 'Sleep at' : 'Check in at'; },
+      get verb() { return !daysOn() || save.flags.goddardCheckin ? 'Sleep at' : 'Check in at'; },
       look: { skin: 0, hair: 0, top: 0, bottom: 0 }, prop: 'desk', sign: '🛏️ GODDARD',
     },
     {
       id: 'iddesk', name: 'the NYU ID desk', behavior: 'static', at: () => anchors.idDesk, speaker: SPEAKERS.idDesk, verb: 'Visit', talk: idDeskTalk,
       look: { skin: 0, hair: 0, top: 0, bottom: 0 }, prop: 'desk', sign: '🪪 NYU ID',
     },
+  ];
+  if (daysOn()) defs.push(
     {
       id: 'leader', name: 'Jess', behavior: 'static', at: () => anchors.leader, speaker: SPEAKERS.leader, talk: leaderTalk,
       look: { skin: 0x8d5524, hair: 0x2b1b12, top: 0x8900e1, bottom: 0x2c3e50, hairStyle: 'long' },

@@ -2,7 +2,8 @@
 // Each round: the "real" celebrity poster flashes for a few seconds, then hides. Five contestants
 // step up; pick the true look-alike and bet on your call. Celebrities are fictional parodies,
 // drawn as procedural pixel portraits (no real likenesses).
-import { save, addMoney, persist } from '../../game/state';
+import { finishActivity, minutes, bedtime } from '../../game/activities';
+import { save, addMoney } from '../../game/state';
 import { el, modal } from '../../ui/dom';
 
 // ---------------------------------------------------------------- traits
@@ -63,6 +64,9 @@ export function drawFace(cv: HTMLCanvasElement, f: Face, bg = '#ffe8a3') {
   const skin = SKIN[f.skin], hair = HAIR_COLOR[f.hairColor], shirt = OUTFIT[f.outfit];
   const shade = 'rgba(0,0,0,0.18)';
   r(0, 0, W, H, bg);
+  const ink = '#2e2a3a';
+  r(1.5,20,17,4,ink); r(4,19.5,12,1,ink);
+  r(4.5,5,11,12,ink); r(5.5,4,9,14.5,ink);
   // long hair behind the head
   if (f.hair === 'long') r(4, 6, 12, 14, hair);
   // shoulders + top
@@ -84,6 +88,17 @@ export function drawFace(cv: HTMLCanvasElement, f: Face, bg = '#ffe8a3') {
   if (f.hair === 'buzz') { r(5, 4, 10, 2, hair); c.globalAlpha = 0.5; r(5, 6, 1, 2, hair); r(14, 6, 1, 2, hair); c.globalAlpha = 1; }
   if (f.hair === 'long') { top(); r(4, 5, 2, 13, hair); r(14, 5, 2, 13, hair); }
   if (f.hair === 'messy') { top(); r(6, 2, 2, 1, hair); r(10, 2, 3, 1, hair); r(13, 6, 2, 1, hair); r(5, 6, 1, 1, hair); }
+  r(5,13,1,4,shade); r(14,8,1,8,shade); r(13,16,1,2,shade);
+  r(6,7,2,.5,'#ffffff45'); r(6,13,1.5,.5,'#ed786575'); r(12.5,13,1.5,.5,'#ed786575');
+  r(8.5,16.5,3,.5,shade);
+  r(3,21,1,3,shade); r(15,21,1,3,shade);
+  if (f.hair !== 'bald') {
+    r(6,4,5,.5,'#ffffff45'); r(7,5,2,.5,'#ffffff36'); r(12,4,2,.5,'#ffffff26');
+    r(13,5,1.5,1,shade);
+  }
+  if (f.hair === 'curly') for (let i=0;i<4;i++) {
+    r(4+i*3,4+i%2,2,2.5,hair); r(4+i*3,4+i%2,1,.5,'#ffffff48');
+  }
   // beanie overrides hairline
   if (f.acc === 'beanie') { r(4, 2, 12, 4, '#e63946'); r(4, 5, 12, 1, '#b71c2b'); r(9, 1, 2, 1, '#ffd166'); }
   // brows + eyes
@@ -91,6 +106,8 @@ export function drawFace(cv: HTMLCanvasElement, f: Face, bg = '#ffe8a3') {
   r(6, 9, 3, bh, hair); r(11, 9, 3, bh, hair);
   r(6, 10.5, 3, 1.5, '#ffffff'); r(11, 10.5, 3, 1.5, '#ffffff');
   r(7, 10.5, 1.5, 1.5, EYES[f.eyes]); r(12, 10.5, 1.5, 1.5, EYES[f.eyes]);
+  r(7,10.5,.5,.5,'white'); r(12,10.5,.5,.5,'white');
+  r(6,10,3,.5,ink); r(11,10,3,.5,ink);
   // nose + mouth
   r(9.5, 12, 1, 2, shade);
   r(8, 15, 4, 1, '#a0453b');
@@ -153,18 +170,14 @@ export function openLookalike(onDone: () => void) {
   const intro = () => {
     card.replaceChildren(
       el('div', { className: 'la-head' }, [el('span', { className: 'la-mic', text: '🎤' }), el('div', {}, [
-        el('h2', { text: 'Look-Alike Contest' }),
+        el('h2', { text: save.flags.archFinal ? 'Arch Invitational' : 'Look-Alike Contest' }),
         el('p', { html: '<b>Host:</b> "Under the Arch, the most prestigious contest in New York! You\'re a judge today. The bookies by the fountain are taking bets on your calls. No pressure."' }),
       ])]),
-      el('ul', { className: 'lr-rules' }, [
-        el('li', { html: 'The <b>real celebrity</b> flashes for a few seconds. Memorize them.' }),
-        el('li', { html: 'Five contestants step up. Exactly <b>one</b> nails the look; the rest are off by a detail or two.' }),
-        el('li', { html: 'Pick your winner, then <b>bet</b>: right doubles your money, wrong loses it.' }),
-        el('li', { html: 'It gets harder: shorter flashes, closer look-alikes.' }),
-      ]),
+      el('p', { text: '👀 Memorize → Pick a match → Optional bet' }),
+      el('small', { text: 'Five rounds · 4 min each · Correct picks win your stake. Misses cost it.' }),
       el('p', { className: 'fine', text: 'All celebrities are fictional parodies. Any resemblance is the whole joke.' }),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', text: 'Take the judge\'s chair ▶', onClick: nextRound }),
+        el('button', { className: 'primary', text: `Take the judge’s chair · ${minutes.judging} min`, onClick: nextRound }),
         el('button', { text: 'Not today', onClick: close }),
       ]),
     );
@@ -177,7 +190,7 @@ export function openLookalike(onDone: () => void) {
     do ci = Math.floor(Math.random() * CELEBS.length); while (used.has(ci) && used.size < CELEBS.length);
     used.add(ci);
     const celeb = CELEBS[ci];
-    const flashSec = [3.5, 3, 2.5, 2, 1.6][round - 1];
+    const flashSec = [3.5, 3, 2.5, 2, 1.6][round - 1] * (save.flags.archFinal ? .8 : 1);
     // difficulty: how many traits the impostors get wrong
     const diffs = round <= 2 ? [2, 2, 3, 3] : round <= 4 ? [1, 1, 2, 2] : [1, 1, 1, 2];
     const pool: Key[] = round >= 5 ? [...VISIBLE, 'eyes'] : VISIBLE;
@@ -201,6 +214,9 @@ export function openLookalike(onDone: () => void) {
       ]),
       countdown,
     );
+    const stage = el('div', { className: 'la-stage' });
+    stage.append(el('img', { attrs: { src:'sprites/landmark_arch_upper_canopy.png', alt:'' } }), card.querySelector('.la-poster')!);
+    countdown.before(stage);
     let left = flashSec;
     countText.textContent = `Memorize! ${left.toFixed(1)}s`;
     clearInterval(timer);
@@ -222,6 +238,7 @@ export function openLookalike(onDone: () => void) {
       ]);
       b.addEventListener('click', () => {
         chosen = i;
+        betRow.replaceChildren(...choices);
         cards.forEach((x, j) => x.classList.toggle('chosen', j === i));
         betRow.classList.remove('hidden');
         betHint.textContent = `You picked #${i + 1}. How confident are you?`;
@@ -230,8 +247,20 @@ export function openLookalike(onDone: () => void) {
     });
     const betHint = el('p', { className: 'la-q', text: `Who's the real ${celeb.name} look-alike?` });
     const bets = [0, 2, 5, 10].filter((b) => b <= save.money || b === 0);
-    const betRow = el('div', { className: 'la-bets hidden' }, bets.map((amt) =>
-      el('button', { className: amt === 0 ? '' : 'primary', text: amt === 0 ? 'No bet, just vibes' : `Bet $${amt}`, onClick: () => reveal(celeb, lineup, chosen, amt, cards) })));
+    const betRow = el('div', { className: 'la-bets hidden' });
+    const choices = bets.map(amt => el('button', {
+      text: amt ? 'Bet $' + amt : 'No bet',
+      onClick: () => {
+        const commit = () => reveal(celeb, lineup, chosen, amt, cards);
+        if (!amt) return commit();
+        betRow.replaceChildren(
+          el('span', { text: `Wallet $${save.money.toFixed(2)} · If wrong, $${(save.money - amt).toFixed(2)} left` }),
+          el('button', { className: 'primary', text: 'Confirm $' + amt, onClick: commit }),
+          el('button', { text: 'Cancel', onClick: () => betRow.replaceChildren(...choices) }),
+        );
+      },
+    }));
+    betRow.append(...choices);
     card.replaceChildren(
       progress(),
       el('div', { className: 'la-poster small' }, [el('div', { className: 'la-hidden', text: '?' }), el('div', { className: 'la-celeb', text: celeb.name })]),
@@ -244,9 +273,16 @@ export function openLookalike(onDone: () => void) {
   const reveal = (celeb: (typeof CELEBS)[number], lineup: { face: Face; real: boolean }[], chosen: number, bet: number, cards: HTMLElement[]) => {
     const right = lineup[chosen].real;
     results.push(right ? 'right' : 'wrong');
-    if (right) { correct += 1; net += bet; addMoney(bet); }
-    else { net -= bet; addMoney(-bet); }
-    persist();
+    if (right) correct++;
+    const delta = right ? bet : -bet;
+    net += delta;
+    // Settle each call immediately, including quits and reloads between rounds.
+    if (round === 1) save.lookalike.runs++;
+    save.lookalike.net += delta;
+    save.lookalike.bestCorrect = Math.max(save.lookalike.bestCorrect, correct);
+    finishActivity('judging', 1 / ROUNDS);
+    if (round === ROUNDS && correct >= 4) save.flags.archFinal = true;
+    addMoney(delta);
     cards.forEach((c, i) => {
       c.classList.add('revealed');
       c.classList.toggle('real', lineup[i].real);
@@ -254,11 +290,16 @@ export function openLookalike(onDone: () => void) {
       (c as HTMLButtonElement).disabled = true;
     });
     const realIdx = lineup.findIndex((c) => c.real);
+    const traits: Record<Key,string> = { hair:'hairstyle', hairColor:'hair color', facial:'facial hair', acc:'accessory', outfit:'shirt color', top:'collar', skin:'complexion', brows:'eyebrows', eyes:'eyes' };
+    const differences = (Object.keys(traits) as Key[]).filter(k => celeb.face[k] !== lineup[chosen].face[k]).map(k => traits[k]);
+    const comparison = card.querySelector('.la-lineup')!;
+    comparison.classList.add('comparison');
+    comparison.replaceChildren(cards[chosen], right ? faceCanvas(celeb.face,100,'#ffd166') : cards[realIdx]);
     const lines = right
       ? [`The crowd goes WILD for #${chosen + 1}! ${bet ? `You win $${bet}.` : 'Free money left on the table, but the vibes are immaculate.'}`]
       : [`Booo! #${chosen + 1} was off. The real look-alike was #${realIdx + 1}. ${bet ? `You lose $${bet}.` : 'Good thing you didn\'t bet.'}`];
-    const poster = card.querySelector('.la-poster')!;
-    poster.replaceChildren(faceCanvas(celeb.face, 90, '#ffd166'), el('div', { className: 'la-celeb', text: celeb.name }));
+    card.querySelector('.la-poster')!.replaceWith(el('div', { className:'la-audience' + (right ? ' cheer' : '') },
+      ['host','ari','maya','dan','student'].map(id => el('img', { attrs: { src:'sprites/portrait_'+id+'.png', alt:'' } }))));
     card.querySelector('.la-bets')!.replaceWith(
       el('div', { className: `la-result ${right ? 'good' : 'bad'}` }, [
         el('p', { text: lines[0] }),
@@ -268,15 +309,12 @@ export function openLookalike(onDone: () => void) {
       ]),
     );
     card.querySelector('.la-progress')?.replaceWith(progress());
-    card.querySelector('.la-q')!.textContent = right ? '✅ Correct call!' : '❌ The judges\' table gasps.';
+    card.querySelector('.la-q')!.textContent = right ? '✓ Perfect match!' : 'Look again at the ' + differences.join(' and ') + '.';
+    card.scrollTop = 0;
   };
 
   const finish = () => {
     inPlay = false;
-    save.lookalike.runs += 1;
-    save.lookalike.bestCorrect = Math.max(save.lookalike.bestCorrect, correct);
-    save.lookalike.net += net;
-    persist();
     const title = correct === 5 ? 'Eagle-eyed judge 🦅' : correct >= 4 ? 'Head judge material' : correct >= 3 ? 'Respectable judge' : correct >= 1 ? 'The crowd questions you' : 'Banned from judging (for a day)';
     card.replaceChildren(
       el('div', { className: 'la-head' }, [el('span', { className: 'la-mic', text: '🏆' }), el('div', {}, [
@@ -287,7 +325,7 @@ export function openLookalike(onDone: () => void) {
         stat('Correct', `${correct}/${ROUNDS}`), stat('Net winnings', `${net >= 0 ? '+' : '−'}$${Math.abs(net)}`), stat('Best ever', `${save.lookalike.bestCorrect}/${ROUNDS}`),
       ]),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', text: 'Judge again', onClick: () => { round = 0; net = 0; correct = 0; results.length = 0; used.clear(); nextRound(); } }),
+        el('button', { className: 'primary', attrs: bedtime() ? { disabled: '' } : undefined, text: save.flags.archFinal ? 'Arch Invitational · 20 min' : 'Judge again · 20 min', onClick: () => { round = 0; net = 0; correct = 0; results.length = 0; used.clear(); nextRound(); } }),
         el('button', { text: 'Back to the park', onClick: close }),
       ]),
     );

@@ -7,10 +7,10 @@ import { S, WALK_SPEED, SPRINT_SPEED, COLORS } from '../config';
 import { Character, Look } from '../world/character';
 import { STUDENT_SHEETS } from '../world/sprites';
 import { ensureBenchTextures, BENCH_TEX_H } from '../world/benchArt';
-import { save, session, addMoney, persist, fmtDayClock, syncClockDay, on } from '../game/state';
+import { save, session, addMoney, persist, fmtDayClock, advanceMinutes, on } from '../game/state';
 import { FARE, sub, giveCard, cardShortLabel } from '../game/subway';
 import { LINES, LINE_BY_ID, LineId, SubwayDir, routeOutcome, returnOutcome } from '../minigames/subway/subwayData';
-import { openTurnstileModal, openSwipeGuyModal, openMachineModal, openCountdownModal, openDumboModal, TrainStatus } from '../minigames/subway/subway';
+import { openTurnstileModal, openSwipeGuyModal, openMachineModal, openCountdownModal, openDestinationModal, TrainStatus } from '../minigames/subway/subway';
 import { el, uiRoot, isTouch, toast } from '../ui/dom';
 import type { CutsceneData } from './SubwayCutscene';
 import type { WorldViews } from '../world/worldView';
@@ -155,6 +155,7 @@ export class TrackTrain {
   /** Immediately summon a specific line (from the Countdown Board shortcut). */
   summon(line: LineId) {
     if (this.line === line && (this.phase === 'boarding' || this.phase === 'opening' || this.phase === 'approach')) {
+      this.requested = null;
       if (this.phase === 'boarding') this.phaseT = Math.min(this.phaseT, 1.5); // refresh dwell time
       return;
     }
@@ -162,6 +163,7 @@ export class TrackTrain {
     if (this.phase === 'wait') {
       this.startNextTrain();
     } else if (this.phase === 'boarding' || this.phase === 'opening') {
+      this.boardMarkers.setVisible(false);
       this.phase = 'closing';
       this.phaseT = 0;
     }
@@ -230,7 +232,8 @@ export class TrackTrain {
       this.x = Phaser.Math.Linear(startX, this.stopX, Phaser.Math.Easing.Cubic.Out(t));
       this.root.x = this.x * S;
       if (t >= 1) {
-        this.phase = 'opening';
+        // A different line was called while this train was arriving. Pass through without opening.
+        this.phase = this.requested ? 'depart' : 'opening';
         this.phaseT = 0;
       }
     } else if (this.phase === 'opening') {
@@ -1154,13 +1157,12 @@ export class SubwayScene extends Phaser.Scene {
   }
 
   private onCutsceneDone(outcome: ReturnType<typeof routeOutcome>) {
-    session.clock += outcome.min;
-    syncClockDay();
+    advanceMinutes(outcome.min);
     persist();
 
     if (outcome.ok) {
-      // Arrived in DUMBO! Open the Manhattan Bridge Polaroid snap modal
-      openDumboModal({
+      // Show the DUMBO photo and confirm the trip home.
+      openDestinationModal({
         line: outcome.line,
         arrival: outcome.text,
         min: outcome.min,
@@ -1170,16 +1172,14 @@ export class SubwayScene extends Phaser.Scene {
               outcome: returnOutcome(outcome.line),
               quick: true,
               onComplete: () => {
-                session.clock += minutes;
-                syncClockDay();
+                advanceMinutes(minutes);
                 persist();
                 this.finishAndReturnToWorld(`🚇 Back at W 4 St · ${note}`);
               },
             };
             this.scene.launch('subway-cutscene', ret);
           } else {
-            session.clock += minutes;
-            syncClockDay();
+            advanceMinutes(minutes);
             persist();
             this.finishAndReturnToWorld(`🌉 Back at W 4 St · ${note}`);
           }
@@ -1311,7 +1311,6 @@ export class SubwayScene extends Phaser.Scene {
       try { views.station.render(); }
       catch (error) { views.fallback(error); }
     } else this.drawLocator();
-    syncClockDay();
     if (this.clockEl) this.clockEl.textContent = fmtDayClock(session.clock);
   }
 

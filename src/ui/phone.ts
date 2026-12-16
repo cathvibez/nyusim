@@ -1,16 +1,18 @@
+import { TASKS } from '../content/days';
+import { enrolledCourses, nextMeeting } from '../game/schedule';
 import { PHOTO_SPOTS, photoCount, hasPhoto, polaroidHtml } from '../content/photos';
 import { COLLECTIBLES, foundCount, isFound, SET_TITLE } from '../content/collectibles';
 // The in-game phone: hub for mini-games, stats and help.
 import { el, modal, isTouch } from './dom';
-import { save, session, resetSave, fmtClock, fmtDayClock, currentDay } from '../game/state';
+import { save, session, resetSave, fmtClock, fmtDayClock, calendarMinutes, currentDay } from '../game/state';
 import { CONTACT_INFO, savedContacts, textsFrom, unreadCount, markRead, spotKnown, spotsRevealed, type ContactId } from '../game/contacts';
-import { daysOn, mustDos, isDone, blockedBy, todoLeft, setStoryFlag } from '../game/days';
+import { daysOn, nextGoal, isDone, todoLeft, setStoryFlag } from '../game/days';
 import { reminders, addReminder, toggleReminder, deleteReminder, clearDone, overdueCount, isOverdue, dueLabel, SUGGESTIONS, type AutoKey } from '../game/reminders';
 
 export interface PhoneApps {
   albert(): void;
   race(): void;
-  map(): void;
+  map(pin?: string): void;
 }
 
 export function openPhone(apps: PhoneApps) {
@@ -28,7 +30,7 @@ export function openPhone(apps: PhoneApps) {
   backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
   if (daysOn() && save.flags.todoIntro) setStoryFlag('phoneSeen');
   card.classList.add('phone-card');
-  card.append(el('button', { className: 'phone-x', text: '✕', attrs: { 'aria-label': 'Put phone away', title: 'Put phone away (P)' }, onClick: close }));
+  card.append(el('button', { className: 'phone-x', text: '✕', attrs: { 'aria-label': 'Close phone', title: 'Close phone' }, onClick: close }));
   const screen = el('div', { className: 'phone-screen' });
   card.append(el('div', { className: 'phone-notch' }), screen);
 
@@ -57,8 +59,8 @@ export function openPhone(apps: PhoneApps) {
       if (badge) b.append(el('span', { className: 'app-badge', text: badge }));
       grid.append(b);
     };
-    if (daysOn() && save.flags.todoIntro) app('✅', 'To-do', '#2a9d8f', todoPage, todoLeft() ? String(todoLeft()) : undefined);
-    app('🗓️', 'Albert', '#57068c', () => { close(); apps.albert(); }, save.albert.runs ? undefined : '!');
+    if (daysOn() && save.flags.todoIntro) app('★', 'To-do', '#d39022', todoPage, todoLeft() ? String(todoLeft()) : undefined);
+    app('🗓️', 'Albert', '#57068c', () => { close(); apps.albert(); }, daysOn() || save.albert.runs ? undefined : '!');
     app('⏱️', 'Next Class', '#e63946', () => { close(); apps.race(); });
     app('🗺️', 'Map & Bike', '#2a9d8f', () => { close(); apps.map(); });
     const late = overdueCount();
@@ -70,7 +72,7 @@ export function openPhone(apps: PhoneApps) {
     app('📊', 'Stats', '#f4a261', stats);
     app('❓', 'How to play', '#457b9d', help);
     app('⚙️', 'Settings', '#6c757d', settings);
-    screen.append(grid, el('button', { className: 'phone-home', text: 'Put phone away', onClick: close }));
+    screen.append(grid);
   };
 
   const page = (title: string, body: HTMLElement) => {
@@ -81,25 +83,32 @@ export function openPhone(apps: PhoneApps) {
     );
   };
 
-  /** Orientation Week checklist (behind ?dayretry): today's must-dos, where to go, and what's blocked. */
+  /** A single main destination, completed history and discovered side quests. */
   const todoPage = () => {
     const day = currentDay();
-    const must = mustDos(day);
+    const goal = nextGoal();
     const body = el('div', { className: 'phone-body todo' });
-    body.append(el('p', { className: 'todo-day', text: `Day ${day} · Welcome Week` }));
-    const ul = el('ul', { className: 'todo-list' });
-    for (const t of must) {
-      const done = isDone(t);
-      const wait = !done ? blockedBy(t) : undefined;
-      ul.append(el('li', { className: `todo-item${done ? ' done' : ''}${wait ? ' wait' : ''}` }, [
-        el('span', { className: 'todo-check', text: done ? '✓' : '' }),
-        el('div', { className: 'todo-text' }, [
-          el('span', { text: t.text }),
-          el('small', { text: done ? 'Done' : wait ? `After: ${wait.text}` : (t.where ?? '') }),
-        ]),
-      ]));
-    }
-    body.append(ul, el('small', { className: 'todo-foot', text: must.every(isDone) ? 'All done! Sleep at Goddard whenever you like.' : 'Finish these, then sleep at Goddard Hall. Miss one by midnight and you redo the day.' }));
+    const title = day === 1 ? 'Moving in' : save.flags.firstClass ? 'Beyond the Square' : 'Finding your place';
+    body.append(el('p', { className: 'todo-day', text: `Day ${day} · ${title}` }));
+    if (goal) body.append(el('button', { className: 'story-next', onClick: () => {
+      close();
+      apps.map(goal.pin);
+    } }, [
+      el('small', { text: '★  MAIN STORY' }),
+      el('strong', { text: goal.text }),
+      el('span', { text: goal.where }),
+      el('b', { text: 'Show on map →' }),
+    ]));
+    else body.append(el('p', { text: '★ Photo saved · Phone → Polaroids' }));
+    const history = TASKS.filter(t => t.day && t.day <= day && isDone(t));
+    if (history.length) body.append(el('details', { className: 'story-history' }, [
+      el('summary', { text: `Completed · ${history.length}` }),
+      ...history.map(t => el('div', { text: '✓ ' + t.text })),
+    ]));
+    const side = TASKS.filter(t => !t.day && (save.flags['met_' + t.id] || (t.id === 'lost' && foundCount()) || isDone(t)));
+    body.append(el('h4', { text: 'Side quests · optional' }));
+    if (!side.length) body.append(el('small', { text: 'Meet people around the Square to discover more.' }));
+    for (const task of side) body.append(el('p', { className: 'story-side', text: (isDone(task) ? '✓ ' : '') + task.text }));
     page('To-do', body);
   };
 
@@ -109,7 +118,7 @@ export function openPhone(apps: PhoneApps) {
       body.innerHTML = '';
       // ---- add form
       const input = el('input', { className: 'rem-input', attrs: { type: 'text', maxlength: '80', placeholder: 'e.g. Return Bobst book', 'aria-label': 'New reminder' } }) as HTMLInputElement;
-      const now = session.clock;
+      const now = calendarMinutes();
       const nextHour = Math.floor(now / 60) * 60 + 60;
       const times: [string, number | undefined][] = [['No time', undefined], ['+15m', now + 15], ['+30m', now + 30], ['+1h', now + 60], [fmtClock(nextHour).replace(' ', ''), nextHour]];
       let due: number | undefined;
@@ -160,15 +169,22 @@ export function openPhone(apps: PhoneApps) {
   };
 
   const stats = () => {
+    const meeting = nextMeeting();
+    const schedule = enrolledCourses().map(c => {
+      const record = save.race.attendance?.[c.id];
+      return `<li>${c.title} · ${c.days} ${fmtClock(c.start)} · ${c.room}<br>${c.professor} · ${record ? record.grade + ' · ' + record.visits + ' visits' : 'No grade yet'}</li>`;
+    }).join('');
     const best = Object.entries(save.race.best).map(([k, v]) => `<li>${k}: ${v.toFixed(0)}s to spare</li>`).join('') || '<li>No classes made yet</li>';
     page('Stats', el('div', { className: 'phone-body', html: `
       <h4>💵 Wallet</h4><p>$${save.money.toFixed(2)}</p>
-      <h4>♟️ Chess corner</h4><p>${save.chess.wins}W · ${save.chess.losses}L · ${save.chess.draws}D<br>Beaten: ${save.chess.beaten.join(', ') || 'nobody yet'}</p>
-      <h4>⏱️ 15-minute dash</h4><p>${save.race.onTime}/${save.race.runs} on time</p><ul>${best}</ul>
+      <h4>♟️ Chess corner ${save.flags.parkChampion ? '🏆 Champion' : ''}</h4><p>${save.chess.wins}W · ${save.chess.losses}L · ${save.chess.draws}D<br>Beaten: ${save.chess.beaten.join(', ') || 'nobody yet'}</p>
+      <h4>⏱️ Next Class</h4>${meeting ? `<b>${meeting.weekday} · ${fmtClock(meeting.course.start)} · ${meeting.course.title}</b><ul>${schedule}</ul>` : 'Register in Albert for a weekly schedule.'}<p>${save.race.onTime}/${save.race.runs} on time</p><ul>${best}</ul>
       <h4>🥙 Lunch Rush</h4><p>${save.lunch.served} customers served · best shift $${save.lunch.bestTips.toFixed(2)}</p>
       <h4>🎹 Jazz Hands</h4><p>${save.piano.runs} sets played · best score ${save.piano.bestScore}</p>
       <h4>🎤 Look-alike judging</h4><p>Best ${save.lookalike.bestCorrect}/5 · lifetime ${save.lookalike.net >= 0 ? '+' : '−'}$${Math.abs(save.lookalike.net)}</p>
       <h4>🗓️ Albert</h4><p>Best schedule score: ${save.albert.bestScore}<br>${save.albert.bestSchedule.join('<br>')}</p>
+      <h4>🐿️ Squirrel Dex</h4><p>${save.squirrel.dex.length}/6 breeds · ${save.squirrel.heistWins} rescues</p>
+      <h4>🎟️ Invitations</h4><p>${[save.flags.sunsetSet && 'Sunset encore',save.flags.archFinal && 'Arch Invitational', save.chess.beaten.length >= 3 && 'Park chess final', save.lunch.served >= 20 && 'Staff meals'].filter(Boolean).join(' · ') || 'Keep playing to unlock events.'}</p>
       <h4>🤝 Friends</h4><p>${Object.entries(save.friendship).map(([k, v]) => `${k} ×${v}`).join(' · ') || 'Go say hi to people'}</p>
     ` }));
   };

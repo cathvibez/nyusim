@@ -1,5 +1,6 @@
 // Mini-game: AirPod Heist. A squirrel steals Ari's AirPods; chase it through the park.
 // Runs in the open world: the squirrel darts tree to tree, and you have to sprint to catch it.
+import { finishActivity } from '../../game/activities';
 import Phaser from 'phaser';
 import type { WorldScene } from '../../scenes/WorldScene';
 import { S } from '../../config';
@@ -12,7 +13,7 @@ import { toast } from '../../ui/dom';
 const LIMIT = 45; // real seconds
 const CATCH_R = 1.4; // m
 
-const ARI = { name: 'Ari (AirPods: gone)', color: '#e76f51', emoji: '🎧', portrait: 'sprites/portrait_ari.png' };
+const ARI = { name: 'Ari', color: '#e76f51', emoji: '🎧', portrait: 'sprites/portrait_ari.png' };
 
 export class SquirrelHeist {
   active = false;
@@ -23,6 +24,11 @@ export class SquirrelHeist {
   private t = 0;
   private img?: Phaser.GameObjects.Image;
   private pods?: Phaser.GameObjects.Image;
+  private dust?: Phaser.GameObjects.Image;
+  private glint?: Phaser.GameObjects.Image;
+  private get loot() {
+    return (['AirPods', 'camera', 'iced coffee'] as const)[save.squirrel.heistWins % 3];
+  }
   private parkTrees: Pt[];
 
   constructor(private scene: WorldScene) {
@@ -36,7 +42,8 @@ export class SquirrelHeist {
   }
 
   forEachSprite(draw: (image: Phaser.GameObjects.Image, x: number, z: number, lift: number) => void) {
-    for (const image of [this.img, this.pods]) {
+    if (this.dust?.visible) draw(this.dust, this.dust.x/S, this.dust.y/S, 0);
+    for (const image of [this.img, this.pods, this.glint]) {
       if (image) draw(image, this.x, this.y, this.y - image.y / S);
     }
   }
@@ -50,7 +57,9 @@ export class SquirrelHeist {
     this.pause = 0.6;
     this.pickTarget();
     this.img = this.scene.add.image(this.x * S, this.y * S, 'critter_squirrel').setOrigin(0.5, 1).setScale(0.75);
-    this.pods = this.scene.add.image(0, 0, 'item_earbuds').setOrigin(0.5, 1).setScale(0.45);
+    this.dust = this.scene.add.image(0,0,'fx_speed_puff').setVisible(false);
+    this.glint = this.scene.add.image(0,0,'item_coin').setOrigin(.5);
+    this.pods = this.scene.add.image(0, 0, this.loot === 'camera' ? 'item_camera' : this.loot === 'iced coffee' ? 'item_iced_coffee' : 'item_earbuds').setOrigin(0.5, 1).setScale(0.45);
     toast('🐿️ GET THAT SQUIRREL! Run to catch it.', 'bad', 2400);
   }
 
@@ -62,7 +71,7 @@ export class SquirrelHeist {
       return d > 10 && d < 30;
     });
     const good = near.filter((q) => away(q) > 0);
-    const pool = good.length ? good : near.length ? near : this.parkTrees;
+    const pool = good.length && this.loot !== 'camera' ? good : near.length ? near : this.parkTrees;
     this.target = pool[Math.floor(Math.random() * pool.length)];
   }
 
@@ -83,6 +92,7 @@ export class SquirrelHeist {
       const d = Math.hypot(dx, dy);
       const speed = dist < 7 ? 11 : 8.5; // walking (7.5) won't cut it; sprint (15) will
       if (d < 0.6) {
+        this.dust?.setPosition(this.x*S, this.y*S).setDepth(this.y*S-1);
         this.pause = 0.7 + Math.random() * 0.8; // pauses at the tree: your chance
         this.pickTarget();
       } else {
@@ -96,15 +106,25 @@ export class SquirrelHeist {
     this.img.setPosition(this.x * S, this.y * S - hop).setDepth(this.y * S);
     this.pods?.setPosition(this.x * S, this.y * S - 32 - hop).setDepth(this.y * S + 1);
 
+    this.dust?.setVisible(this.pause > .25 && this.t > .65).setScale(.33 + this.pause * .25);
+    this.glint?.setPosition(this.x*S+10, this.y*S-48-hop).setDepth(this.y*S+2).setScale(save.settings.reduceFlashing ? .14 : .15 + .09 * Math.sin(this.t*7));
+    const distance = Math.hypot(this.target[0]-this.x,this.target[1]-this.y);
+    const hint = this.pause > 0 ? 'Stopped! Catch it!' : distance < 6 ? 'Slowing at the tree…' : 'Sprint toward the arrow';
     const left = Math.max(0, LIMIT - this.t);
     this.scene.hud.setObjective(
-      `<div class="obj-title">🐿️ AirPod Heist</div><div>Catch the squirrel! It pauses at trees.</div><div class="obj-time">${Math.ceil(left)}s · ${Math.round(dist)}m away</div>`,
+      `<div class="obj-title">🐿️ AirPod Heist</div><div>${this.loot} · ${hint}</div><div class="obj-time">${Math.ceil(left)}s · ${Math.round(dist)}m away</div>`,
       left < 10,
     );
   }
 
+  cancel() {
+    if (this.active) this.cleanup();
+  }
+
   private cleanup() {
     this.active = false;
+    this.dust?.destroy(); this.glint?.destroy();
+    this.dust = this.glint = undefined;
     this.img?.destroy();
     this.pods?.destroy();
     this.img = undefined;
@@ -113,22 +133,25 @@ export class SquirrelHeist {
   }
 
   private async win() {
-    const time = this.t;
+    const time = this.t, loot = this.loot;
     this.cleanup();
+    finishActivity('squirrels');
     save.squirrel.heistWins += 1;
     save.squirrel.heistBest = save.squirrel.heistBest ? Math.min(save.squirrel.heistBest, time) : time;
-    addMoney(8);
+    const reward = save.squirrel.heistWins === 1 ? 8 : 4;
+    addMoney(reward);
     bumpFriend('ari');
     persist();
     this.scene.flashScreen(0x2a9d8f);
-    await say(ARI, `YOU GOT THEM?! In ${time.toFixed(1)} seconds?! Here, $8. And I'm never eating a granola bar near a tree again.`, ['No problem 😎']);
+    await say(ARI, `YOU GOT MY ${loot.toUpperCase()} BACK?! In ${time.toFixed(1)} seconds?! Here, $${reward}. And I'm never eating a granola bar near a tree again.`, ['No problem 😎']);
     endTalk();
   }
 
   private async lose() {
     this.cleanup();
+    finishActivity('squirrels');
     persist();
-    await say(ARI, 'It went up the tree. It has my AirPods. It is, as we speak, listening to my true-crime podcast.', ['Sorry, Ari...']);
+    await say(ARI, `It went up the tree. It has my ${this.loot}. I think it’s building a dorm room.`, ['Sorry, Ari...']);
     endTalk();
   }
 }

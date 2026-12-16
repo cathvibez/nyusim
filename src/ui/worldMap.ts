@@ -5,7 +5,7 @@ import { Pt } from '../world/geometry';
 import { el, uiRoot } from './dom';
 import { subwayUnlocked } from '../game/subway';
 
-export interface MapPin { label: string; pin: string; p: Pt; pulse?: boolean }
+export interface MapPin { label: string; pin: string; p: Pt; below?: boolean; pulse?: boolean }
 export interface WorldMapOpts {
   pins: MapPin[];
   player: Pt;
@@ -48,22 +48,21 @@ export function openWorldMap(o: WorldMapOpts) {
   const by0 = Math.max(0, Math.min(...pts.map((p) => p[1])) - pad), by1 = Math.min(MAP_H, Math.max(...pts.map((p) => p[1])) + pad);
 
   // view: screen = offset + meters * k. Starts fitted to the places; drag to pan, pinch / wheel / +− to zoom.
-  let k = 1, ox = 0, oy = 0, kMin = 1, kMax = 8, fitted = false;
+  let k = 1, ox = 0, oy = 0, kMin = 1, kMax = 8;
   const toScreen = (p: Pt): [number, number] => [ox + p[0] * k, oy + p[1] * k];
   const TOP = 64;
 
   const fit = () => {
     const w = root.clientWidth, h = root.clientHeight;
-    const contain = Math.min((w - 16) / (bx1 - bx0), (h - TOP - 12) / (by1 - by0));
+    // Reserve screen pixels for pin art even when a metre is smaller than a pixel.
+    const top = Math.max(TOP, title.offsetTop + title.offsetHeight + 8);
+    const contain = Math.max(0.1, Math.min((w - 44) / (bx1 - bx0), (h - top - 80) / (by1 - by0)));
     kMin = contain * 0.9;
     kMax = Math.max(contain * 5, 7);
-    // an upright phone would leave the map a thin strip: start bigger, centered on you, and let you drag
-    k = w < h ? Math.min(contain * 1.9, (h - TOP - 12) / (by1 - by0)) : contain;
-    const f = o.focus ? o.pins.find((p) => p.label === o.focus) : undefined;
-    if (f) k = Math.max(k, contain * 1.6);
-    const cx = f ? f.p[0] : w < h ? o.player[0] : (bx0 + bx1) / 2, cy = f ? f.p[1] : w < h ? o.player[1] : (by0 + by1) / 2;
-    ox = w / 2 - cx * k;
-    oy = TOP + (h - TOP) / 2 - cy * k;
+    const f = o.focus ? o.pins.find(p => p.label === o.focus) : undefined;
+    k = f ? contain * 1.6 : contain;
+    ox = w / 2 - (f ? f.p[0] : (bx0 + bx1) / 2) * k;
+    oy = top + (h - top) / 2 - (f ? f.p[1] : (by0 + by1) / 2) * k;
     clampView();
   };
 
@@ -89,7 +88,7 @@ export function openWorldMap(o: WorldMapOpts) {
     if (`${w}x${h}` !== size) {
       size = `${w}x${h}`;
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-      if (!fitted) { fit(); fitted = true; } else clampView();
+      fit();
     }
     const g = canvas.getContext('2d')!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -210,46 +209,81 @@ export function openWorldMap(o: WorldMapOpts) {
     g.font = '700 12px Fredoka Variable, system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('N', cx, cy + 12);
   };
 
-  const pinEls: HTMLElement[] = [];
+  // Keep buttons alive during drags so a moving map doesn't discard keyboard focus.
+  const pins = o.pins.map(p => {
+    const label = el('span', { text: p.label });
+    const button = el('button', { className: 'wm-pin', attrs: { 'aria-label': p.label },
+      onClick: e => { e.stopPropagation(); if (!o.locked) o.onPick(p); } }, [
+      p.pin.startsWith('emoji:') ? el('i', { className: 'wm-emoji', text: p.pin.slice(6) }) : el('img', { attrs: { src: `sprites/${p.pin}.png`, alt: '' } }),
+      label,
+    ]);
+    if (o.locked) button.classList.add('off');
+    if (p.pulse || p.label === o.focus) button.classList.add('pulse');
+    layer.append(button);
+    return { p, button, label };
+  });
+  const me = el('div', { className: 'wm-me' }, [el('span', { text: 'You' })]);
+  layer.append(me);
   const placePins = () => {
-    layer.replaceChildren();
-    pinEls.length = 0;
-    for (const p of o.pins) {
-      const [x, y] = toScreen(p.p);
-      const b = el('button', { className: 'wm-pin', attrs: { 'aria-label': p.label }, onClick: (e) => { e.stopPropagation(); if (!o.locked) o.onPick(p); } }, [
-        p.pin.startsWith('emoji:') ? el('i', { className: 'wm-emoji', text: p.pin.slice(6) }) : el('img', { attrs: { src: `sprites/${p.pin}.png`, alt: '' } }),
-        el('span', { text: p.label }),
-      ]);
-      if (o.locked) b.classList.add('off');
-      if (p.pulse || p.label === o.focus) b.classList.add('pulse');
-      b.style.left = `${x}px`; b.style.top = `${y}px`;
-      layer.append(b);
-      pinEls.push(b);
-    }
+    const w = root.clientWidth, h = root.clientHeight;
     const [px, py] = toScreen(o.player);
-    const me = el('div', { className: 'wm-me' }, [el('span', { text: 'You' })]);
     me.style.left = `${px}px`; me.style.top = `${py}px`;
-    layer.append(me);
-    // nudge labels that overlap a previous one below their dot instead
-    requestAnimationFrame(() => {
-      const placed: DOMRect[] = [];
-      for (const b of pinEls) {
-        const lab = b.querySelector('span')!;
-        let r = lab.getBoundingClientRect();
-        if (placed.some((q) => !(r.right < q.left || r.left > q.right || r.bottom < q.top || r.top > q.bottom))) {
-          b.classList.add('below');
-          r = lab.getBoundingClientRect();
+    const occupied = [title, close, zoomBtns, nycBtn].map(e =>
+      new DOMRect(e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight));
+    occupied.push(new DOMRect(px - 18, py - 10, 36, 46));
+    const free = (r: DOMRect) => r.left >= 4 && r.right <= w - 4 && r.top >= 4 && r.bottom <= h - 6 &&
+      !occupied.some(q => r.right + 3 > q.left && r.left < q.right + 3 && r.bottom + 3 > q.top && r.top < q.bottom + 3);
+    const g = canvas.getContext('2d')!;
+    g.strokeStyle = '#57068c'; g.fillStyle = '#57068c'; g.lineWidth = 1.5;
+    const visible = [];
+    for (const { p, button, label } of pins) {
+      const [x, y] = toScreen(p.p);
+      const outside = x < 0 || x > w || y < 0 || y > h;
+      button.hidden = outside;
+      if (outside) continue;
+      let left = Math.max(4, Math.min(w - 34, x - 15));
+      let top = Math.max(4, Math.min(h - 36, y - 30));
+      // Separate adjacent destinations such as Kimmel and the ID desk at low zoom.
+      let distance = free(new DOMRect(left, top, 30, 30)) ? 0 : Infinity, offsetX = 0, offsetY = 0;
+      for (let dy = -36; dy <= 36 && distance !== 0; dy += 6) {
+        for (let dx = -36; dx <= 36; dx += 6) {
+          const d = dx * dx + dy * dy;
+          if (d >= distance || !free(new DOMRect(left + dx, top + dy, 30, 30))) continue;
+          distance = d; offsetX = dx; offsetY = dy;
         }
-        // keep labels inside the screen, but only for pins that are on screen (dragged-away ones go with the map)
-        const vw = root.clientWidth, dot = b.getBoundingClientRect();
-        const onScreen = dot.left + dot.width / 2 > 0 && dot.left + dot.width / 2 < vw;
-        lab.style.transform = '';
-        if (!onScreen) { placed.push(r); continue; }
-        if (r.left < 14) lab.style.transform = `translateX(${14 - r.left}px)`;
-        else if (r.right > vw - 14) lab.style.transform = `translateX(${vw - 14 - r.right}px)`;
-        placed.push(lab.getBoundingClientRect());
       }
-    });
+      left += offsetX; top += offsetY;
+      if (offsetX || offsetY) {
+        // Preserve the actual street location when two icons need separating.
+        g.beginPath(); g.moveTo(x, y); g.lineTo(left + 15, top + 15); g.stroke();
+        g.beginPath(); g.arc(x, y, 3, 0, 2 * Math.PI); g.fill();
+      }
+      occupied.push(new DOMRect(left, top, 30, 30));
+      button.style.left = `${left}px`; button.style.top = `${top}px`;
+      visible.push({ p, label, left, top });
+    }
+    // Prefer attached labels. Route crowded labels to the nearest available space.
+    // Edge pins have fewer options, so place their captions first.
+    visible.sort((a, b) => Math.abs(b.left + 15 - w / 2) - Math.abs(a.left + 15 - w / 2));
+    for (const { p, label, left, top } of visible) {
+      const lw = label.offsetWidth, lh = label.offsetHeight;
+      const x = left + 15, y = top + 15;
+      let best = Infinity, tx = 0, ty = 0;
+      for (let row = -7; row <= 7; row++) {
+        const dy = row === 0 ? -lh / 2 : row < 0 ? -19 + row * (lh + 4) : 19 + (row - 1) * (lh + 4);
+        for (const dx of [-lw / 2, -lw + 15, -15, -lw - 19, 19, -lw - 50, 50, -lw - 85, 85]) {
+          const lx = Math.min(w - lw - 7, Math.max(7, x + dx));
+          const score = Math.hypot(lx + lw / 2 - x, dy + lh / 2) + ((row > 0) === !!p.below ? 0 : 5);
+          if (score >= best || !free(new DOMRect(lx, y + dy, lw, lh))) continue;
+          best = score; tx = lx; ty = y + dy;
+        }
+      }
+      label.style.visibility = best === Infinity ? 'hidden' : '';
+      if (best === Infinity) continue;
+      label.style.left = `${tx - left}px`; label.style.top = `${ty - top}px`;
+      occupied.push(new DOMRect(tx, ty, lw, lh));
+      g.beginPath(); g.moveTo(x, y); g.lineTo(tx + lw / 2, ty + lh / 2); g.stroke();
+    }
   };
 
   const ro = new ResizeObserver(() => schedule());

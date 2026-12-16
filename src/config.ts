@@ -16,8 +16,11 @@ export const REAL_RUN_SPEED = 3;
 export const BIKE_SPEED = 5; // Citi Bike, about 18 km/h
 export const PLAYER_RADIUS = 0.38; // m
 
-/** Game seconds per real second. Walking 4.2 m/s on screen ~= a real 1.4 m/s walk. */
-export const TIME_SCALE = 3;
+/** Exploration only. Travel and activities charge their own game minutes. */
+export const MORNING = 8 * 60;
+export const MIDNIGHT = 24 * 60;
+export const REAL_MINUTES_PER_DAY = 25;
+export const TIME_SCALE = (MIDNIGHT - MORNING) / REAL_MINUTES_PER_DAY;
 
 export const INTERACT_RANGE = 2.2; // m
 

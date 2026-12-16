@@ -3,10 +3,11 @@
 // Three times, the famous opening line comes around, and the player plays it on an on-screen piano,
 // in sync with the record: notes fall onto the exact key, with the computer key printed on every piano key.
 // Misses never stop the music.
+import { finishActivity, minutes, bedtime } from '../../game/activities';
 import { save, addMoney, persist, bumpFriend } from '../../game/state';
-import { el, isTouch } from '../../ui/dom';
+import { el } from '../../ui/dom';
 import { Band } from './jazzHands';
-import { KEY_OF, NAME, WHITE, isBlack, buildPiano, midiFromKey } from './keyboard';
+import { NAME, WHITE, isBlack, buildPiano, midiFromKey } from './keyboard';
 
 /** The real record: Paul Whiteman's Concert Orchestra with George Gershwin at the piano, Victor, June 10 1924.
  *  Public domain (US sound recording published 1924). Digitized by the Library of Congress National Jukebox.
@@ -235,7 +236,7 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
     // the guide: the next note to play, spelled out
     const next = targets.find((n) => !n.res && n.t > now - GOOD);
     if (next && next.t - now < FALL) {
-      guide.innerHTML = isTouch() ? `Next: <b>${NAME(next.midi)}</b>` : `Next: <kbd>${KEY_OF(next.midi)}</kbd> <b>${NAME(next.midi)}</b>${next.midi < 72 ? ' <small>(hold Shift)</small>' : ''}`;
+      guide.innerHTML = `Next · <b>${NAME(next.midi)}</b>`;
       guide.classList.add('show');
       parts.querySelectorAll('span').forEach((s, i) => s.classList.toggle('current', i === next.part));
     } else {
@@ -281,12 +282,12 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
       c.roundRect(g.x - bw / 2, y - len, bw, len, 8);
       c.fill();
       if (black) { c.strokeStyle = '#2e2346'; c.lineWidth = 2; c.stroke(); }
-      if (!isTouch()) {
+      {
         c.fillStyle = '#2e2346';
         c.font = '700 13px Fredoka Variable, system-ui';
         c.textAlign = 'center';
         c.textBaseline = 'bottom';
-        c.fillText(KEY_OF(n.midi), g.x, y - 4);
+        c.fillText(NAME(n.midi), g.x, y - 4);
       }
       c.globalAlpha = 1;
     }
@@ -302,6 +303,7 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
     const acc = hits / targets.length;
     const grade = perfectCombos === 3 ? 'S' : acc > 0.85 ? 'A' : acc > 0.65 ? 'B' : acc > 0.4 ? 'C' : 'D';
     const tips = Math.round(acc * 12 + perfectCombos * 2);
+    finishActivity('piano');
     addMoney(tips);
     save.piano.runs += 1;
     save.piano.songs = { ...save.piano.songs, opening: Math.max(save.piano.songs?.opening ?? 0, Math.round(score)) };
@@ -326,7 +328,7 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
       ]),
       el('p', { className: 'fine', text: `The Big Opening · best score: ${save.piano.songs?.opening ?? 0}` }),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', text: 'Play it again', onClick: begin }),
+        el('button', { className: 'primary', attrs: bedtime() ? { disabled: '' } : undefined, text: 'Play it again', onClick: begin }),
         el('button', { text: 'Pick another song', onClick: () => { stopAll(); onBack(); } }),
       ]),
     );
@@ -345,14 +347,14 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
       el('h2', { text: '🎆 The Big Opening' }),
       el('p', { html: '<b>Piano Guy:</b> "This is the real record. June 1924: Gershwin himself at the piano, with Paul Whiteman’s orchestra. Three times the famous line comes around: <b>the run</b>, <b>the wobble</b>, <b>the fall</b>, <b>the drop</b>. When it lights up, you play along."' }),
       el('ul', { className: 'lr-rules' }, [
-        el('li', { html: isTouch() ? 'Notes fall onto the piano key to tap.' : 'Notes fall onto the piano key to press. Each key shows its keyboard letter: white keys <kbd>A</kbd>–<kbd>K</kbd>, black keys <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd>. <b>Hold <kbd>Shift</kbd></b> for the low keys marked ⇧.' }),
+        el('li', { text: 'Follow the notes down to the glowing keys.' }),
         el('li', { html: 'First the clarinet plays it. Then Gershwin answers twice, each time a step lower.' }),
         el('li', { html: 'It’s a live performance from 1924, so the tempo breathes. Follow the falling notes, not a beat. Misses never stop the music.' }),
       ]),
       el('div', { className: 'bo-preview' }, [piano()]),
       el('p', { className: 'fine', text: 'Recording: Paul Whiteman Concert Orchestra with George Gershwin, Victor 55225, 1924. Public domain; digitized by the Library of Congress National Jukebox.' }),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', text: 'Start the show ▶', onClick: () => { void fetchRecord().catch(() => {}); begin(); } }),
+        el('button', { className: 'primary', text: `Start the show · ${minutes.piano} min`, onClick: () => { void fetchRecord().catch(() => {}); begin(); } }),
         el('button', { text: 'Back', onClick: () => { stopAll(); onBack(); } }),
       ]),
     );

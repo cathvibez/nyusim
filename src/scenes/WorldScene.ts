@@ -2,6 +2,9 @@ import Phaser from 'phaser';
 import { bootProgress } from '../ui/boot';
 import { BIKE_SPEED, REAL_WALK_SPEED, REAL_RUN_SPEED, S, WALK_SPEED, SPRINT_SPEED, PLAYER_RADIUS, INTERACT_RANGE, TIME_SCALE, COLORS, CHAR_SCALE } from '../config';
 import { MapRenderer, BenchSpot } from '../world/mapRenderer';
+import { classicEntrance } from '../world/classicStreet';
+import { CaptionLayout } from '../world/captions';
+import { campusEntranceAt } from '../world/campusArt';
 import { WorldViews, initialView, type Direction } from '../world/worldView';
 import { Character, Look } from '../world/character';
 import { preloadSprites, postprocessSprites, STUDENT_SHEETS } from '../world/sprites';
@@ -12,13 +15,16 @@ import {
 } from '../world/mapData';
 import { Pt, centroid } from '../world/geometry';
 import { npcDefs, NpcDef, GameHooks, STUDENT_LOOKS, STUDENT_BARKS } from '../content/npcs';
-import { session, save, persist, emit, Settings } from '../game/state';
+import { session, save, advanceMinutes, persist, emit, Settings } from '../game/state';
+import { chooseWait, waitOptions } from '../ui/dayCycle';
 import { Hud } from '../ui/hud';
 import { openPhone } from '../ui/phone';
 import { checkReminders } from '../game/reminders';
 import { checkContactTexts, spotsRevealed } from '../game/contacts';
 import { hasPhoto } from '../content/photos';
-import { initDays, checkDay, daysOn, setStoryFlag, lunchRushLocked } from '../game/days';
+import { morningWindow } from '../ui/morning';
+import { sideByNpc } from '../content/days';
+import { nextGoal, initDays, checkDay, daysOn, setStoryFlag, lunchRushLocked } from '../game/days';
 import { toast, uiRoot, isTouch, modal, el } from '../ui/dom';
 import { openWorldMap } from '../ui/worldMap';
 import { findPath } from '../world/pathfind';
@@ -55,6 +61,7 @@ export interface Npc {
   barkCd: number;
   chaseCd: number;
   prop?: Phaser.GameObjects.Image;
+  sign?: Phaser.GameObjects.Text;
   badge?: Phaser.GameObjects.Text;
   temp?: boolean;
 }
@@ -100,6 +107,7 @@ export class WorldScene extends Phaser.Scene {
   flash!: Phaser.GameObjects.Rectangle;
   cart!: Phaser.GameObjects.Image;
   private views!: WorldViews;
+  windowView = false;
   private firstFrame = true;
   private modalOpen = false;
   hooks!: GameHooks;
@@ -127,7 +135,7 @@ export class WorldScene extends Phaser.Scene {
     this.map.build();
 
     this.hooks = {
-      openChess: (id) => this.runModal((done) => openChess(id, done)),
+      openChess: (id, mode) => this.runModal((done) => openChess(id, done, mode)),
       openAlbert: () => this.runModal((done) => openAlbert(done)),
       openLunchRush: () => this.runModal((done) => openLunchRush(done)),
       openJazzHands: () => this.runModal((done) => openJazzHands(done)),
@@ -152,10 +160,10 @@ export class WorldScene extends Phaser.Scene {
 
     let start: Pt = [fountain[0] - 2, fountain[1] + 17];
     const spot = save.spot;
+    if (spot && Number.isFinite(spot.clock)) session.clock = spot.clock;
     if (spot && Number.isFinite(spot.x) && Number.isFinite(spot.y) && spot.x > 0 && spot.x < MAP_W && spot.y > 0 && spot.y < MAP_H
       && !collision.hitsCircle(spot.x, spot.y, PLAYER_RADIUS)) {
       start = [spot.x, spot.y];
-      if (Number.isFinite(spot.clock)) session.clock = spot.clock;
     }
     this.player = new Character(this, 'player', PLAYER_LOOK, start[0], start[1], undefined, { kind: 'sheet', key: 'student' });
     this.ambient = new Ambient(this);
@@ -186,11 +194,13 @@ export class WorldScene extends Phaser.Scene {
     this.flash = this.add.rectangle(0, 0, 10, 10, 0xff0000, 0).setScrollFactor(0).setOrigin(0).setDepth(1e8);
 
     this.hud = new Hud({
+      onWait: () => this.waitOnBench(),
       onAction: () => this.interact(),
       onPhone: () => this.phone(),
       onZoom: (d) => this.zoom(d),
       onPause: () => this.pause(),
       onMap: () => this.toggleOverview(),
+      onGoal: pin => this.showOnMap(pin),
       onView: (view) => void this.views.select(view),
     });
     this.views = new WorldViews(this);
@@ -200,6 +210,7 @@ export class WorldScene extends Phaser.Scene {
 
     const kb = this.input.keyboard!;
     this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SHIFT,E,P,M,ESC') as Record<string, Phaser.Input.Keyboard.Key>;
+    kb.on('keydown-T', () => this.waitOnBench());
     kb.on('keydown-E', () => this.interact());
     kb.on('keydown-SPACE', () => this.interact());
     kb.on('keydown-P', () => this.phone());
@@ -221,7 +232,28 @@ export class WorldScene extends Phaser.Scene {
     this.time.addEvent({ delay: 4000, loop: true, callback: () => this.rememberSpot() });
     const onHide = () => { this.rememberSpot(); persist(); };
     window.addEventListener('pagehide', onHide);
-    initDays({ teleport: (p) => this.teleportPlayer(p), rememberSpot: () => this.rememberSpot() });
+    this.rememberSpot();
+    initDays({
+      revealMorning: async () => {
+        this.hud.setVisible(false);
+        try {
+          await morningWindow(() => this.views.select('perspective'), active => { this.windowView = active; });
+        }
+        finally {
+          this.input.keyboard?.resetKeys();
+          this.hud.setVisible(true);
+          this.hud.refresh();
+        }
+      },
+      wakeUp: () => {
+        this.heist.cancel();
+        this.teleportPlayer(this.freeSpotNear(this.anchors().goddard, this.pathFree()));
+        this.input.keyboard?.resetKeys();
+        this.hud.stick.x = this.hud.stick.y = 0;
+      },
+      teleport: p => this.teleportPlayer(p),
+      rememberSpot: () => this.rememberSpot(),
+    });
     document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && onHide());
   }
 
@@ -305,6 +337,7 @@ export class WorldScene extends Phaser.Scene {
       if (y < top || y > n.ch.y + 0.6 || Math.abs(x - n.ch.x) > 1.1) continue;
       const d = Math.hypot(x - n.ch.x, y - (n.ch.y - h / 2));
       if (d < bd) { bd = d; best = n; }
+
     }
     return best;
   }
@@ -384,7 +417,7 @@ export class WorldScene extends Phaser.Scene {
     const ff = this.walk?.ff;
     if (!ff) return;
     const due = ff.minutes * Phaser.Math.Clamp(frac, 0, 1);
-    if (due > ff.charged) { session.clock += due - ff.charged; ff.charged = due; }
+    if (due > ff.charged) { advanceMinutes(due - ff.charged); ff.charged = due; }
   }
 
   /** "Walk there" from the map: walk the real route at fast-forward (about 4x, never more than
@@ -522,14 +555,14 @@ export class WorldScene extends Phaser.Scene {
         this.add.ellipse(X, Y - 1, 46, 12, 0x000000, 0.18).setDepth(Y - 1);
         const g = this.add.image(X, Y + 4, 'prop_bobst_computer').setOrigin(0.5, 1).setScale(0.62).setDepth(Y);
         npc.prop = g;
-        this.add.text(X, Y - 36, 'ALBERT', { fontFamily: 'Fredoka Variable, sans-serif', fontSize: '12px', color: '#fff', backgroundColor: '#57068c', padding: { x: 4, y: 1 }, fontStyle: '700' })
+        npc.sign = this.add.text(X, Y - 36, 'ALBERT', { fontFamily: 'Fredoka Variable, sans-serif', fontSize: '12px', color: '#fff', backgroundColor: '#57068c', padding: { x: 4, y: 1 }, fontStyle: '700' })
           .setOrigin(0.5, 1).setDepth(1e6);
       }
       if (def.prop === 'desk') {
         ch.setVisible(false);
         const X = x * S, Y = y * S;
         this.add.ellipse(X, Y - 2, 40, 12, 0x57068c, 0.22).setDepth(Y - 1); // doormat
-        this.add.text(X, Y - 18, def.sign ?? '', { fontFamily: 'Fredoka Variable, sans-serif', fontSize: '12px', color: '#fff', backgroundColor: '#57068c', padding: { x: 4, y: 1 }, fontStyle: '700' })
+        npc.sign = this.add.text(X, Y - 18, def.sign ?? '', { fontFamily: 'Fredoka Variable, sans-serif', fontSize: '12px', color: '#fff', backgroundColor: '#57068c', padding: { x: 4, y: 1 }, fontStyle: '700' })
           .setOrigin(0.5, 1).setDepth(1e6);
       }
       this.npcs.push(npc);
@@ -539,53 +572,17 @@ export class WorldScene extends Phaser.Scene {
   /** Drawn props: the subway entrance (green globes, railings, sign) and the Arch photo spot. */
   private drawProp(kind: 'subway' | 'photo', X: number, Y: number): Phaser.GameObjects.Image {
     const key = `prop_drawn_${kind}`;
-    if (!this.textures.exists(key)) {
+    if (kind === 'subway') classicEntrance(this, key);
+    else if (!this.textures.exists(key)) {
       const g = this.make.graphics({ x: 0, y: 0 }, false);
-      if (kind === 'subway') {
-        // 80 x 70: railings around a stairwell, two green globe lamps, the station sign on top
-        g.fillStyle(0x000000, 0.18).fillEllipse(40, 66, 78, 10);
-        g.fillStyle(0x3b3b3b).fillRect(8, 36, 64, 28);
-        g.fillStyle(0x5a5a5a); for (let i = 0; i < 6; i++) g.fillRect(12, 40 + i * 4, 56, 2);
-        g.lineStyle(3, 0x1f5f3a).strokeRect(8, 34, 64, 30);
-        g.fillStyle(0x1f5f3a).fillRect(6, 20, 3, 44).fillRect(71, 20, 3, 44);
-        g.fillStyle(0x7ee081).fillCircle(7, 17, 6).fillCircle(72, 17, 6);
-        g.lineStyle(1.5, 0x1f5f3a).strokeCircle(7, 17, 6).strokeCircle(72, 17, 6);
-        g.fillStyle(0x111111).fillRect(14, 2, 52, 14);
-      } else {
-        // 34 x 46: a little sign on a post with a camera
-        g.fillStyle(0x000000, 0.18).fillEllipse(17, 43, 26, 6);
-        g.fillStyle(0x6b4f3a).fillRect(15, 18, 4, 26);
-        g.fillStyle(0xfff8e6).fillRoundedRect(2, 2, 30, 20, 4);
-        g.lineStyle(2, 0x4a3524).strokeRoundedRect(2, 2, 30, 20, 4);
-        g.fillStyle(0x2e2a3a).fillRoundedRect(9, 7, 16, 11, 2);
-        g.fillStyle(0xffd166).fillCircle(17, 12.5, 3.5);
-      }
-      if (kind === 'subway') {
-        // Classic keeps its illustrated sign. The 2.5D entrance uses the same anchor.
-        const sign = this.textures.createCanvas(key, 80, 80)!;
-        const ctx = sign.getContext();
-        const stairs = document.createElement('canvas');
-        stairs.width = 80;
-        stairs.height = 70;
-        g.generateTexture(stairs, 80, 70);
-        ctx.drawImage(stairs, 0, 10);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#fff';
-        ctx.font = 'bold 10px Helvetica, Arial, sans-serif';
-        ctx.fillText('W 4 St', 40, 19);
-        ctx.font = 'bold 6px Helvetica, Arial, sans-serif';
-        [...'ACEBDFM'].forEach((line, i) => {
-          const x = 16 + 8 * i;
-          ctx.fillStyle = i < 3 ? '#0039a6' : '#ff6319';
-          ctx.beginPath();
-          ctx.arc(x, 6, 3.6, 0, 2 * Math.PI);
-          ctx.fill();
-          ctx.fillStyle = '#fff';
-          ctx.fillText(line, x, 6);
-        });
-        sign.refresh();
-      } else g.generateTexture(key, 34, 46);
+      // 34 x 46: a little sign on a post with a camera
+      g.fillStyle(0x000000, 0.18).fillEllipse(17, 43, 26, 6);
+      g.fillStyle(0x6b4f3a).fillRect(15, 18, 4, 26);
+      g.fillStyle(0xfff8e6).fillRoundedRect(2, 2, 30, 20, 4);
+      g.lineStyle(2, 0x4a3524).strokeRoundedRect(2, 2, 30, 20, 4);
+      g.fillStyle(0x2e2a3a).fillRoundedRect(9, 7, 16, 11, 2);
+      g.fillStyle(0xffd166).fillCircle(17, 12.5, 3.5);
+      g.generateTexture(key, 34, 46);
       g.destroy();
     }
     return this.add.image(X, Y + 6, key).setOrigin(0.5, 1).setDepth(Y);
@@ -644,12 +641,11 @@ export class WorldScene extends Phaser.Scene {
   // ---------------------------------------------------------------- loop
   update(_t: number, dms: number) {
     const dt = Math.min(dms / 1000, 0.05);
-    if (!session.busy) {
+    if (!session.busy && !this.overview) {
       const ff = this.walk?.ff;
-      if (!ff) session.clock += (dt * TIME_SCALE) / 60;
+      if (!ff && !this.heist.active) advanceMinutes(Math.min(dms, 250) * TIME_SCALE / 60000);
       checkReminders();
       checkContactTexts();
-      checkDay();
       this.storyTriggers();
       if (ff) this.fastForwardStep(dt, ff);
       else this.movePlayer(dt);
@@ -662,12 +658,14 @@ export class WorldScene extends Phaser.Scene {
     this.ambient.update(dt, this.player);
     this.updateInteractPrompt();
     this.race.update(dt);
-    if (!session.busy) this.heist.update(dt);
+    if (!session.busy && !this.overview) this.heist.update(dt);
+    if (!session.busy && !this.overview && !this.walk?.ff && !this.heist.active) checkDay();
+    this.hud.setWaiting(!!this.sitting && !session.busy && !this.overview && !this.heist.active && waitOptions().length > 0);
     this.updateBadges();
     this.smoothZoom(dms);
     const urgent = this.race.targetPoint() ?? this.heist.targetPoint();
     const target = urgent ?? this.questTarget();
-    const direction = target && { target, urgent: !!urgent };
+    const direction = target && { target, urgent: !!urgent, main: !urgent && !!nextGoal() };
     if (this.views.active) {
       // The DOM mini-games handle their own animation and input. Leave the
       // last park frame behind them without competing for the GPU.
@@ -676,6 +674,7 @@ export class WorldScene extends Phaser.Scene {
         catch (error) { this.views.fallback(error); }
       }
     } else {
+      this.layoutCaptions();
       this.updateOcclusion();
       this.drawArrow(direction);
       this.drawLocator();
@@ -787,11 +786,13 @@ export class WorldScene extends Phaser.Scene {
 
   private updateNpcs(dt: number) {
     const p = this.player;
+    let speaking = !!p.bubble || this.npcs.some(n => n.ch.bubble);
     for (const n of this.npcs) {
       const { def, ch } = n;
       const dist = Math.hypot(ch.x - p.x, ch.y - p.y);
       n.barkCd -= dt;
-      if (def.barks && n.barkCd <= 0 && dist < 5 && !session.busy) {
+      if (!speaking && def.barks && n.barkCd <= 0 && dist < 5 && !session.busy) {
+        speaking = true;
         ch.say(def.barks[Math.floor(Math.random() * def.barks.length)]);
         n.barkCd = 10 + Math.random() * 12;
       }
@@ -852,6 +853,7 @@ export class WorldScene extends Phaser.Scene {
       const behind = py < s.depth && px > s.rect.x - 6 && px < s.rect.right + 6 && headY < s.rect.bottom && py > s.rect.y;
       const target = behind ? 0.28 : 1;
       s.g.alpha += (target - s.g.alpha) * 0.2;
+      if (s.shops) for (const shop of s.shops) shop.alpha = s.g.alpha;
       if (s.label) s.label.alpha = s.g.alpha;
     }
     for (const t of this.map.treeSprites) {
@@ -859,6 +861,36 @@ export class WorldScene extends Phaser.Scene {
       const behind = py < t.y && py > top + 8 && Math.abs(px - t.x) < t.r * 0.8;
       const target = behind ? 0.35 : t.coversNpc ? 0.55 : 1;
       t.canopy.alpha += (target - t.canopy.alpha) * 0.2;
+    }
+  }
+
+  private captions = new CaptionLayout();
+
+  private layoutCaptions() {
+    const layout = this.captions;
+    layout.reset();
+    const speech = this.player.bubble;
+    if (speech) layout.place(speech.x, speech.y, speech.displayWidth, speech.displayHeight, 0);
+    // Character.sync and updateBadges restore the anchors each frame.
+    for (const n of this.npcs) {
+      const sign = n.sign;
+      if (sign) layout.place(sign.x, sign.y, sign.displayWidth, sign.displayHeight, 0);
+    }
+    for (const speaking of [true, false]) {
+      for (const { ch, badge } of this.npcs) {
+        if (!!ch.bubble !== speaking || (!ch.bubble && !ch.tag && !badge)) continue;
+        const labels = [ch.tag, ch.bubble, badge].filter((t): t is Phaser.GameObjects.Text => !!t?.visible);
+        if (!labels.length) continue;
+        let bottom = labels[0].y;
+        const width = Math.max(...labels.map(t => t.displayWidth));
+        const height = labels.reduce((sum, t) => sum + t.displayHeight + 3, -3);
+        const y = layout.place(labels[0].x, bottom, width, height, speaking ? 140 : 54);
+        if (y !== null) bottom = y;
+        for (const t of labels) {
+          t.setAlpha(y === null ? 0 : 1).setY(bottom);
+          bottom -= t.displayHeight + 3;
+        }
+      }
     }
   }
 
@@ -885,12 +917,22 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     let best: Npc | null = null;
+    let stairs: Npc | null = null;
     let bd = INTERACT_RANGE;
     for (const n of this.npcs) {
       if (!n.def.talk) continue;
       const d = Math.hypot(n.ch.x - this.player.x, n.ch.y - this.player.y);
       if (d < bd) { bd = d; best = n; }
+      // Cover both ends of the W 4 St threshold and the sidewalk in front.
+      if (n.def.prop === 'subway') {
+        const depth = this.player.y - n.ch.y;
+        if (depth >= 0 && depth <= 3.5 && Math.abs(this.player.x - n.ch.x) <= 3.4) stairs = n;
+      }
     }
+    // A close conversation takes priority over the wider building approach.
+    const entrance = campusEntranceAt(this.player.x, this.player.y);
+    if (!best && entrance) best = this.npcs.find(n => n.def.id === entrance.host) ?? null;
+    best ??= stairs;
     this.nearest = best;
     let bestBench: BenchSpot | null = null;
     let bbd = 2.3;
@@ -903,7 +945,9 @@ export class WorldScene extends Phaser.Scene {
     this.nearestBench = bestBench;
     const r = this.race.promptOverride();
     if (r) { this.hud.setPrompt(r); return; }
-    if (best) {
+    if (entrance && best?.def.id === entrance.host) {
+      this.hud.setPrompt(`Enter ${entrance.name}`);
+    } else if (best) {
       this.hud.setPrompt(best.def.prop ? `${best.def.verb ?? 'Use'} ${best.def.name}` : `Talk to ${best.def.name}`);
     } else if (bestBench) {
       this.hud.setPrompt('Sit on bench');
@@ -912,7 +956,7 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  /** Orientation Week (behind ?dayretry): the orientation leader greets you; reaching Silver counts as finding it. */
+  /** Retain the original Jess and Silver encounters for orientation preview saves. */
   private storyTriggers() {
     if (!daysOn() || session.busy) return;
     const a = (this.anchorCache ??= this.anchors());
@@ -925,7 +969,7 @@ export class WorldScene extends Phaser.Scene {
         return;
       }
     }
-    if (!save.flags.foundSilver && Math.hypot(a.silverGuard[0] - px, a.silverGuard[1] - py) < 6) {
+    if (!save.flags.story && !save.flags.foundSilver && Math.hypot(a.silverGuard[0] - px, a.silverGuard[1] - py) < 6) {
       setStoryFlag('foundSilver');
       toast('🏛️ Found Silver. So that\'s what "SILV" means.', 'good', 3600);
     }
@@ -940,12 +984,33 @@ export class WorldScene extends Phaser.Scene {
       n.ch.facing = this.player.x < n.ch.x ? -1 : 1;
       this.player.face(n.ch.x - this.player.x, n.ch.y - this.player.y);
       this.player.moving = false;
+      const side = sideByNpc[n.def.id];
+      if (daysOn() && side && !(side === 'lunchrush' && lunchRushLocked())) setStoryFlag('met_' + side);
       n.def.talk(this.hooks);
       return;
     }
     if (this.nearestBench) {
       this.sitOnBench(this.nearestBench);
     }
+  }
+
+  private waitOnBench() {
+    if (!this.sitting || session.busy || this.overview || this.heist.active || !waitOptions().length) return;
+    session.busy = true;
+    chooseWait(target => {
+      const finish = () => {
+        session.busy = false;
+        this.input.keyboard?.resetKeys();
+        this.rememberSpot();
+      };
+      if (!target) { finish(); return; }
+      this.tweens.addCounter({
+        from: session.clock, to: target, duration: save.settings.reduceFlashing ? 1 : 2200,
+        ease: 'Sine.easeInOut',
+        onUpdate: tween => { session.clock = tween.getValue() ?? target; },
+        onComplete: () => { session.clock = target; finish(); },
+      });
+    });
   }
 
   private sitOnBench(bench: BenchSpot) {
@@ -991,6 +1056,18 @@ export class WorldScene extends Phaser.Scene {
   /** Side quest guidance: Piano 101 at Pless, then back to the piano to practice. */
   private questTarget(): Pt | null {
     if (session.busy || this.overview) return null;
+    const goal = nextGoal();
+    if (goal) {
+      const a = (this.anchorCache ??= this.anchors());
+      switch (goal.id) {
+        case 'nyu_id': return a.idDesk;
+        case 'lunch': return a.halalCart;
+        case 'albert': return a.bobst;
+        case 'checkin': case 'sleep': return a.goddard;
+        case 'silver': return a.silverGuard;
+        default: return a.subway;
+      }
+    }
     const step = questStep();
     if (step !== 'class' && step !== 'practice') return null;
     const a = (this.anchorCache ??= this.anchors());
@@ -1007,7 +1084,7 @@ export class WorldScene extends Phaser.Scene {
     if (d < 60) return;
     const r = 1.6 * CHAR_SCALE * S;
     const ax = px + Math.cos(ang) * r, ay = py + Math.sin(ang) * r;
-    this.arrow.fillStyle(urgent ? 0xe63946 : 0x8900e1, urgent ? 0.95 : 0.8); // red = timed, violet = side quest
+    this.arrow.fillStyle(urgent ? 0xe63946 : direction.main ? 0xffb825 : 0x8900e1, urgent ? 0.95 : 0.8); // red = timed, violet = side quest
     this.arrow.fillTriangle(
       ax + Math.cos(ang) * 14, ay + Math.sin(ang) * 14,
       ax + Math.cos(ang + 2.4) * 10, ay + Math.sin(ang + 2.4) * 10,
@@ -1223,11 +1300,12 @@ export class WorldScene extends Phaser.Scene {
       { label: 'Arch · Look-alikes', pin: 'pin_arch', p: [a.arch[0], a.arch[1] + 8] },
       { label: 'Silver', pin: 'pin_silver', p: a.silverGuard },
       { label: 'Bobst', pin: 'pin_bobst', p: a.bobst },
-      { label: 'Kimmel', pin: 'pin_kimmel', p: a.kimmel, below: true },
-      { label: 'W 4 St station', pin: 'emoji:🚇', p: [a.subway[0], a.subway[1] + 1.5], pulse: !sub().visited },
+      { label: 'Kimmel', pin: 'pin_kimmel', p: daysOn() ? a.kimmel : a.idDesk, below: true },
+      { label: 'W 4 St station', pin: 'emoji:🚇', p: [a.subway[0], a.subway[1] + 1.5], pulse: (!save.flags.story || save.flags.firstClass) && !sub().visited },
       // Tourist Dad's list marks the Arch photo spot once you have his number
       ...(spotsRevealed() && !hasPhoto('arch') ? [{ label: 'Arch photo spot', pin: 'emoji:📸', p: a.archPhoto, below: true }] : []),
-      ...(daysOn() ? [{ label: 'Goddard (your dorm)', pin: 'emoji:🛏️', p: a.goddard }, { label: 'NYU ID desk', pin: 'emoji:🪪', p: a.idDesk, below: true }] : []),
+      { label: 'Goddard Hall', pin: 'emoji:🛏️', p: a.goddard },
+      ...(daysOn() ? [{ label: 'NYU ID desk', pin: 'emoji:🪪', p: a.idDesk, below: true }] : []),
     ];
   }
 
@@ -1266,7 +1344,7 @@ export class WorldScene extends Phaser.Scene {
       cam.setZoom(this.zoomLevel);
       this.teleportPlayer(dest);
       cam.startFollow(this.player.sprite, true, 0.12, 0.12, 0, 20);
-      session.clock += minutes;
+      advanceMinutes(minutes);
       cam.fadeIn(fadeMs + 40, 46, 42, 58);
       session.busy = false;
       this.traveling = false;
@@ -1280,7 +1358,7 @@ export class WorldScene extends Phaser.Scene {
     openPhone({
       albert: () => this.hooks.openAlbert(),
       race: () => this.hooks.startRace(),
-      map: () => this.toggleOverview(),
+      map: pin => pin ? this.showOnMap(pin) : this.toggleOverview(),
     });
   }
 

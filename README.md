@@ -2,16 +2,22 @@
 
 [Play the published game](https://cathvibez.github.io/nyusim/) · [Run locally](#run-locally) · [Art gallery](docs/concepts/README.md) · [Documentation](docs/README.md)
 
+New students start in Classic. Follow the gold star or Phone → To-do through move-in, sleep at Goddard, then attend your first class at Silver to discover the Brooklyn photo trip. See the [playtest route](docs/world-progression.md). Existing saves keep free roam.
+
 It's orientation week. You're standing by the Washington Square Park fountain with $40 in your pocket. Run to class, work a lunch shift at Sami's cart, or risk five bucks against Teddy at the chess tables.
 
 ![The playable 2.5D view from the fountain toward Washington Square Arch](docs/concepts/game-2.5d.jpg)
 
 ## Explore the Square
 
-Use **Classic / 2.5D** at the top of the screen to change views, even while walking or sitting on a bench. Both views share your route, wallet, clock and progress. The game remembers your choice in this browser.
+After the first morning, use **Classic / 2.5D** at the top of the screen to change views, even while walking or sitting on a bench. Both views share your route, wallet, clock and progress. The game remembers your choice in this browser.
 
 - **Classic** starts new players on the original illustrated map.
 - **2.5D** puts the same pixel characters in a Three.js park. The camera follows your student at a fixed angle facing north. Shadows move as the day passes, and the lamps switch on at dusk. If WebGL 2 is unavailable, play continues in Classic.
+
+In 2.5D, stop near Goddard Hall, Silver, Kimmel or Bobst and choose **View** followed by the building name. The camera looks across the street from the park. Zoom in for a closer look. Start walking or choose **Back to park** to return to the north-facing camera.
+
+In either view, walk along the sidewalk near a campus entrance. Press **E** or tap the door icon when **Enter** appears. Goddard opens your dorm conversation, Silver brings you to Reggie, Kimmel has the ID desk and Bobst has the public computer.
 
 | Action | Keyboard and mouse | Touch |
 | --- | --- | --- |
@@ -29,6 +35,12 @@ Open **Map** and pick a destination to compare travel times on foot, running or 
 - **At the Arch**, enter the look-alike contest and take your first Polaroid.
 - **At W 4 St station**, look for the green globe lamps. Your view follows you underground. Get through the turnstiles, check the arrivals board and walk or tap through an open train door to hunt for your DUMBO photo.
 - **On the phone**, try **Next Class** for a race against the clock or **Albert** for registration day. The Bobst computer also runs Albert.
+
+### A day in the Square
+
+New games start at 8 AM. Exploring until midnight takes about 25 real minutes, with sunset around minute 16. Conversations, the phone, the map and pause menu stop the clock. Travel and completed activities have their own time costs.
+
+Sit on a park bench and choose **Wait** (T) to watch the light change until noon, sunset or night. Choose **Goddard Hall** on the map to sleep early, or use **Pause → Start Day**. At midnight, finish your active game or trip, review your day and wake up outside Goddard at 8 AM. Your wallet, MetroCard and unfinished reminders carry over.
 
 Progress saves automatically in this browser's local storage. Reload to resume. **Pause → Redo Day** restores the day's starting clock, wallet and MetroCard. **Phone → Settings → Reset save data** erases the whole save.
 

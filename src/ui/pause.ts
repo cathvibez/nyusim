@@ -1,8 +1,8 @@
 // Pause menu: freezes the world and offers Resume, Redo Day / Next Day, controls, and saved settings.
 import { el, modal, isTouch, toast } from './dom';
-import { save, session, persist, resetSave, Settings, currentDay, fmtDayClock, redoDay, advanceToNextDay } from '../game/state';
-import { cardLabel, isCardUnlimited, unlimitedDaysLeft } from '../game/subway';
-import { daysOn, askToEndDay } from '../game/days';
+import { save, session, persist, resetSave, Settings, currentDay, fmtDayClock, redoDay } from '../game/state';
+import { cardLabel } from '../game/subway';
+import { askToEndDay } from '../game/days';
 
 export interface PauseCallbacks {
   /** Called once when the menu closes (resume). */
@@ -106,16 +106,8 @@ export function openPause(cb: PauseCallbacks) {
         el('button', {
           html: `<span>🌅</span>Start Day ${d + 1}`,
           onClick: () => {
-            if (daysOn()) { resume(); void askToEndDay(); return; }
-            if (!confirm(`End Day ${d} and start Day ${d + 1} at 8:00 AM?\n\nYour current wallet ($${save.money.toFixed(2)}) and MetroCard (${cardLabel()}) will carry over as Day ${d + 1}’s starting values.`)) return;
-            const nd = advanceToNextDay();
-            const passNote = isCardUnlimited()
-              ? ` · 7-Day Unlimited (${unlimitedDaysLeft()}d left)`
-              : save.subway?.card?.unlimitedEndDay && nd > save.subway.card.unlimitedEndDay
-                ? ' · 7-Day Unlimited pass expired'
-                : '';
-            toast(`🌅 Good morning! Day ${nd}${passNote}`, 'good', 3600);
             resume();
+            void askToEndDay();
           },
         }),
         el('button', { html: '<span>🎮</span>Controls', onClick: () => show('controls') }),

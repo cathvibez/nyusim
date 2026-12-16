@@ -78,6 +78,23 @@ export function classicFacade(g: Graphics, b: Building, a: Pt, c: Pt, H: number)
     return true;
   }
 
+  if (b.id === '248166266') {
+    const bays = Math.max(1, Math.round(width / (7 * S)));
+    for (let i = 0; i < bays; i++) {
+      const x = width * (i + 0.5) / bays;
+      const r = Math.floor(width / bays * 0.34);
+      g.fillStyle(iron).fillCircle(c[0] + x, bottom(x) - H * 0.57, r);
+      rect(iron, x - r, 2, r * 2, H * 0.57);
+      for (let j = -1; j <= 1; j++) {
+        const u = x + j * r * 0.66;
+        for (let k = 0; k < 4; k++) rect(panes[(k + i) % 4], u - r * 0.28, k * H * 0.14 + 3, r * 0.56, H * 0.14 - 3);
+        rect(iron, u - 4, H - 13, 8, 8);
+      }
+    }
+    rect(sill, 0, H - 4, width, 4);
+    return true;
+  }
+
   if (b.id === '248166208') { // Bobst Library
     const groups = Math.round(width / (15 * S));
     for (let i = 0; i < groups; i++) {
@@ -142,6 +159,45 @@ export function classicRoof(g: Graphics, b: Building, height: number, fullHeight
     const cap = upper.map(([x, z]) => ({ x: x * S, y: z * S - fullHeight }));
     g.fillStyle(0x938783).fillPoints(cap, true);
     g.lineStyle(3, sill).strokePoints(cap, true);
+    return true;
+  }
+
+  if (b.id === '248166208' || b.id === '248166266' || b.id === '248166211') {
+    // Set the rooftop equipment back from the parapet. The library has a
+    // broad central roof over its atrium, the east buildings are narrower.
+    const library = b.id === '248166208';
+    const left = minX * S + 17, top = minY * S - height + 16;
+    const w = library ? (maxX - minX) * S - 34 : b.id === '248166266' ? 83 : 236;
+    const h = (maxY - minY) * S - 32;
+    g.fillStyle(0x887b73).fillRect(left, top, w, h);
+    g.lineStyle(3, 0x574d4c).strokeRect(left, top, w, h);
+    for (let i = 20; i < w; i += 26) {
+      g.lineStyle(1, 0x746761).lineBetween(left + i, top, left + i, top + h);
+    }
+    for (const y of [top + 52, top + h - 116]) {
+      for (let x = left + 12; x + 54 < left + w; x += 76) {
+        g.fillStyle(0x50494a).fillRect(x, y, 54, 54);
+        g.fillStyle(0xb9aba0).fillRect(x, y - 6, 50, 51);
+        g.fillStyle(iron).fillCircle(x + 25, y + 19, 18);
+        for (let j = -12; j <= 12; j += 5) g.fillStyle(0x77818a).fillRect(x + 12, y + j + 18, 26, 2);
+      }
+    }
+    return true;
+  }
+
+  if (b.id === '155075464') {
+    // Glazed stair hall along Washington Square South and a stepped glass crown.
+    const x = b.door[0] * S, z = b.door[1] * S - height;
+    g.fillStyle(0x578289).fillRect(x - 110, z, 220, 62);
+    for (let i = -5; i <= 5; i++) g.fillStyle(0xa8c7bf).fillRect(x + i * 20, z, 2, 62);
+    for (let j = 0; j < 3; j++) {
+      const inset = 40 + j * 16;
+      const w = (maxX - minX) * S - inset * 2, h = (maxY - minY) * S - 175 - 30 * j;
+      const top = z + 65 + j * 15;
+      g.fillStyle(0x675d59).fillRect(x - w / 2, top, w, h);
+      g.fillStyle(0xb7a793).fillRect(x - w / 2 + 4, top + 4, w - 8, h - 9);
+      for (let i = 6; i < w - 16; i += 16) g.fillStyle(panes[i % 3]).fillRect(x - w / 2 + i, top + h - 12, 14, 10);
+    }
     return true;
   }
 
