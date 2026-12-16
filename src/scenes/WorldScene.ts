@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { bootProgress } from '../ui/boot';
 import { BIKE_SPEED, REAL_WALK_SPEED, REAL_RUN_SPEED, S, WALK_SPEED, SPRINT_SPEED, PLAYER_RADIUS, INTERACT_RANGE, TIME_SCALE, COLORS, CHAR_SCALE } from '../config';
 import { MapRenderer, BenchSpot } from '../world/mapRenderer';
+import { campusEntranceAt } from '../world/campusArt';
 import { WorldViews, initialView, type Direction } from '../world/worldView';
 import { Character, Look } from '../world/character';
 import { preloadSprites, postprocessSprites, STUDENT_SHEETS } from '../world/sprites';
@@ -905,6 +906,9 @@ export class WorldScene extends Phaser.Scene {
       const d = Math.hypot(n.ch.x - this.player.x, n.ch.y - this.player.y);
       if (d < bd) { bd = d; best = n; }
     }
+    // A close conversation takes priority over the wider building approach.
+    const entrance = campusEntranceAt(this.player.x, this.player.y);
+    if (!best && entrance) best = this.npcs.find(n => n.def.id === entrance.host) ?? null;
     this.nearest = best;
     let bestBench: BenchSpot | null = null;
     let bbd = 2.3;
@@ -917,7 +921,9 @@ export class WorldScene extends Phaser.Scene {
     this.nearestBench = bestBench;
     const r = this.race.promptOverride();
     if (r) { this.hud.setPrompt(r); return; }
-    if (best) {
+    if (entrance && best?.def.id === entrance.host) {
+      this.hud.setPrompt(`Enter ${entrance.name}`);
+    } else if (best) {
       this.hud.setPrompt(best.def.prop ? `${best.def.verb ?? 'Use'} ${best.def.name}` : `Talk to ${best.def.name}`);
     } else if (bestBench) {
       this.hud.setPrompt('Sit on bench');

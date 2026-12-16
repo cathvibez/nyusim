@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import { campusName } from '../campusArt';
+import { entrance, goddardWall, nameplate } from './campus';
 import { COLORS } from '../../config';
 import { centroid, closestOnPoly, pointInPoly } from '../geometry';
-import { buildings, MAP_W, type Building } from '../mapData';
+import { buildings, MAP_H, MAP_W, type Building } from '../mapData';
 import { houseCount, TWO_FIFTH, twoFifthUpper, WING_HEIGHT } from '../northSide';
 import { facadeTexture, Masonry } from './masonry';
 import { oneFifth, parkWing, townhouses, twoFifth, villageBlock } from './fifthAvenue';
@@ -21,6 +23,9 @@ function buildingGeometry(b: Building, fullHeight: number) {
   const stone = b.isNYU ? 0xf6dbb3 : 0xe0bd9a;
   const floors = Math.max(1, Math.round(height / 3.6));
   const story = height / floors;
+  const campus = campusName(b);
+  if (campus) entrance(mesh, b);
+
   mesh.volume(ring, 0, height, base, 0x91827a, wall => {
     const { length, panel, index, at } = wall;
     const [x, , z] = at(length / 2, 0, 0);
@@ -28,6 +33,7 @@ function buildingGeometry(b: Building, fullHeight: number) {
     const houses = wall.dx < -0.98 && z > b.b.maxY - 1 ? houseCount(b.id, length) : 0;
     if (wing && z > b.b.maxY - 1 && length > 5) return parkWing(wall, height);
     if (houses) return townhouses(wall, height, houses, base);
+    if (campus === 'Goddard Hall') return goddardWall(wall, height, b);
     if (perimeterWall(wall, b, height, hasDoor)) return;
     // The base and cornice shade the brickwork. A recessed course under each
     // row of windows gives the taller façades a readable floor rhythm.
@@ -118,6 +124,13 @@ function skyline(scene: THREE.Scene, material: THREE.Material) {
   const mesh = new Masonry();
   oneFifth(mesh, 391, -26);
 
+  // The park-side views look out beyond the east limits of the map.
+  // Continue the cross streets into lower Village blocks behind the campus.
+  for (let i = 0; i < 10; i++) {
+    villageBlock(mesh, MAP_W + 19 + i % 3, 14 + i * 29, 24, 12 + hash('east' + i) * 18);
+  }
+  mesh.box(MAP_W, MAP_W + 110, -1, -0.1, -30, MAP_H + 110, 0x817878);
+
   for (let i = -5; i < Math.ceil(MAP_W / 22) + 5; i++) {
     const x = i * 22;
     if (x + 22 <= 308 || x >= 418) {
@@ -157,36 +170,38 @@ export function addBuildings(scene: THREE.Scene) {
   });
   skyline(scene, material);
   const blocks = buildings.filter(b => b.kind !== 'arch').map(b => {
-    const height = visualHeight(b.h);
+    const campus = campusName(b);
+    const height = campus ? b.h : visualHeight(b.h);
     const mesh = new THREE.Mesh(buildingGeometry(b, height), material);
     mesh.castShadow = mesh.receiveShadow = true;
     scene.add(mesh);
-    const sign = b.name && b.isNYU && b.h > 6 ? campusSign(b) : undefined;
+    if (campus) mesh.add(nameplate(b));
+    const sign = !campus && b.name && b.isNYU && b.h > 6 ? campusSign(b) : undefined;
     if (sign) {
-      // Keep the name near the door even on wide roofs like Bobst and Kimmel.
       const [x, z] = centroid(b.poly);
       const [dx, dz] = b.door;
       const inset = Math.min(1, 7 / Math.hypot(x - dx, z - dz));
       sign.position.set(dx + (x - dx) * inset, height + 1.7, dz + (z - dz) * inset);
       scene.add(sign);
     }
-    return { mesh, height, sign, bounds: b.b };
+    return { mesh, height, sign, bounds: b.b, east: !!campus };
   });
 
-  return (x: number, z: number, nightGlow = 0) => {
+  return (x: number, z: number, nightGlow = 0, exterior = false) => {
     material.emissiveIntensity = 1.45 * nightGlow;
-    for (const { mesh, height, bounds, sign } of blocks) {
+    for (const { mesh, height, bounds, sign, east } of blocks) {
       // The camera looks north. Cut away roofs on the player's sightline, easing
       // over the outer few meters so the effect works at any travel speed.
       const side = Math.max(bounds.minX - x, x - bounds.maxX);
       const beyond = bounds.minY - z - height * 1.55;
-      const clear = THREE.MathUtils.smoothstep(Math.max(side + 4.6, beyond, z - bounds.maxY + 5), 2, 6);
+      const westSide = east ? THREE.MathUtils.smoothstep(bounds.minX - x, -1, 0.25) : 0;
+      const clear = exterior ? 1 : THREE.MathUtils.smoothstep(Math.max(side + 4.6 + 1.4 * westSide, beyond, z - bounds.maxY + 5), 2, 6);
       mesh.scale.y = THREE.MathUtils.lerp(0.6 / height, 1, clear);
       if (sign) {
         sign.position.y = height * mesh.scale.y + 1.7;
         const distance = Math.hypot(sign.position.x - x, sign.position.z - z);
         sign.material.opacity = 1 - THREE.MathUtils.smoothstep(distance, 35, 65);
-        sign.visible = sign.material.opacity > 0;
+        sign.visible = !exterior && sign.material.opacity > 0;
       }
     }
   };

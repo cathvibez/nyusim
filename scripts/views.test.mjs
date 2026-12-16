@@ -85,6 +85,59 @@ test('Classic and 2.5D share movement, station trips and the saved view', async 
   assert.equal(await page.locator('.park-view').count(), 0);
 });
 
+test('Goddard views look from the park and release the camera on movement or view change', async t => {
+  const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await page.goto(url + '?view=2.5d');
+  await ready(page, 'perspective');
+  await enter(page);
+  const start = await page.evaluate(() => {
+    const w = window.__game.scene.keys.world;
+    const [x, z] = w.anchors().goddard;
+    w.teleportPlayer([x - 2, z]);
+    return [w.player.x, w.player.y];
+  });
+  await page.getByRole('button', { name: 'View Goddard Hall', exact: true }).tap();
+  await page.getByRole('button', { name: 'Back to park', exact: true }).waitFor();
+  const [x, z, eyeX, eyeZ] = await page.evaluate(() => {
+    const w = window.__game.scene.keys.world;
+    const eye = w.views.active.camera.position;
+    return [w.player.x, w.player.y, eye.x, eye.z];
+  });
+  assert.deepEqual([x, z], start);
+  assert.ok(eyeX < x - 30);
+  const southFront = await page.evaluate(() => window.__game.scene.keys.world.anchors().idDesk[1]);
+  assert.ok(eyeZ < southFront, 'portrait camera stays clear of the opposite block');
+  await page.keyboard.down('a');
+  await page.waitForFunction(() => window.__game.scene.keys.world.views.active.camera.rotation.y === 0);
+  await page.keyboard.up('a');
+  await page.getByRole('button', { name: 'View Goddard Hall' }).tap();
+  await page.locator('[data-view=classic]').tap();
+  await ready(page, 'classic');
+  assert.equal(await page.locator('.campus-view').isVisible(), false);
+});
+
+test('Goddard doors cover both sidewalk approaches without reaching across the street', async t => {
+  const page = await newPage(t);
+  await page.goto(url);
+  await ready(page, 'classic');
+  await enter(page);
+  const prompt = page.locator('.hud-prompt');
+  const move = (offset, depth) => page.evaluate(({ offset, depth }) => {
+    const w = window.__game.scene.keys.world;
+    const [x, z] = w.map.buildingSprites.find(s => s.b.id === '248166266').b.door;
+    w.teleportPlayer([x - depth, z + offset]);
+  }, { offset, depth });
+  const door = prompt.filter({ hasText: '[E] Enter Goddard Hall' });
+  for (const side of [-1, 1]) {
+    await move(side * 4, 10);
+    await door.waitFor({ state: 'hidden' });
+    await move(side * 4, 3);
+    await door.waitFor();
+  }
+  await page.keyboard.press('e');
+  await page.getByText('Sleep 💤').waitFor();
+});
+
 test('a save from before the view switch keeps its wallet and other preferences', async t => {
   const page = await newPage(t);
   await page.addInitScript(() => {
@@ -223,7 +276,7 @@ test('bench waiting, dorm sleep and reloading share one day across views', async
   assert.equal(await time(), paused);
   await page.locator('.wm-pin[aria-label="Goddard Hall"]').tap();
   await page.getByText('Citi Bike', { exact: true }).tap();
-  await page.locator('.hud-prompt').filter({ hasText: 'Sleep at' }).waitFor();
+  await page.locator('.hud-prompt').filter({ hasText: 'Enter Goddard Hall' }).waitFor();
   await page.locator('.action-btn').tap();
   await page.getByText('Sleep 💤').tap();
   await page.getByText('Sleep until 8 AM · Day 2').tap();

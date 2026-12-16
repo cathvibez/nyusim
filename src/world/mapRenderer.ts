@@ -5,6 +5,7 @@ import Phaser from 'phaser';
 import { S, HEIGHT_K, COLORS } from '../config';
 import { Pt, Poly, centroid } from './geometry';
 import { classicFacade, classicRoof, classicRoofRise } from './classicBuildings';
+import { campusName } from './campusArt';
 import { northBrick, TWO_FIFTH, WING_BRICK, WING_HEIGHT } from './northSide';
 import {
   collision, MAP_W, MAP_H, areas, roads, paths, buildings, trees, benches, lamps, tables, Building, fountain, fountainArt,
@@ -150,6 +151,7 @@ const BUILDING_PALETTE: Record<string, number[]> = {
   default: [0xc9a688, 0xb88a72, 0xd4bea0, 0xa77b66, 0xbfb3a3],
 };
 const SPECIAL_COLOR: Record<string, number> = {
+  'Paulette Goddard Hall': 0xdec39f,
   'Elmer Holmes Bobst Library': 0xa9533e,
   'Silver Center for Arts and Science': 0xe0d4ba,
   'Helen and Martin Kimmel Center for University Life': 0xcab193,
@@ -540,6 +542,31 @@ export class MapRenderer {
       g.setDepth(depth);
       const sprite: BuildingSprite = { b, g, rect: new Phaser.Geom.Rectangle(minX, minY, maxX - minX, maxY - minY), depth };
 
+      // The west elevation is hidden by the roof in Classic. Keep the
+      // actual threshold on the sidewalk and project the flag toward the park.
+      if (campusName(b)) {
+        const [x, y] = px(b.door);
+        const door = this.scene.add.graphics().setPosition(x, y).setDepth(depth + 0.1);
+        door.setRotation(-Math.PI / 2);
+        const half = 18;
+        const stone = 0xdac6a5;
+        // Show the recess and the glass doors in plan along the footprint edge.
+        door.fillStyle(COLORS.outline).fillRect(-half - 6, 0, half * 2 + 12, 27);
+        for (let s = -half; s < half; s += 14) {
+          door.fillStyle(0x4e6671).fillRect(s, 5, 12, 18);
+          door.fillStyle(0x95bbbe).fillRect(s, 5, 12, 4);
+        }
+        for (const s of [-half - 9, half + 1]) {
+          door.fillStyle(stone).fillRect(s, -5, 9, 34);
+          door.fillStyle(0xffeace).fillRect(s, -5, 9, 4);
+        }
+        door.fillStyle(COLORS.outline).fillRect(-half, -6, half * 2, 10);
+        door.fillStyle(0x748d95).fillRect(-half + 2, -5, half * 2 - 4, 5);
+        door.fillStyle(0xead6af).fillRect(-half, -9, half * 2, 3);
+        door.fillStyle(COLORS.outline).fillRect(half, -30, 2, 30);
+        door.fillStyle(COLORS.violet).fillRect(half + 2, -28, 15, 19);
+        door.fillStyle(0xffffff).fillRect(half + 8, -24, 3, 11).fillRect(half + 5, -21, 9, 3);
+      }
       if (b.name && b.isNYU && b.h > 6) {
         const c = centroid(pts);
         const label = this.scene.add
@@ -686,6 +713,7 @@ export class MapRenderer {
 
 export function shortName(name: string): string {
   const map: Record<string, string> = {
+    'Paulette Goddard Hall': 'Goddard Hall',
     'Helen and Martin Kimmel Center for University Life': 'Kimmel',
     'Elmer Holmes Bobst Library': 'Bobst',
     'Silver Center for Arts and Science': 'Silver',

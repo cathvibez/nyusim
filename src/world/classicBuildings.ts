@@ -78,6 +78,23 @@ export function classicFacade(g: Graphics, b: Building, a: Pt, c: Pt, H: number)
     return true;
   }
 
+  if (b.id === '248166266') {
+    const bays = Math.max(1, Math.round(width / (7 * S)));
+    for (let i = 0; i < bays; i++) {
+      const x = width * (i + 0.5) / bays;
+      const r = Math.floor(width / bays * 0.34);
+      g.fillStyle(iron).fillCircle(c[0] + x, bottom(x) - H * 0.57, r);
+      rect(iron, x - r, 2, r * 2, H * 0.57);
+      for (let j = -1; j <= 1; j++) {
+        const u = x + j * r * 0.66;
+        for (let k = 0; k < 4; k++) rect(panes[(k + i) % 4], u - r * 0.28, k * H * 0.14 + 3, r * 0.56, H * 0.14 - 3);
+        rect(iron, u - 4, H - 13, 8, 8);
+      }
+    }
+    rect(sill, 0, H - 4, width, 4);
+    return true;
+  }
+
   if (b.id === '248166208') { // Bobst Library
     const groups = Math.round(width / (15 * S));
     for (let i = 0; i < groups; i++) {
@@ -142,6 +159,26 @@ export function classicRoof(g: Graphics, b: Building, height: number, fullHeight
     const cap = upper.map(([x, z]) => ({ x: x * S, y: z * S - fullHeight }));
     g.fillStyle(0x938783).fillPoints(cap, true);
     g.lineStyle(3, sill).strokePoints(cap, true);
+    return true;
+  }
+
+  if (b.id === '248166266') {
+    const left = minX * S + 17, top = minY * S - height + 16;
+    const w = 83;
+    const h = (maxY - minY) * S - 32;
+    g.fillStyle(0x887b73).fillRect(left, top, w, h);
+    g.lineStyle(3, 0x574d4c).strokeRect(left, top, w, h);
+    for (let i = 20; i < w; i += 26) {
+      g.lineStyle(1, 0x746761).lineBetween(left + i, top, left + i, top + h);
+    }
+    for (const y of [top + 52, top + h - 116]) {
+      for (let x = left + 12; x + 54 < left + w; x += 76) {
+        g.fillStyle(0x50494a).fillRect(x, y, 54, 54);
+        g.fillStyle(0xb9aba0).fillRect(x, y - 6, 50, 51);
+        g.fillStyle(iron).fillCircle(x + 25, y + 19, 18);
+        for (let j = -12; j <= 12; j += 5) g.fillStyle(0x77818a).fillRect(x + 12, y + j + 18, 26, 2);
+      }
+    }
     return true;
   }
 

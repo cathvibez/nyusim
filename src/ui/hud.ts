@@ -24,6 +24,12 @@ export class Hud {
   private actionBtn: HTMLButtonElement;
   private prompt = el('div', { className: 'hud-prompt hidden' });
   readonly stick = { x: 0, y: 0 };
+  private campus = '';
+  private looking = false;
+  private lookButton = el('button', {
+    className: 'hud-btn campus-view hidden',
+    onClick: () => { this.looking = !this.looking; this.lookButton.blur(); },
+  });
   private viewSwitch = el('div', { className: 'view-switch', attrs: { role: 'group', 'aria-label': 'Park view' } });
 
   constructor(cb: HudCallbacks) {
@@ -44,6 +50,9 @@ export class Hud {
         cb.onView(key);
       },
     });
+    this.lookButton.addEventListener('keydown', e => {
+      if (e.key === ' ' || e.key === 'Enter') e.stopPropagation();
+    });
     this.viewSwitch.append(
       viewButton('classic', 'Classic', 'Illustrated park', 'M2 5l5-2 6 2 5-2v12l-5 2-6-2-5 2z M7 3v12 M13 5v12'),
       viewButton('perspective', '2.5D', 'Fixed-angle 3D park', 'M10 1l8 4.5v9L10 19l-8-4.5v-9z M2 5.5l8 4.5 8-4.5 M10 10v9'),
@@ -59,7 +68,7 @@ export class Hud {
     uiRoot.classList.toggle('touch', isTouch());
     uiRoot.append(top, el('div', { className: 'hud-right' }, [
       el('div', { className: 'hud-row' }, [pauseBtn, mapBtn, phoneBtn]),
-      el('div', { className: 'hud-row' }, [this.viewSwitch, zoom]),
+      el('div', { className: 'hud-row' }, [this.viewSwitch, zoom]), this.lookButton,
     ]), this.objective, this.prompt, this.actionBtn);
     if (isTouch()) this.buildJoystick();
     this.buildHint();
@@ -77,7 +86,19 @@ export class Hud {
 
   private runBtn?: HTMLButtonElement;
 
+  campusView(name = '') {
+    if (this.campus !== name) {
+      this.campus = name;
+      this.looking = false;
+      this.lookButton.classList.toggle('hidden', !name);
+    }
+    const label = this.looking ? 'Back to park' : 'View ' + name;
+    if (name && this.lookButton.textContent !== label) this.lookButton.replaceChildren(el('span', { text: label }));
+    return this.looking;
+  }
+
   setView(view: WorldView, loading = false) {
+    if (view === 'classic') this.campusView();
     uiRoot.classList.toggle('classic-light', view === 'classic');
     this.viewSwitch.setAttribute('aria-busy', String(loading));
     for (const button of this.viewSwitch.querySelectorAll('button')) {
@@ -192,7 +213,8 @@ export class Hud {
     this.prompt.textContent = isTouch() ? text : `[E] ${text}`;
     this.prompt.classList.remove('hidden');
     this.actionBtn.classList.remove('hidden');
-    this.actionBtn.textContent = isTouch() ? '💬' : 'E';
+    this.actionBtn.textContent = isTouch() ? (text.startsWith('Enter ') ? '🚪' : '💬') : 'E';
+    this.actionBtn.setAttribute('aria-label', text);
   }
 
   setObjective(html: string | null, urgent = false) {

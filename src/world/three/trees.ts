@@ -232,8 +232,11 @@ export function addTrees(scene: THREE.Scene, npcHomes: readonly Pt[], camera: TH
 
   const frustum = new THREE.Frustum(), bounds = new THREE.Sphere(new THREE.Vector3(), 19);
   const matrix = new THREE.Matrix4(), size = new THREE.Vector3();
-  return (playerX: number, playerZ: number) => {
+  return (playerX: number, playerZ: number, exterior = false) => {
     const eye = camera.position;
+    const viewX = Math.sin(camera.rotation.y), viewZ = Math.cos(camera.rotation.y);
+    const dx = eye.x - playerX, dz = eye.z - playerZ;
+    const distance = Math.max(1, Math.hypot(dx, dz));
     const slope = eye.y / Math.max(1, eye.z - playerZ);
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -259,9 +262,15 @@ export function addTrees(scene: THREE.Scene, npcHomes: readonly Pt[], camera: TH
         scale = Math.min(scale, clearance(dx, z - nz, height, t * eye.y * 0.86));
       }
       // Keep the trunk and crown in proportion when clearing a sightline.
+      if (exterior) {
+        const center = Math.abs((x - eye.x) * viewZ - (z - eye.z) * viewX);
+        const door = Math.abs((x - playerX) * dz - (z - playerZ) * dx) / distance;
+        const cross = Math.min(door, center);
+        scale = THREE.MathUtils.lerp(0.32, 1, THREE.MathUtils.smoothstep(cross, 6, 23));
+      }
       const width = radius / 3.6 * scale ** 0.86;
       size.set(width, height / 9.5 * scale, width);
-      matrix.makeRotationY(yaw).scale(size).setPosition(x, 0, z);
+      matrix.makeRotationY(yaw + (exterior ? camera.rotation.y : 0)).scale(size).setPosition(x, 0, z);
       wood.setMatrixAt(index, matrix);
       crowns.setMatrixAt(index, matrix);
     }

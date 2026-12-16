@@ -745,6 +745,8 @@ kbd { font-family: var(--font); font-size: 12.5px; font-weight: 600; background:
 #ui.touch .hud-row { gap: 6px; }
 #ui.touch .hud-btn { padding: 0; width: 42px; height: 42px; justify-content: center; }
 #ui.touch .hud-btn span { display: none; }               /* icon-only Phone / Map on phones */
+#ui.touch .hud-btn.campus-view { width: auto; padding: 0 12px; }
+#ui.touch .campus-view span { display: inline; }
 #ui.touch .hud-top { flex-direction: row; align-items: center; gap: 8px; }
 #ui.touch .hud-pill { padding: 0 12px; height: 42px; font-size: 15px; gap: 8px; }
 #ui.touch .stamina-row { flex-direction: column; align-items: flex-start; gap: 2px; }

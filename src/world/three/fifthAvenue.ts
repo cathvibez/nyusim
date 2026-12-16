@@ -188,7 +188,7 @@ export function villageBlock(mesh: Masonry, x: number, z: number, w: number, h: 
   const color = brick[Math.abs(Math.floor(x * 7 + z * 11)) % brick.length];
   const floors = Math.round(h / 3);
   mesh.volume([[x, z - 28], [x + w, z - 28], [x + w, z], [x, z]], 0, h, color, 0x70665f, wall => {
-    if (wall.dx > 0.9) return;
+    if (wall.dx > 0.9 && z < 0) return;
     const n = Math.floor(wall.length / 3.4);
     wall.panel(0, wall.length, h - 0.64, h - 0.18, 0x744f43, 0.07);
     wall.panel(0, wall.length, h - 0.24, h + 0.07, 0xf1d7b3, 0.24);

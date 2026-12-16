@@ -154,11 +154,12 @@ export class Overlay {
     g.restore();
   }
 
-  draw(direction: Direction | null) {
+  draw(direction: Direction | null, exterior = false) {
     const w = this.world, g = this.g;
     const { width, height } = w.scale;
     g.clearRect(0, 0, width, height);
     this.hits.clear();
+    if (exterior) return;
     for (const item of w.lost.artwork) this.collectible(item);
     const player = this.project(w.player.x, w.player.y);
     for (const npc of w.npcs) this.character(npc, player);
