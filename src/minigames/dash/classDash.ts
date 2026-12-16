@@ -88,11 +88,13 @@ function buildCourse(): Ob[] {
   return obs;
 }
 
-export function openClassDash(onDone: () => void) {
-  const meeting = nextMeeting();
+export function openClassDash(onDone: () => void, brooklyn = false) {
+  const meeting = brooklyn ? undefined : nextMeeting();
   const course = meeting?.offset === 0 ? meeting.course : undefined;
   const building = course?.room.split(' ')[0] ?? '';
-  const route: Route = course ? {
+  const route: Route = brooklyn ? {
+    to:'Tandon · Rogers Hall', short:'Tandon', course:'Brooklyn lab · Engineering', room:'Rogers 202', floor:2, gate:'turnstile',
+  } : course ? {
     short: building, course: course.title + ' · ' + course.professor, room: course.room,
     to: building === 'Silver' ? 'Silver Center' : building === 'La' ? course.room : building,
     floor: Number(course.room.match(/ (\d)(?:\d\d|-)/)?.[1] ?? 0),
@@ -517,6 +519,7 @@ export function openClassDash(onDone: () => void) {
     save.race.runs++;
     let reward = 0;
     if (onTime) {
+      if (brooklyn) save.flags['souvenir-tandon'] = true;
       save.race.onTime++;
       save.race.best[route.short] = Math.max(save.race.best[route.short] ?? -Infinity, spare);
       reward = 3 + Math.min(5, Math.floor(spare / 10)) + (hits === 0 ? 2 : 0);
@@ -544,8 +547,8 @@ export function openClassDash(onDone: () => void) {
       ]),
       el('p', { className: 'fine', text: onTime ? (hits === 0 ? 'Flawless run bonus +$2.' : 'Fewer collisions and more spare time = more money.') : 'Tip: run in open stretches, save stamina for the end, grab ☕.' }),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', attrs: bedtime() ? { disabled: '' } : undefined, text: 'Another class', onClick: () => { close(); setTimeout(() => window.dispatchEvent(new CustomEvent('nyusim:race')), 250); } }),
-        el('button', { text: 'Back to the Square', onClick: close }),
+        el('button', { className: 'primary', attrs: bedtime() || brooklyn ? { disabled: '' } : undefined, text: 'Another class', onClick: () => { close(); setTimeout(() => window.dispatchEvent(new CustomEvent('nyusim:race')), 250); } }),
+        el('button', { text: brooklyn ? 'Back to the station' : 'Back to the Square', onClick: close }),
       ]),
     );
   };

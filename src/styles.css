@@ -1297,3 +1297,16 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
  .la-card .la-bets button { padding:8px; font-size:14px }
  .la-card .la-q { margin:6px 0 }
 }
+
+.trip-list { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 }
+.trip-list button { background:#302d3b; color:white; padding:8px; font-size:14px }
+.trip-game { display:grid; grid-template-columns:repeat(3,1fr); width:min(320px,100%); margin:15px auto; padding:22px; gap:6px; border:6px solid #6f3a28; background:repeating-linear-gradient(#f0c789 0 9px,#d99f61 9px 11px); box-shadow:0 5px #472b2c }
+.trip-game.chinatown { border-radius:50%; padding:12%; background:repeating-linear-gradient(90deg,#c48147 0 8px,#e6aa64 8px 10px); outline:5px solid #d69e5c; aspect-ratio:1 }
+.trip-game button { border:0; background:transparent; padding:0; font-size:clamp(28px,10vw,45px); position:relative; box-shadow:none; text-shadow:1px 3px #663b30 }
+.trip-game button.hot { filter:drop-shadow(0 0 6px #fff) }
+.trip-game .hot::before { content:'♨'; color:white; position:absolute; top:-20px; left:38%; font-size:24px; animation:band-sway .45s infinite alternate }
+.trip-game.boardwalk { grid-template-columns:1fr; background:linear-gradient(#815287,#ec9471); gap:10px; border-color:var(--ink) }
+.trip-wheel { aspect-ratio:1; border-radius:50%; background:conic-gradient(#ffdc69 36deg,#982f47 36deg 324deg,#ffdc69 324deg); border:6px dashed white; width:80%; margin:0 auto; position:relative }
+.trip-wheel::before { content:'★'; color:white; background:#432543; border-radius:50%; position:absolute; inset:25%; display:grid; place-items:center; font-size:48px }
+.boardwalk::before { content:'▼'; color:#ffdc69; font-size:25px; text-align:center }
+.boardwalk button { color:white; font:600 21px var(--font); background:#462646; border-radius:20px; padding:10px }

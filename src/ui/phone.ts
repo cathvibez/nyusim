@@ -1,3 +1,4 @@
+import { excursions, EXCURSIONS } from '../content/excursions';
 import { enrolledCourses, nextMeeting } from '../game/schedule';
 import { PHOTO_SPOTS, photoCount, hasPhoto, polaroidHtml } from '../content/photos';
 import { COLLECTIBLES, foundCount, isFound, SET_TITLE } from '../content/collectibles';
@@ -176,6 +177,10 @@ export function openPhone(apps: PhoneApps) {
       <h4>🎤 Look-alike judging</h4><p>Best ${save.lookalike.bestCorrect}/5 · lifetime ${save.lookalike.net >= 0 ? '+' : '−'}$${Math.abs(save.lookalike.net)}</p>
       <h4>🗓️ Albert</h4><p>Best schedule score: ${save.albert.bestScore}<br>${save.albert.bestSchedule.join('<br>')}</p>
       <h4>🐿️ Squirrel Dex</h4><p>${save.squirrel.dex.length}/6 breeds · ${save.squirrel.heistWins} rescues</p>
+      <h4>🚇 City stamps</h4><p>${hasPhoto('dumbo') ? excursions.map(id => {
+        const t = EXCURSIONS[id];
+        return `${save.flags['souvenir-' + id] ? '✓' : '○'} ${t.dir === 'up' ? '↑' : '↓'} ${t.line} · ${t.name}`;
+      }).join('<br>') : 'Snap the DUMBO photo to unlock five trips.'}</p>
       <h4>🎟️ Invitations</h4><p>${[save.flags.sunsetSet && 'Sunset encore',save.flags.archFinal && 'Arch Invitational', save.chess.beaten.length >= 3 && 'Park chess final', save.lunch.served >= 20 && 'Staff meals'].filter(Boolean).join(' · ') || 'Keep playing to unlock events.'}</p>
       <h4>🤝 Friends</h4><p>${Object.entries(save.friendship).map(([k, v]) => `${k} ×${v}`).join(' · ') || 'Go say hi to people'}</p>
     ` }));

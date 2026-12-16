@@ -501,3 +501,33 @@ test('narrow screens keep Albert actions visible and free chess preserves the wa
   await page.keyboard.press('Escape');
   await page.locator('.whisper.modal-backdrop').waitFor({ state: 'detached' });
 });
+
+test('calling a city trip during approach brings the selected train before opening the doors', async t => {
+  const page = await newPage(t);
+  await page.goto(url);
+  await ready(page, 'classic');
+  await enter(page);
+  await page.evaluate(() => {
+    const world = window.__game.scene.keys.world;
+    world.saveData.photos = { dumbo: 1 };
+    world.saveData.subway = { card: { from: 'machine', balance: 8 } };
+    world.hooks.openSubway();
+  });
+  await page.locator('.sub-hud').waitFor();
+  await page.evaluate(() => window.__game.scene.keys.subway.openTurnstile());
+  await page.getByText('Swipe your MetroCard').click();
+  await page.getByText('Cancel', { exact: true }).click();
+  assert.equal(await page.evaluate(() => window.__game.scene.keys.world.saveData.subway.card.balance), 8);
+  await page.getByText('Swipe your MetroCard').click();
+  await page.getByText('Confirm $3.00', { exact: true }).click();
+  await page.getByText(/Trains/).first().click();
+  await page.evaluate(() => {
+    const train = window.__game.scene.keys.subway.downTrain;
+    train.phase = 'approach';
+    train.phaseT = 0;
+    train.line = 'F';
+  });
+  await page.getByRole('button', { name: /Chinatown/ }).click();
+  await page.waitForFunction(() => window.__game.scene.keys.subway.downTrain.isBoarding());
+  assert.equal(await page.evaluate(() => window.__game.scene.keys.subway.downTrain.line), 'E');
+});
