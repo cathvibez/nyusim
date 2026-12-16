@@ -404,3 +404,42 @@ test('phone, Albert and map controls fit narrow touch screens', async t => {
   assert.ok(await fits());
   await page.getByText('Enroll', { exact: true }).waitFor();
 });
+
+test('crowded captions yield to speech in both park views', async t => {
+  const page = await newPage(t);
+  await page.goto(url);
+  await ready(page, 'classic');
+  await enter(page);
+  await page.evaluate(() => {
+    const w = window.__game.scene.keys.world;
+    const crowd = w.npcs.filter(n => n.ch.tag && n.def.talk).slice(0, 4);
+    for (const n of crowd) {
+      n.def.behavior = 'static';
+      n.ch.x = w.player.x + 2;
+      n.ch.y = w.player.y;
+      n.def.barks = ['Hello!'];
+      n.barkCd = 0;
+    }
+  });
+  await page.waitForFunction(() => window.__game.scene.keys.world.npcs.some(n => n.ch.bubble));
+  for (const view of ['classic', 'perspective']) {
+    if (view === 'perspective') {
+      await page.locator('[data-view=perspective]').click();
+      await ready(page, view);
+    }
+    const result = await page.evaluate(() => {
+      const w = window.__game.scene.keys.world;
+      const captions = w.views.active?.overlay.captions ?? w.captions;
+      const boxes = captions.boxes;
+      return {
+        speaking: w.npcs.filter(n => n.ch.bubble).length,
+        visible: boxes.length,
+        overlap: boxes.some((a, i) => boxes.slice(i + 1).some(b =>
+          a.right > b.left && a.left < b.right && a.top < b.bottom && a.bottom > b.top)),
+      };
+    });
+    assert.equal(result.speaking, 1);
+    assert.ok(result.visible >= 2);
+    assert.equal(result.overlap, false);
+  }
+});

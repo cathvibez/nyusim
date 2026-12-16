@@ -3,6 +3,7 @@ import type Phaser from 'phaser';
 import { S } from '../../config';
 import type { WorldScene, Npc } from '../../scenes/WorldScene';
 import type { Direction } from '../worldView';
+import { CaptionLayout } from '../captions';
 import { uiZoom } from '../../ui/uiScale';
 
 interface ScreenPoint { x: number; y: number; scale: number }
@@ -23,6 +24,7 @@ export class Overlay {
   readonly canvas = document.createElement('canvas');
   private g = this.canvas.getContext('2d')!;
   private point = new THREE.Vector3();
+  private captions = new CaptionLayout();
   private hits = new Map<Npc, ScreenPoint>();
 
   constructor(private world: WorldScene, private camera: THREE.PerspectiveCamera) {}
@@ -95,22 +97,31 @@ export class Overlay {
     if (Math.abs(x - player.x) < 66 && dist < 5) {
       bottom = Math.min(bottom, player.y - player.scale * this.world.player.height / S - 26);
     }
+    const name = def.prop === 'kiosk' || def.prop === 'desk' ? def.sign ?? 'ALBERT'
+      : ch.tag?.visible && dist < 14 ? def.name : '';
+    const activity = badge?.visible ? (dist < 14 ? badge.text : badge.text.split(' ')[0]) : '';
+    const speech = ch.bubble?.visible ? ch.bubble : undefined;
+    if (!name && !activity && !speech) return;
+    g.font = '600 13px "Fredoka Variable", sans-serif';
+    const measure = (text: string) => text ? Math.ceil(g.measureText(text).width) + 14 : 0;
+    const w = Math.max(measure(name), measure(activity), speech?.displayWidth ?? 0) * k;
+    const h = ((name ? 24 : 0) + (activity ? 24 : 0) + (speech ? speech.displayHeight + 3 : 0)) * k;
+    const center = THREE.MathUtils.clamp(x, w / 2 + 4, width - w / 2 - 4);
+    const y = this.captions.place(center, bottom, w, h, Math.min(bottom - h, (speech ? 140 : 54) * k), 4 * k);
+    if (y === null) return;
+    bottom = y;
     g.globalAlpha = 1 - THREE.MathUtils.smoothstep(dist, 22, 30);
-    if ((ch.tag?.visible && dist < 14) || def.prop === 'kiosk' || def.prop === 'desk') {
-      if (def.prop) this.label(def.sign ?? 'ALBERT', x, bottom, '#57068c', '#fff');
-      else this.label(def.name, x, bottom, '#fffef5f5');
+    if (name) {
+      if (def.prop) this.label(name, center, bottom, '#57068c', '#fff');
+      else this.label(name, center, bottom, '#fffef5f5');
       bottom -= 24 * k;
     }
-    if (ch.bubble?.visible) {
-      const { canvas } = ch.bubble, w = ch.bubble.displayWidth * k, h = ch.bubble.displayHeight * k;
-      g.drawImage(canvas, THREE.MathUtils.clamp(x - w / 2, 4, width - w - 4), bottom - h, w, h);
-      bottom -= h + 3;
+    if (speech) {
+      const sw = speech.displayWidth * k, sh = speech.displayHeight * k;
+      g.drawImage(speech.canvas, center - sw / 2, bottom - sh, sw, sh);
+      bottom -= sh + 3;
     }
-    if (badge?.visible) {
-      // Show a compact activity icon until the player is close enough to read the name.
-      const text = dist < 14 ? badge.text : badge.text.split(' ')[0];
-      this.label(text, x, bottom, '#ffd477');
-    }
+    if (activity) this.label(activity, center, bottom, '#ffd477');
     g.globalAlpha = 1;
   }
 
@@ -162,7 +173,13 @@ export class Overlay {
     if (exterior) return;
     for (const item of w.lost.artwork) this.collectible(item);
     const player = this.project(w.player.x, w.player.y);
-    for (const npc of w.npcs) this.character(npc, player);
+    this.captions.reset();
+    const speech = w.player.bubble, k = uiZoom();
+    if (speech?.visible) this.captions.place(player.x, player.y - w.player.height / S * player.scale - 26 * k,
+      speech.displayWidth * k, speech.displayHeight * k, 0);
+    // Register speech first. Hit testing still uses each character's feet.
+    for (const npc of w.npcs) if (npc.ch.bubble) this.character(npc, player);
+    for (const npc of w.npcs) if (!npc.ch.bubble) this.character(npc, player);
     const beep = w.ambient.busCallout;
     if (beep) {
       const p = this.project(beep.x / S, (beep.y + 90) / S);

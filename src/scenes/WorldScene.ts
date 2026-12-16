@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { bootProgress } from '../ui/boot';
 import { BIKE_SPEED, REAL_WALK_SPEED, REAL_RUN_SPEED, S, WALK_SPEED, SPRINT_SPEED, PLAYER_RADIUS, INTERACT_RANGE, TIME_SCALE, COLORS, CHAR_SCALE } from '../config';
 import { MapRenderer, BenchSpot } from '../world/mapRenderer';
+import { CaptionLayout } from '../world/captions';
 import { campusEntranceAt } from '../world/campusArt';
 import { WorldViews, initialView, type Direction } from '../world/worldView';
 import { Character, Look } from '../world/character';
@@ -57,6 +58,7 @@ export interface Npc {
   barkCd: number;
   chaseCd: number;
   prop?: Phaser.GameObjects.Image;
+  sign?: Phaser.GameObjects.Text;
   badge?: Phaser.GameObjects.Text;
   temp?: boolean;
 }
@@ -536,14 +538,14 @@ export class WorldScene extends Phaser.Scene {
         this.add.ellipse(X, Y - 1, 46, 12, 0x000000, 0.18).setDepth(Y - 1);
         const g = this.add.image(X, Y + 4, 'prop_bobst_computer').setOrigin(0.5, 1).setScale(0.62).setDepth(Y);
         npc.prop = g;
-        this.add.text(X, Y - 36, 'ALBERT', { fontFamily: 'Fredoka Variable, sans-serif', fontSize: '12px', color: '#fff', backgroundColor: '#57068c', padding: { x: 4, y: 1 }, fontStyle: '700' })
+        npc.sign = this.add.text(X, Y - 36, 'ALBERT', { fontFamily: 'Fredoka Variable, sans-serif', fontSize: '12px', color: '#fff', backgroundColor: '#57068c', padding: { x: 4, y: 1 }, fontStyle: '700' })
           .setOrigin(0.5, 1).setDepth(1e6);
       }
       if (def.prop === 'desk') {
         ch.setVisible(false);
         const X = x * S, Y = y * S;
         this.add.ellipse(X, Y - 2, 40, 12, 0x57068c, 0.22).setDepth(Y - 1); // doormat
-        this.add.text(X, Y - 18, def.sign ?? '', { fontFamily: 'Fredoka Variable, sans-serif', fontSize: '12px', color: '#fff', backgroundColor: '#57068c', padding: { x: 4, y: 1 }, fontStyle: '700' })
+        npc.sign = this.add.text(X, Y - 18, def.sign ?? '', { fontFamily: 'Fredoka Variable, sans-serif', fontSize: '12px', color: '#fff', backgroundColor: '#57068c', padding: { x: 4, y: 1 }, fontStyle: '700' })
           .setOrigin(0.5, 1).setDepth(1e6);
       }
       this.npcs.push(npc);
@@ -691,6 +693,7 @@ export class WorldScene extends Phaser.Scene {
         catch (error) { this.views.fallback(error); }
       }
     } else {
+      this.layoutCaptions();
       this.updateOcclusion();
       this.drawArrow(direction);
       this.drawLocator();
@@ -802,11 +805,13 @@ export class WorldScene extends Phaser.Scene {
 
   private updateNpcs(dt: number) {
     const p = this.player;
+    let speaking = !!p.bubble || this.npcs.some(n => n.ch.bubble);
     for (const n of this.npcs) {
       const { def, ch } = n;
       const dist = Math.hypot(ch.x - p.x, ch.y - p.y);
       n.barkCd -= dt;
-      if (def.barks && n.barkCd <= 0 && dist < 5 && !session.busy) {
+      if (!speaking && def.barks && n.barkCd <= 0 && dist < 5 && !session.busy) {
+        speaking = true;
         ch.say(def.barks[Math.floor(Math.random() * def.barks.length)]);
         n.barkCd = 10 + Math.random() * 12;
       }
@@ -874,6 +879,36 @@ export class WorldScene extends Phaser.Scene {
       const behind = py < t.y && py > top + 8 && Math.abs(px - t.x) < t.r * 0.8;
       const target = behind ? 0.35 : t.coversNpc ? 0.55 : 1;
       t.canopy.alpha += (target - t.canopy.alpha) * 0.2;
+    }
+  }
+
+  private captions = new CaptionLayout();
+
+  private layoutCaptions() {
+    const layout = this.captions;
+    layout.reset();
+    const speech = this.player.bubble;
+    if (speech) layout.place(speech.x, speech.y, speech.displayWidth, speech.displayHeight, 0);
+    // Character.sync and updateBadges restore the anchors each frame.
+    for (const n of this.npcs) {
+      const sign = n.sign;
+      if (sign) layout.place(sign.x, sign.y, sign.displayWidth, sign.displayHeight, 0);
+    }
+    for (const speaking of [true, false]) {
+      for (const { ch, badge } of this.npcs) {
+        if (!!ch.bubble !== speaking || (!ch.bubble && !ch.tag && !badge)) continue;
+        const labels = [ch.tag, ch.bubble, badge].filter((t): t is Phaser.GameObjects.Text => !!t?.visible);
+        if (!labels.length) continue;
+        let bottom = labels[0].y;
+        const width = Math.max(...labels.map(t => t.displayWidth));
+        const height = labels.reduce((sum, t) => sum + t.displayHeight + 3, -3);
+        const y = layout.place(labels[0].x, bottom, width, height, speaking ? 140 : 54);
+        if (y !== null) bottom = y;
+        for (const t of labels) {
+          t.setAlpha(y === null ? 0 : 1).setY(bottom);
+          bottom -= t.displayHeight + 3;
+        }
+      }
     }
   }
 
