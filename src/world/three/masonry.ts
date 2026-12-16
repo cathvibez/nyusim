@@ -1,3 +1,4 @@
+import { shops, shopArt, cinemaArt } from '../village';
 import * as THREE from 'three';
 import { polyArea, type Poly } from '../geometry';
 
@@ -5,8 +6,8 @@ type Point = [number, number, number];
 
 // Matching color and emission atlases. Cell zero preserves the vertex color.
 // Two sets of three hold sash and modern windows at three light levels.
-// The last cell is a panel of brickwork tinted by the house color.
-const CELLS = 8;
+// Cell seven holds brickwork, followed by the storefronts and marquee.
+const CELLS = 8 + shops.length + 1;
 export function facadeTexture(emissive: boolean) {
   const canvas = document.createElement('canvas');
   canvas.width = CELLS * 128;
@@ -50,7 +51,14 @@ export function facadeTexture(emissive: boolean) {
       }
     }
   }
+  for (let i = 0; i <= shops.length; i++) {
+    // A street wall runs right to left as viewed from outside.
+    ctx.setTransform(-1, 0, 0, 1, (9 + i) * 128, 0);
+    if (i === shops.length) cinemaArt(ctx);
+    else shopArt(ctx, i, emissive);
+  }
   const texture = new THREE.CanvasTexture(canvas);
+  texture.anisotropy = 4;
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }

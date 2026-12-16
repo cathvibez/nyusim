@@ -123,6 +123,31 @@ test('campus views look from the park and release the camera on movement or view
   assert.equal(await page.locator('.campus-view').isVisible(), false);
 });
 
+test('W 4 St accepts both ends of the steps on touch and releases the prompt at the curb', async t => {
+  const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await page.goto(url);
+  await ready(page, 'classic');
+  await enter(page);
+  const approach = (side, depth) => page.evaluate(([side, depth]) => {
+    const w = window.__game.scene.keys.world;
+    const [x, z] = w.anchors().subway;
+    w.teleportPlayer([x + side * 2.8, z + depth]);
+  }, [side, depth]);
+  const door = page.getByRole('button', { name: 'Enter W 4 St station' });
+  await approach(-1, 3);
+  await door.waitFor();
+  await approach(-1, 6);
+  await door.waitFor({ state: 'hidden' });
+  await page.locator('[data-view=perspective]').tap();
+  await ready(page, 'perspective');
+  await approach(1, 3);
+  await door.tap();
+  await page.locator('.park-view.station-view').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.park-view:not(.station-view)').waitFor();
+  await door.waitFor();
+});
+
 test('campus doors cover both sidewalk approaches without reaching across the street', async t => {
   const page = await newPage(t);
   await page.goto(url);

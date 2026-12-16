@@ -1,6 +1,9 @@
 // Renders the baked OSM map in a flat 2.5D "illustrated map" style.
 // Static ground art is baked into chunked RenderTextures; buildings and trees are
 // depth-sorted objects so characters can walk behind them.
+import { classicCourt, classicShop } from './classicStreet';
+import { shopRow, marquee } from './village';
+import { paving, handball } from './paving';
 import Phaser from 'phaser';
 import { S, HEIGHT_K, COLORS } from '../config';
 import { Pt, Poly, centroid } from './geometry';
@@ -23,6 +26,7 @@ const CHUNK = 1024;
 export interface BuildingSprite {
   b: Building;
   g: Phaser.GameObjects.Graphics;
+  shops?: Phaser.GameObjects.Image[];
   label?: Phaser.GameObjects.Text;
   /** Screen-space bounds (px) of the whole extruded building. */
   rect: Phaser.Geom.Rectangle;
@@ -197,6 +201,7 @@ export class MapRenderer {
   build() {
     this.makePropTextures();
     this.drawBuildings();
+    classicCourt(this.scene);
     this.placeTrees();
     this.placeProps();
     this.placeFountain();
@@ -260,6 +265,13 @@ export class MapRenderer {
     g.fillStyle(COLORS.ground, 1);
     g.fillRect(0, 0, this.widthPx, this.heightPx);
 
+    const line = (a: Pt, b: Pt, w: number, color: number) => thickLine(g, [a, b], w, color);
+    const cover = ([x, y]: Pt) => {
+      for (const [r, color] of [[0.68, 0x40414d], [0.53, 0x827e80], [0.4, 0x555362]]) {
+        g.fillStyle(color).fillCircle(x * S, y * S, r * S);
+      }
+    };
+    paving(line, cover, true);
     // roads: curb, asphalt, lane paint
     for (const r of roads) thickLine(g, r.line, r.w + 0.8, 0xc9c2b4);
     for (const r of roads) thickLine(g, r.line, r.w, r.kind === 'pedestrian' ? 0xd9d0c0 : COLORS.asphalt);
@@ -267,6 +279,8 @@ export class MapRenderer {
       if (r.kind === 'pedestrian' || r.kind === 'service' || r.w < 10) continue;
       this.dashedLine(g, r.line, 0.18, 3, 3, COLORS.laneLine, 0.75);
     }
+
+    paving(line, cover, false);
 
     // areas (park paving first, then lawns etc.)
     const fills: Record<string, number> = {
@@ -283,6 +297,7 @@ export class MapRenderer {
       if (a.kind === 'grass') this.speckle(g, a.poly, 0xb4dc93, 0.25, 0.012);
     }
 
+    handball(line);
     // crosswalks & steps
     for (const p of paths) {
       if (p.kind === 'crossing') this.crosswalk(g, p.line);
@@ -493,9 +508,9 @@ export class MapRenderer {
       if (b.kind === 'arch') { this.placeArch(b); continue; }
       const g = this.scene.add.graphics();
       const base = buildingColor(b);
-      const fullHeight = lift(visualHeight(b.h));
+      const fullHeight = lift(b.id === marquee ? 5 : visualHeight(b.h));
       const vh = b.id === TWO_FIFTH ? WING_HEIGHT : visualHeight(b.h);
-      const H = lift(vh);
+      const H = b.id === marquee ? fullHeight : lift(vh);
       const pts = b.poly.map(px);
       {
         // walls: sort edges back-to-front so near walls paint last
@@ -531,19 +546,28 @@ export class MapRenderer {
         const c = centroid(pts);
         g.lineStyle(1.5, shade(roofColor, 1.14), 0.9);
         g.strokePoints(roof.map((v) => new Phaser.Math.Vector2(c[0] + (v.x - c[0]) * 0.94, c[1] - H + (v.y - c[1] + H) * 0.94)), true);
-        if (!classicRoof(g, b, H, fullHeight)) this.roofDetails(g, b, roof, base);
+        if (b.id !== marquee && !classicRoof(g, b, H, fullHeight)) this.roofDetails(g, b, roof, base);
       }
 
       const minX = Math.min(...pts.map((p) => p[0]));
       const maxX = Math.max(...pts.map((p) => p[0]));
       const minY = Math.min(...pts.map((p) => p[1])) - fullHeight - classicRoofRise(b);
       const maxY = Math.max(...pts.map((p) => p[1]));
-      const depth = maxY;
+      const depth = b.id === marquee ? maxY + 6 * S : maxY;
       g.setDepth(depth);
       const sprite: BuildingSprite = { b, g, rect: new Phaser.Geom.Rectangle(minX, minY, maxX - minX, maxY - minY), depth };
 
-      // West and north elevations are hidden by the roof in Classic. Keep the
-      // actual threshold on the sidewalk and project the flag toward the park.
+      const row = shopRow(b, b.b.maxY, b.b.maxX - b.b.minX);
+      if (row || b.id === marquee) {
+        const shops = row ?? [-1];
+        // Match the street edge, not the width of a wider rear annex.
+        const edge = b.id === marquee ? pts : pts.filter(p => p[1] >= maxY - S);
+        const start = Math.min(...edge.map(p => p[0]));
+        const width = (Math.max(...edge.map(p => p[0])) - start) / shops.length;
+        sprite.shops = shops.map((index, i) =>
+          classicShop(this.scene, index, start + (i + 0.5) * width, maxY, width).setDepth(depth + 0.1));
+      }
+      // The roof hides west and north entrances. Project the flag toward the park.
       if (campusName(b)) {
         const [x, y] = px(b.door);
         const west = facesWest(b);

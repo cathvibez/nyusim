@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { LINES } from '../../minigames/subway/subwayData';
+import { cornerSign } from '../village';
 import type { Pt } from '../geometry';
 
 function stationSign() {
@@ -26,6 +27,7 @@ function stationSign() {
     g.fillText(id, x, 202);
   });
   const map = new THREE.CanvasTexture(canvas);
+  map.anisotropy = 4;
   map.colorSpace = THREE.SRGBColorSpace;
   return new THREE.Mesh(new THREE.PlaneGeometry(6.4, 2.56), new THREE.MeshBasicMaterial({ map }));
 }
@@ -44,6 +46,24 @@ export function addSubwayEntrance(scene: THREE.Scene, [x, z]: Pt) {
     parts.push({ matrix, tint });
   }
 
+  // A pair of enamel street blades and a pedestrian signal on the curb.
+  const pole = 83.2 - x, curb = 277 - z;
+  box(pole, 2.4, curb, 0.14, 4.8, 0.14, 0x414148);
+  box(pole, 0.29, curb, 0.29, 0.58, 0.29, 0x2e2a3a);
+  box(pole, 2.7, curb, 0.93, 0.96, 0.49, 0xe8a432);
+  box(pole, 2.7, curb + 0.26, 0.8, 0.82, 0.08, 0x24212c);
+  box(pole, 3.14, curb + 0.19, 0.94, 0.07, 0.53, 0x423640);
+  box(pole, 2.62, curb + 0.32, 0.32, 0.26, 0.04, 0xff623b);
+  for (let i = -2; i < 2; i++) box(pole + i * 0.085 + 0.04, 2.84, curb + 0.32, 0.063, 0.26 - Math.abs(i) * 0.04, 0.04, 0xff7555);
+  const blades = document.createElement('canvas');
+  blades.width = blades.height = 192;
+  cornerSign(blades.getContext('2d')!);
+  const lettering = new THREE.CanvasTexture(blades);
+  lettering.colorSpace = THREE.SRGBColorSpace;
+  const street = new THREE.Mesh(new THREE.PlaneGeometry(2.64, 2.64), new THREE.MeshBasicMaterial({ map: lettering, alphaTest: 0.4 }));
+  street.position.set(pole, 3.63, curb + 0.1);
+  group.add(street);
+
   // Fade the concrete and its bright tread edges into the tunnel below.
   const steps = 8, run = depth / steps, rise = 0.13;
   const tone = new THREE.Color();
@@ -58,6 +78,17 @@ export function addSubwayEntrance(scene: THREE.Scene, [x, z]: Pt) {
   box(0, -0.24, -depth + 0.11, 5.4, 0.08, 0.04, 0x968578);
   box(0, 0.018, 0.17, 5.5, 0.036, 0.38, 0xf2be54);
   for (let i = -7; i <= 7; i++) box(i * 0.35, 0.04, 0.17, 0.16, 0.02, 0.12, 0xb87c39);
+
+  // Tile courses in the stairwell and a brass-capped centre handrail.
+  for (let i = 0; i < 5; i++) {
+    for (let j = 0; j < 10; j++) {
+      box((j - 4.5) * 0.53, -0.13 - i * 0.2, -depth + 0.15, 0.51, 0.18, 0.04,
+        i === 1 ? 0x1e6450 : 0x9f9989);
+    }
+  }
+  const fall = steps * rise;
+  for (const t of [0.06, 0.5, 0.94]) box(0, 0.44 - t * fall, -depth * t, 0.1, 1.2, 0.1, iron);
+  box(0, 1.02 - fall / 2, -3, 0.12, 0.12, Math.hypot(fall, depth), brass, -Math.atan2(fall, depth));
 
   // Green enamel balustrades, brass collars and sloping handrails.
   for (const side of [-1, 1]) {
@@ -83,6 +114,7 @@ export function addSubwayEntrance(scene: THREE.Scene, [x, z]: Pt) {
   for (let i = -6; i <= 6; i++) box(i * 0.43, 1, -depth, 0.1, 2, 0.1, iron);
   for (const y of [0.15, 1.55, 1.95]) box(0, y, -depth, 5.9, 0.17, 0.2, green);
   box(0, 3.88, -depth, 6.62, 2.76, 0.42, 0x2e2a3a);
+  box(0, 2.46, -depth, 6.76, 0.12, 0.54, green);
   box(0, 5.3, -depth, 6.76, 0.13, 0.54, green);
   const sign = stationSign();
   sign.position.set(0, 3.88, -depth + 0.22);
