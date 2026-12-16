@@ -135,7 +135,7 @@ export function openAlbert(onDone: () => void) {
     main.append(
       table,
       el('div', { className: 'alb-footer' }, [
-        el('div', { html: `🛒 ${cart.length} classes · ${cr} credits${clashes.length ? `<br><span class="warn">Time conflicts: ${clashes.join('; ')}</span>` : ''}` }),
+        el('div', { html: `🛒 ${cart.length} ${cart.length === 1 ? 'class' : 'classes'} · ${cr} credits${clashes.length ? `<br><span class="warn">Time conflicts: ${clashes.join('; ')}</span>` : ''}` }),
         el('button', {
           className: 'alb-btn primary', text: 'Log in for my 9:00 AM appointment →',
           onClick: () => {

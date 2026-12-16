@@ -28,7 +28,7 @@ export function openPhone(apps: PhoneApps) {
   backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
   if (daysOn() && save.flags.todoIntro) setStoryFlag('phoneSeen');
   card.classList.add('phone-card');
-  card.append(el('button', { className: 'phone-x', text: '✕', attrs: { 'aria-label': 'Put phone away', title: 'Put phone away (P)' }, onClick: close }));
+  card.append(el('button', { className: 'phone-x', text: '✕', attrs: { 'aria-label': 'Close phone', title: 'Close phone' }, onClick: close }));
   const screen = el('div', { className: 'phone-screen' });
   card.append(el('div', { className: 'phone-notch' }), screen);
 
@@ -70,7 +70,7 @@ export function openPhone(apps: PhoneApps) {
     app('📊', 'Stats', '#f4a261', stats);
     app('❓', 'How to play', '#457b9d', help);
     app('⚙️', 'Settings', '#6c757d', settings);
-    screen.append(grid, el('button', { className: 'phone-home', text: 'Put phone away', onClick: close }));
+    screen.append(grid);
   };
 
   const page = (title: string, body: HTMLElement) => {

@@ -363,3 +363,44 @@ test('a meal charges once at confirmation and Redo Day restores the morning', as
   assert.equal(wallet, 40);
   assert.ok(clock >= 480 && clock < 481);
 });
+
+test('phone, Albert and map controls fit narrow touch screens', async t => {
+  const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await page.goto(url);
+  await ready(page, 'classic');
+  await enter(page);
+  await page.locator('.map-btn').tap();
+  for (const [width, height] of [[390, 844], [320, 568], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(() => {
+      const labels = Array.from(document.querySelectorAll('.wm-pin span'));
+      return labels.length >= 9 && labels.every(label => {
+        const r = label.getBoundingClientRect();
+        return r.width && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight &&
+          document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === label;
+      });
+    });
+  }
+  await page.locator('.wm-close').tap();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.phone-btn').tap();
+  const close = page.getByRole('button', { name: 'Close phone' });
+  await close.waitFor();
+  assert.equal(await page.getByText('Put phone away').count(), 0);
+  assert.ok(await close.evaluate(b => {
+    const r = b.getBoundingClientRect(), frame = b.parentElement.getBoundingClientRect();
+    return r.top >= frame.top && r.right <= frame.right && r.height >= 44;
+  }));
+  await close.tap();
+  await page.locator('.phone-btn').tap();
+  await page.locator('.app').filter({ hasText: 'Albert' }).tap();
+  const fits = () => page.locator('.alb-main').evaluate(e => e.scrollWidth <= e.clientWidth);
+  assert.ok(await fits());
+  await page.getByText('Add to cart').first().tap();
+  await page.locator('.alb-footer .primary').tap();
+  await page.locator('.alb-login button').tap();
+  await page.locator('.duo-approve').tap();
+  await page.locator('.alb-table input').check();
+  assert.ok(await fits());
+  await page.getByText('Enroll', { exact: true }).waitFor();
+});
