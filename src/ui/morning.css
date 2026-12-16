@@ -1,24 +1,77 @@
-.morning-room { position:fixed; inset:0; z-index:10000; overflow:hidden; color:#fff5d1; background:#231936;
-  display:grid; place-items:center; font-family:var(--font); }
-.morning-room button { position:absolute; top:calc(16px + env(safe-area-inset-top)); right:18px;
-  padding:10px 20px; border:1px solid #ffeac68f; background:#261b3bca; color:#fff5d1; border-radius:30px; cursor:pointer; }
-.morning-room.unfold,.morning-room.still { background:transparent }
-.morning-room.unfold { animation:wake 8s both }
-.morning-frame { position:absolute; width:87vw; height:74dvh;
-  box-shadow:0 0 0 7px #ffdbac,0 0 0 13px #884950,0 0 0 18px #522e46,0 0 0 110vmax #35233e; }
-.morning-frame::before { content:''; position:absolute; inset:9% 0 auto; height:5px; background:#713f46; box-shadow:0 3px #ffdcad; }
-.unfold .morning-frame::before { animation:lift-sash 8s both }
-@keyframes lift-sash { 0%,28% {top:48%} 46%,100% {top:9%} }
-.morning-frame::after { content:''; position:absolute; inset:auto -5% -22px; height:10px;
-  background:#ffdcaf; box-shadow:0 6px #ab6460,0 13px #251a37; }
-@media (orientation:portrait) { .morning-frame { height:62dvh } }
-.morning-frame i { position:absolute; inset:-24dvh 50% -24dvh 0;
-  background:repeating-linear-gradient(90deg,#673366 0 9%,#8d467c 9% 16%,#aa5782 16% 21%,#512953 21% 25%);
-  border-right:4px solid #ffcb86; box-shadow:-24vw 0 #512953; transform:translateX(-91%); }
-.morning-frame i+i { inset:-24dvh 0 -24dvh 50%; scale:-1 1 }
-.unfold .morning-frame i { animation:curtain 8s both }
-.unfold .morning-light { position:absolute; inset:0; background:#ffefd5; animation:daybreak 8s both }
-.morning-caption { position:absolute; bottom:4%; font-size:clamp(16px,3vmin,26px); text-shadow:0 2px 5px #24193b }
-@keyframes wake { 0% {filter:brightness(.06)} 25% {filter:brightness(1)} 89% {opacity:1} 100% {opacity:0} }
-@keyframes curtain { 0%,10% {transform:translateX(0)} 20% {transform:translateX(-9%)} 42%,100% {transform:translateX(-91%)} }
-@keyframes daybreak { 0%,12%,43%,79% {opacity:0} 25% {opacity:.27} 87%,100% {opacity:1} }
+.morning-room {
+  --trim:#efe4ce;
+  --ink:#1c1920;
+  position:fixed; inset:0; z-index:10000; overflow:hidden; display:grid; place-items:center;
+  color:#3d3040; font-family:var(--font); user-select:none;
+  background:
+    radial-gradient(ellipse at 50% 42%,#fff6d6 0%,#fff0cf80 38%,#53364b55 100%),
+    repeating-linear-gradient(90deg,#c3ae98 0 2px,#f5ead5 2px 4px,#e2d3bc 4px 8vmin);
+  box-shadow:inset 0 4vh 9vh #3f243653;
+}
+.morning-room::before {
+  content:''; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(117deg,transparent 46%,#ffecae66 46% 56%,transparent 56% 57%,#fff4bf55 57% 73%,transparent 73%);
+  opacity:0; transition:opacity 3s;
+}
+.morning-room.lifting::before {opacity:1}
+.morning-room.leaving {opacity:0; transition:opacity .48s}
+.morning-skip {
+  position:absolute; right:calc(14px + var(--safe-r)); top:calc(14px + var(--safe-t));
+  padding:10px 17px; border-radius:30px; background:#392d3fea; color:#fff5e1;
+  border:1px solid #fff7dfaa; font:500 14px var(--font); cursor:pointer;
+}
+.morning-frame {
+  position:relative; height:min(75dvh,103vw); aspect-ratio:3/4;
+  outline:clamp(7px,1.45vmin,15px) solid var(--ink);
+  box-shadow:0 0 0 2vmin #ac907e,0 0 0 3.8vmin var(--trim),0 0 0 4.2vmin #c8b59e,
+    .6vmin 1.6vmin 0 4.1vmin #75584940,1vmin 2vmin 5vmin 3.2vmin #56384747;
+}
+.morning-frame::after {
+  content:''; position:absolute; left:-13%; width:126%; bottom:-4vmin; height:1.6vmin;
+  background:#f9efdb; border-top:4px solid #fff8e7; box-shadow:0 .7vmin #caa98c,0 1.3vmin #9a7969,0 2.6vmin 1.4vmin #49263d50;
+}
+.morning-glass { position:absolute; inset:0; overflow:hidden; background:#e7c79c; }
+.morning-glass video { display:block; width:100%; height:100%; object-fit:cover; }
+.morning-glass::before {
+  content:''; position:absolute; inset:0; background:linear-gradient(120deg,#fff8d91f,transparent 48% 74%,#fff8d91c 74% 77%,transparent 77%);
+  box-shadow:inset 0 0 0 3px #51454a,inset 0 0 1.8vmin #33233c66;
+}
+.morning-sash {
+  position:absolute; inset:48.5% 0 0; border:clamp(5px,1.1vmin,10px) solid var(--ink);
+  border-top-width:clamp(9px,2vmin,16px); box-shadow:0 -3px #51474d,inset 0 2px #51474d;
+}
+.morning-sash i {
+  position:absolute; left:50%; top:0; transform:translate(-50%,calc(-100% - clamp(9px,2vmin,16px)));
+  background:#282328; width:9%; height:clamp(4px,1vmin,9px); border-radius:4px 4px 0 0; border-top:2px solid #62565b;
+}
+.morning-sash i::before {content:''; position:absolute; width:70%; height:4px; bottom:75%; left:37%; border-radius:3px; background:#403438}
+.morning-shade {
+  position:absolute; inset:0; width:100%; height:99%; cursor:grab; border:none; padding:0;
+  touch-action:none; color:var(--ink); font:600 clamp(15px,2.6vmin,21px) var(--font);
+  background:linear-gradient(#49354552,transparent 12%,#fff5c438 88%,#8c72593d),
+    repeating-linear-gradient(0deg,#49344a0c 0 1px,transparent 1px 3px),
+    repeating-linear-gradient(90deg,#fffce828 0 1px,transparent 1px 3px),#d7c8ad;
+  border-bottom:clamp(6px,1.4vmin,12px) solid #a89279;
+  box-shadow:inset 0 -3px #f1e0bd,0 3px #735c50,0 8px 14px #422d4159;
+}
+.morning-shade::after {
+  content:''; position:absolute; bottom:-1.8vmin; left:44%; width:12%; height:2.4vmin;
+  background:#866141; border-radius:3px; box-shadow:inset 0 3px #f2ca7b,inset 0 -3px #56393b;
+}
+.morning-shade span { position:absolute; left:0; right:0; bottom:9%; }
+.morning-shade span::before {
+  content:''; display:block; width:14px; height:14px; margin:0 auto 9px; transform:rotate(45deg);
+  border:solid var(--ink); border-width:4px 0 0 4px;
+}
+@media(prefers-reduced-motion:no-preference) {
+  .morning-room:not(.still) .morning-shade span::before {animation:shade-cue 1.45s ease-in-out infinite}
+}
+@keyframes shade-cue {50% {transform:translateY(-7px) rotate(45deg)}}
+.morning-shade:focus-visible {outline:3px solid #784970; outline-offset:-5px}
+.morning-room.lifting .morning-shade span {display:none}
+.morning-shade:disabled {cursor:default; opacity:1}
+.morning-room.still::before {transition:none}
+.morning-room.still .morning-shade span::before {animation:none}
+.morning-room.still .morning-shade {transform:translateY(-92%)!important}
+.morning-caption {position:absolute; top:calc(50% + min(37.5dvh,51.5vw) + 7vmin); font-size:clamp(15px,2.7vmin,24px); font-weight:600}
+@media(max-height:500px) { .morning-caption { top:auto; bottom:1dvh; font-size:13px } }

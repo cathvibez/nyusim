@@ -1,3 +1,4 @@
+import { morningWindow } from './ui/morning';
 // Standalone Vite development page. Each tab has its own practice save.
 import '@fontsource-variable/fredoka';
 import './styles.css';
@@ -28,6 +29,7 @@ const done = (note = '') => {
   );
 };
 const games: Record<string, () => void> = {
+  morning: () => { void morningWindow(async () => {}, () => {}).then(() => done()); },
   contest: () => openLookalike(() => done('• ' + save.lookalike.runs + ' contests • net $' + save.lookalike.net)),
   subway: () => {
     if (query.has('pass')) activateUnlimited();

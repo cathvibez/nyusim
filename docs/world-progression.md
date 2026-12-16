@@ -5,10 +5,13 @@
 Start a fresh game or open [the isolated story preview](http://localhost:5182/?story) with the dev server on port 5182. The preview uses a tab-local save. Existing normal saves keep free roam. The gold star and Phone → To-do both open the current map destination. Discovered side quests are optional.
 
 1. Pick up the ID at Kimmel, order lunch at Sami’s and enroll in at least one course on Albert at Bobst. Check in at Goddard and enter again to sleep.
-2. Wake to a west-facing view of the fountain and Arch from Goddard. The camera returns to the north-facing 2.5D walking view when the scene ends or you skip it. At Silver, attend the first session with Reggie. Even a Monday-only schedule gets a welcome meeting there. The professor assigns the DUMBO photo.
+2. Tap the linen shade, swipe up or press Enter to reveal the west-facing view of the fountain and Arch from Goddard. The camera returns to the north-facing 2.5D walking view when the scene ends or you skip it. At Silver, attend the first session with Reggie. Even a Monday-only schedule gets a welcome meeting there. The professor assigns the DUMBO photo.
 3. Enter W 4 St and take the downtown F to York St. The short first-person walk compresses the route to the river. Tap to pause, drag to look or use the movement keys. Raise the camera and choose **Frame photo**. Save the shot, return to the park and check Phone → Polaroids.
 4. For just the waterfront, open [arrival practice](http://localhost:5182/playtest.html?game=subway). The first walk and morning reveal can be skipped. Reduced motion starts at the overlook with film playback opt-in.
 
+[Replay the shade scene](http://localhost:5182/playtest.html?game=morning) without changing your story save. The sash and lock stay fixed. A silent eight-second film combines an original 180 × 240 pixel drawing with a render of the game’s own 2.5D park. The blind follows the film clock for 4.2 seconds. From 1.55 to 5.7 seconds, the picture gains depth from the lawn up to the sky. Reduced motion or a failed video load reveals a still instead.
+
+![The park gaining depth](concepts/goddard-reveal.jpg)
 ![Goddard morning](concepts/goddard-morning.jpg)
 ![The 3D DUMBO overlook](concepts/dumbo-overlook.jpg)
 

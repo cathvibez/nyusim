@@ -630,7 +630,17 @@ test('the planner leads from the ID desk through enrollment and sunrise to the B
     const view = window.__game.scene.keys.world.views.active;
     return view?.camera.rotation.y > 1 && view.camera.position.y > 15 && !view.camera.view?.enabled;
   });
-  await page.locator('.morning-room button').tap();
+  const film = page.locator('.morning-room video');
+  const sash = page.locator('.morning-sash');
+  const closed = await sash.boundingBox();
+  assert.ok(await film.evaluate(v => v.paused && v.currentTime === 0));
+  await page.getByRole('button', { name: 'Lift shade' }).tap();
+  await page.waitForFunction(() => document.querySelector('.morning-room video')?.currentTime > 2.6);
+  assert.deepEqual(await sash.boundingBox(), closed);
+  assert.ok(await page.locator('.morning-shade').evaluate(e => e.getBoundingClientRect().bottom <
+    document.querySelector('.morning-sash').getBoundingClientRect().top));
+  await page.locator('.morning-skip').tap();
+  await page.locator('.morning-room').waitFor({state: 'detached'});
   await page.waitForFunction(() => {
     const view = window.__game.scene.keys.world.views.active;
     return view?.camera.rotation.y === 0 && view.camera.view?.enabled;
