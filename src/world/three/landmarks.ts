@@ -13,7 +13,7 @@ const marble = 0xfffdf9, trim = 0xffffff, stone = 0xded5c9, joint = 0x9f948c;
 // Keep the south face ivory, but leave enough headroom for the relief to read
 // at gameplay distance instead of collapsing into a single white silhouette.
 const archBright = 0xf7f0e4, archMarble = 0xeee5d8, archStone = 0xd8cabc;
-const archCarve = 0xb4a397, archShadow = 0x776a64, archDeep = 0x534a47;
+const archCarve = 0xb4a397, archShadow = 0x91817a, archDeep = 0x786b64;
 
 /** Crisp white Tuckahoe marble ashlar courses with subtle sunlit course edges. */
 function archMarbleTexture() {
@@ -103,7 +103,7 @@ function addArch(scene: THREE.Scene, material: THREE.Material) {
 
   const facade = new Parts();
   const gainFor = (c: number) =>
-    c === archBright ? 1.22 : c === archMarble ? 1.16 : c === archStone ? 1.08 : c === archCarve ? 0.98 : c === archShadow ? 0.78 : 0.58;
+    c === archBright ? 1.22 : c === archMarble ? 1.16 : c === archStone ? 1.08 : c === archCarve ? 0.98 : c === archShadow ? 0.86 : 0.72;
   // Slightly cool-ivory balance counters the warm peach bounce light so the south
   // façade reads as bright white Tuckahoe marble rather than dusty tan sandstone.
   const add = (g: THREE.BufferGeometry, color: number) => {
