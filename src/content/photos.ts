@@ -1,5 +1,5 @@
 // The Polaroid album: five scenic NYC spots to snap during Welcome Week.
-import { save, persist } from '../game/state';
+import { save, persist, fmtClock } from '../game/state';
 
 export interface PhotoSpot {
   id: string;
@@ -69,6 +69,11 @@ export function takePhoto(id: string): boolean {
 
 /** A polaroid card: the picture plus a handwritten caption. */
 export function polaroidHtml(p: PhotoSpot, got = true, known = got) {
+  const memory = got && p.id === 'dumbo' ? save.brooklynPhoto : undefined;
+  if (memory && Number.isFinite(memory.day) && Number.isFinite(memory.minute)
+      && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(memory.jpeg)) {
+    return `<div class="pol-pic"><img src="${memory.jpeg}" alt="${p.title}"></div><div class="pol-cap">DUMBO · Day ${memory.day} · ${fmtClock(memory.minute)}</div>`;
+  }
   const pic = got && p.svg ? `<svg viewBox="0 0 200 160" preserveAspectRatio="xMidYMid slice">${p.svg}</svg>` : `<div class="pol-blank">?</div>`;
   return `<div class="pol-pic">${pic}</div><div class="pol-cap">${known ? p.title : '???'}</div>`;
 }

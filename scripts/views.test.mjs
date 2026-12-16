@@ -501,3 +501,44 @@ test('narrow screens keep Albert actions visible and free chess preserves the wa
   await page.keyboard.press('Escape');
   await page.locator('.whisper.modal-backdrop').waitFor({ state: 'detached' });
 });
+
+test('DUMBO keeps a framed memory across the return journey and reload', async t => {
+  const page = await newPage(t, { viewport: { width: 375, height: 667 }, hasTouch: true });
+  await page.goto(url);
+  await ready(page, 'classic');
+  await enter(page);
+  await page.evaluate(() => window.__game.scene.keys.world.hooks.openSubway());
+  await page.locator('.sub-hud').waitFor();
+  // Enter through the same callback as the completed train ride.
+  await page.evaluate(() => {
+    const game = window.__game;
+    game.scene.sleep('subway');
+    game.scene.keys.subway.onCutsceneDone({ ok: true, line: 'F', min: 14, text: 'York St' });
+  });
+  await page.getByText('Open camera').tap();
+  await page.getByRole('button', { name: 'Zoom in' }).tap();
+  await page.waitForFunction(() => document.querySelector('.bk-view img').naturalWidth > 0);
+  const left = () => page.locator('.bk-view img').evaluate(img => img.offsetLeft);
+  const before = await left();
+  const box = await page.locator('.bk-view').boundingBox();
+  await page.mouse.move(box.x + 80, box.y + 80);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 120, box.y + 80);
+  await page.mouse.up();
+  assert.ok(await left() > before);
+  await page.getByRole('button', { name: 'Take the photo' }).tap();
+  await page.getByText('Retake').tap();
+  assert.equal(await page.evaluate(() => window.__game.scene.keys.world.saveData.photos?.dumbo), undefined);
+  await page.getByRole('button', { name: 'Take the photo' }).tap();
+  await page.getByText('Keep photo').tap();
+  await page.getByText('Return to W 4 St').tap();
+  await page.getByText('Walk free · 50 min').tap();
+  await page.waitForFunction(() => window.__game.scene.isActive('world'));
+  await page.reload();
+  await ready(page, 'classic');
+  await page.keyboard.press('p');
+  await page.locator('.app').filter({ hasText: 'Polaroids' }).tap();
+  await page.getByText(/DUMBO · Day 1/).waitFor();
+  await page.waitForFunction(() => document.querySelector('.album .pol-pic img')?.naturalWidth === 500);
+  assert.equal(await page.evaluate(() => window.__game.scene.keys.world.saveData.money), 40);
+});

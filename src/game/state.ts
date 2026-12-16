@@ -59,6 +59,8 @@ export interface SaveData {
   subway?: { unlocked?: boolean; visited?: boolean; card?: MetroCard; rides?: number; lang?: string };
   /** Polaroid album: photo id -> timestamp taken. */
   photos?: Record<string, number>;
+  /** One bounded, player-framed JPEG. Older albums keep the illustrated postcard. */
+  brooklynPhoto?: { day: number; minute: number; jpeg: string };
   /** Phone contacts: saved numbers, their texts, offers and one-off hints. */
   contacts?: { saved: Record<string, number>; texts: { from: 'tourist' | 'frosh' | 'halal' | 'guard'; text: string; at: number; read?: boolean }[]; offered: Record<string, number>; hinted: Record<string, boolean> };
   settings: Settings;
