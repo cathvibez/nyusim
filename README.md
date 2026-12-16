@@ -2,13 +2,15 @@
 
 [Play the published game](https://cathvibez.github.io/nyusim/) · [Run locally](#run-locally) · [Art gallery](docs/concepts/README.md) · [Documentation](docs/README.md)
 
+New students start in Classic. Follow the gold star or Phone → To-do through move-in, sleep at Goddard, then attend your first class at Silver to discover the Brooklyn photo trip. See the [playtest route](docs/world-progression.md). Existing saves keep free roam.
+
 It's orientation week. You're standing by the Washington Square Park fountain with $40 in your pocket. Run to class, work a lunch shift at Sami's cart, or risk five bucks against Teddy at the chess tables.
 
 ![The playable 2.5D view from the fountain toward Washington Square Arch](docs/concepts/game-2.5d.jpg)
 
 ## Explore the Square
 
-Use **Classic / 2.5D** at the top of the screen to change views, even while walking or sitting on a bench. Both views share your route, wallet, clock and progress. The game remembers your choice in this browser.
+After the first morning, use **Classic / 2.5D** at the top of the screen to change views, even while walking or sitting on a bench. Both views share your route, wallet, clock and progress. The game remembers your choice in this browser.
 
 - **Classic** starts new players on the original illustrated map.
 - **2.5D** puts the same pixel characters in a Three.js park. The camera follows your student at a fixed angle facing north. Shadows move as the day passes, and the lamps switch on at dusk. If WebGL 2 is unavailable, play continues in Classic.

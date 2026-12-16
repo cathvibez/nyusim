@@ -1,5 +1,21 @@
 # How the world opens up
 
+## Playable route in PR #19
+
+Start a fresh game or open [the isolated story preview](http://localhost:5182/?story) with the dev server on port 5182. The preview uses a tab-local save. Existing normal saves keep free roam. The gold star and Phone → To-do both open the current map destination. Discovered side quests are optional.
+
+1. Pick up the ID at Kimmel, order lunch at Sami’s and enroll in at least one course on Albert at Bobst. Check in at Goddard and enter again to sleep.
+2. Wake in 2.5D. At Silver, attend the first session with Reggie. Even a Monday-only schedule gets a welcome meeting there. The professor assigns the DUMBO photo.
+3. Enter W 4 St and take the downtown F to York St. The short first-person walk compresses the route to the river. Tap to pause, drag to look or use the movement keys. Raise the camera and choose **Frame photo**. Save the shot, return to the park and check Phone → Polaroids.
+4. For just the waterfront, open [arrival practice](http://localhost:5182/playtest.html?game=subway). The first walk and morning reveal can be skipped. Reduced motion starts at the overlook with film playback opt-in.
+
+![Goddard morning](concepts/goddard-morning.jpg)
+![The 3D DUMBO overlook](concepts/dumbo-overlook.jpg)
+
+## Original design exploration
+
+The ideas below include possible later interactions. The playable route uses existing activities and a single class assignment. Music remains a shortlist.
+
 Design proposal for a first playthrough. The four opening activities and the three visual stages are the direction. The specific story choices, shots and music cues below are ideas to playtest.
 
 Each chapter gives the student a new reason to look around. Carry one familiar object through each change in perspective. Let the player cause the reveal.
@@ -32,7 +48,7 @@ First class plus either lead reveals the route to York St. Keep park arcade game
 
 **First photograph.** Raise the camera at the overlook. Match the 3D skyline to real footage in the viewfinder. Let the player find their own frame. The shutter freezes it into a dated Polaroid that slides beside the pixel ID portrait. On return, compare it with the archive print or see it pinned on the club wall. Later visits go straight to exploration.
 
-The current Brooklyn draft tests footage and framing only. The proposed walkable 3D arrival is a separate step. Test the staircase, first turn and one overlook before expanding the map.
+The first walkable section covers the stairs and one overlook. Test the first turn and the moment the player raises the camera before expanding the map.
 
 ## Music shortlist
 
