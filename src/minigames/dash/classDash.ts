@@ -344,7 +344,7 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
           const tourist = img[o.tourist ?? 'dad'];
           drawImg(tourist, x, y, 68 / tourist.height);
         } else if (o.kind === 'tiktok') {
-          drawImg(img.brayden, x, y + 4, 1.0);
+          drawImg(img.brayden, x, y + 4, 75 / img.brayden.height);
           c.font = '18px system-ui';
           c.textAlign = 'center';
           if (!o.hit) c.fillText('🔴 LIVE', x, y - 74);

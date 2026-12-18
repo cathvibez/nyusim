@@ -13,15 +13,14 @@ const NEAREST: SpriteKey[] = [
   'landmark_arch_lower_piers', 'landmark_arch_upper_canopy', 'prop_nyu_lamppost', 'prop_bench', 'prop_trash_can', 'vehicle_nyu_shuttle',
 ];
 
-export const WALK_FRAME = 64;
+export const WALK_FRAME = 128;
 /** Rows in the walk sheet. */
 export const DIR_ROW = { south: 0, west: 1, east: 2, north: 3 } as const;
 export type Dir = keyof typeof DIR_ROW;
 
 export function preloadSprites(scene: Phaser.Scene) {
   for (const [key, file] of Object.entries(SHEETS)) {
-    const size = key === 'player_walk' ? 128 : WALK_FRAME;
-    scene.load.spritesheet(key, `${BASE}${file}.png`, { frameWidth: size, frameHeight: size });
+    scene.load.spritesheet(key, `${BASE}${file}.png`, { frameWidth: WALK_FRAME, frameHeight: WALK_FRAME });
   }
   for (const k of IMAGES) scene.load.image(k, `${BASE}${k}.png`);
 }

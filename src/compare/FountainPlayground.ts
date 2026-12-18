@@ -644,7 +644,7 @@ export class FountainPlayground {
     cart2d.position.set(cx, 1.9, cz);
     cart2d.castShadow = true;
     const sami2d = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.4, 2.1),
+      new THREE.PlaneGeometry(2.1 * 49 / 114, 2.1),
       new THREE.MeshStandardMaterial({ map: samiTex, transparent: true, alphaTest: 0.4, roughness: 0.85 }),
     );
     sami2d.position.set(cx + 1.5, 1.05, cz - 0.5);
@@ -771,9 +771,9 @@ export class FountainPlayground {
   }
 
   private buildPlayer() {
-    // ---- 2D & 2.5D Pixel Student (actual student_walk.png 4x4 spritesheet!)
-    this.player2dTex = loadPixelTexture('sprites/student_walk.png');
-    this.player2dTex.repeat.set(0.25, 0.25);
+    // ---- 2D & 2.5D Pixel Student (same eight-frame walk as the park)
+    this.player2dTex = loadPixelTexture('sprites/player_walk_2x.png');
+    this.player2dTex.repeat.set(1 / 8, 1 / 4);
     this.player2dTex.offset.set(0, 0.75); // row 0 = south facing!
     this.player2dMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(2.15, 2.15),
@@ -1024,11 +1024,11 @@ export class FountainPlayground {
     this.playerRoot.position.set(this.px, sitY, this.pz);
 
     // Update 2D / 2.5D pixel spritesheet row + frame
-    const col = this.moving ? Math.floor(this.walkAnimT / 0.13) % 4 : 0;
+    const col = this.moving ? Math.floor(this.walkAnimT / 0.08) % 8 : 0;
     const deg = ((this.facingAngle * 180) / Math.PI + 360) % 360;
-    // student_walk.png rows (top->bottom): 0=south, 1=west, 2=east, 3=north -> Three.js UV y is bottom-up!
+    // Walk sheet rows (top->bottom): 0=south, 1=west, 2=east, 3=north -> Three.js UV y is bottom-up!
     const row = deg > 45 && deg <= 135 ? 2 : deg > 135 && deg <= 225 ? 3 : deg > 225 && deg <= 315 ? 1 : 0;
-    this.player2dTex.offset.set(col * 0.25, (3 - row) * 0.25);
+    this.player2dTex.offset.set(col / 8, (3 - row) / 4);
 
     // Update 3D chibi student rotation & animated walk / sit pose!
     this.player3dGroup.rotation.y = this.facingAngle;

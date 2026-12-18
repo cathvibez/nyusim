@@ -799,7 +799,7 @@ test('the player walks through eight frames per direction and rests on the same 
   assert.deepEqual(result.frames, Array.from({ length: 32 }, (_, i) => i));
   assert.deepEqual(result.idle, [0, 8, 16, 24]);
   assert.equal(result.playerWidth, 128);
-  assert.equal(result.touristWidth, 64);
+  assert.equal(result.touristWidth, 128);
   assert.equal(result.copies, 0);
   assert.deepEqual(result.recolors, []);
 });

@@ -1,7 +1,7 @@
 // Procedurally drawn characters (no image assets). Positions are in meters.
 import Phaser from 'phaser';
 import { S, CHAR_SCALE } from '../config';
-import { DIR_ROW, Dir } from './sprites';
+import { DIR_ROW, Dir, WALK_FRAME } from './sprites';
 
 export interface Look {
   skin: number;
@@ -122,8 +122,8 @@ export function makeCharacterTextures(scene: Phaser.Scene, key: string, look: Lo
 /** Optional pixel-art for a character: a 4-direction walk sheet, or a single standing image. */
 export type Art = { kind: 'sheet'; key: string } | { kind: 'image'; key: string; scale?: number };
 
-const SHEET_CONTENT_H = 55; // visible body height inside each 64px walk frame
-const SHEET_PIVOT_Y = 0.953125;
+const SHEET_CONTENT_H = 114; // both walk sheets share the standing sprites’ height
+const SHEET_PIVOT_Y = 122 / WALK_FRAME;
 
 export class Character {
   sprite: Phaser.GameObjects.Sprite;
@@ -147,8 +147,7 @@ export class Character {
       this.sprite = scene.add.sprite(0, 0, art.key, 0).setOrigin(0.5, SHEET_PIVOT_Y);
       const frame = this.sprite.frame;
       this.sheetCols = frame.source.width / frame.width;
-      // The player has 114 visible pixels in a 128px cell. NPCs keep their 64px cells.
-      this.sprite.setScale(h / (art.key === 'player_walk' ? 114 : SHEET_CONTENT_H));
+      this.sprite.setScale(h / SHEET_CONTENT_H);
       this.contentH = h;
     } else if (art?.kind === 'image') {
       this.sprite = scene.add.sprite(0, 0, art.key).setOrigin(0.5, 1);
