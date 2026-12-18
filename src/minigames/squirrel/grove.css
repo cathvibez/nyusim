@@ -7,8 +7,8 @@
   background:
     var(--maple) left -12vmin bottom 62dvh / auto 59vmin no-repeat,
     var(--oak) right -15vmin bottom 62dvh / auto 56vmin no-repeat,
-    var(--oak) 32% 16% / auto 22vmin no-repeat,
-    var(--maple) 68% 17% / auto 23vmin no-repeat,
+    var(--oak) left 29% bottom 67dvh / auto 22vmin no-repeat,
+    var(--maple) right 29% bottom 67dvh / auto 23vmin no-repeat,
     linear-gradient(#86c7e5, #fff0c8 31%, #799954 31% 35%, #edce99 35% 39%, #a4bd61 39% 55%, #b6c773 55% 61%, #91aa56 61% 63%, #f2d49e 63% 87%, #c28b57 87%);
 }
 .grove-park img { position: absolute; bottom: 63%; left: 20%; height: 10vmin; }
@@ -40,3 +40,9 @@
 .grove-bag img { display: block; height: min(26dvh,180px); margin: auto; image-rendering: pixelated; }
 .grove-bag:hover img, .grove-bag:focus-visible img { transform: rotate(-6deg); }
 .grove-bag b { display: block; background: #355a43; color: white; border-radius: 12px; padding: 12px; margin: 8px; }
+.whisper.grove .modal-card:has(.grove-bag) {
+  background: transparent; border: none; box-shadow: none; top: 12%;
+}
+.grove:has(.grove-bag) h2 {
+  color: #fff8dd; text-shadow: 2px 2px var(--ink), -2px -2px var(--ink), 2px -2px var(--ink), -2px 2px var(--ink);
+}
