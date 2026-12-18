@@ -30,7 +30,10 @@ const STUDENT_VARIANTS: { key: string; hue: number; sat?: number; light?: number
 export const STUDENT_SHEETS = ['student', ...STUDENT_VARIANTS.map((v) => v.key)];
 
 export function preloadSprites(scene: Phaser.Scene) {
-  for (const [key, file] of Object.entries(SHEETS)) scene.load.spritesheet(key, `${BASE}${file}.png`, { frameWidth: WALK_FRAME, frameHeight: WALK_FRAME });
+  for (const [key, file] of Object.entries(SHEETS)) {
+    const size = key === 'player_walk' ? 128 : WALK_FRAME;
+    scene.load.spritesheet(key, `${BASE}${file}.png`, { frameWidth: size, frameHeight: size });
+  }
   for (const k of IMAGES) scene.load.image(k, `${BASE}${k}.png`);
 }
 
@@ -38,6 +41,19 @@ export function postprocessSprites(scene: Phaser.Scene) {
   for (const k of NEAREST) scene.textures.get(k).setFilter(Phaser.Textures.FilterMode.NEAREST);
   scrubLampBanner(scene);
   makeStudentVariants(scene);
+}
+
+/** People and the tourist dad's walk: drawn close to 1:1 in Classic, so smoothing them only blurs. */
+const PEOPLE = [...Object.keys(SHEETS), ...IMAGES.filter((k) => k.startsWith('npc_')), ...STUDENT_VARIANTS.map((v) => v.key)];
+let peopleCrisp: boolean | undefined;
+
+/** Nearest-pixel people while they show at about their own size or bigger. Zoomed far out,
+ *  smoothing keeps their thin outlines from dropping out. */
+export function setPeopleCrisp(scene: Phaser.Scene, crisp: boolean) {
+  if (crisp === peopleCrisp) return;
+  peopleCrisp = crisp;
+  const mode = crisp ? Phaser.Textures.FilterMode.NEAREST : Phaser.Textures.FilterMode.LINEAR;
+  for (const k of PEOPLE) if (scene.textures.exists(k)) scene.textures.get(k).setFilter(mode);
 }
 
 /** Paint over the emblem on the lamppost banner (we keep university logos out of the game). */

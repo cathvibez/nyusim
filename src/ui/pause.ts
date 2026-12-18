@@ -3,6 +3,7 @@ import { el, modal, isTouch, toast } from './dom';
 import { save, session, persist, resetSave, Settings, currentDay, fmtDayClock, redoDay } from '../game/state';
 import { cardLabel } from '../game/subway';
 import { askToEndDay } from '../game/days';
+import { buildLabel } from './updates';
 
 export interface PauseCallbacks {
   /** Called once when the menu closes (resume). */
@@ -114,6 +115,7 @@ export function openPause(cb: PauseCallbacks) {
         el('button', { html: '<span>⚙️</span>Settings', onClick: () => show('settings') }),
       ]),
       el('p', { className: 'fine', text: isTouch() ? 'Tap outside to resume.' : 'Press Esc to resume.' }),
+      el('p', { className: 'fine build-label', text: buildLabel() }),
     ];
   };
 

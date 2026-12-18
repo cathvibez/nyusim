@@ -109,7 +109,7 @@ const fresh = (): SaveData => ({
 
 function newStats() {
   return { earned: 0, spent: 0, classes: 0, contacts: Object.keys(save.contacts?.saved ?? {}).length,
-    photos: Object.keys(save.photos ?? {}).length, warning: 0 };
+    photos: Object.keys(save.photos ?? {}).length, warning: 0, tiktokTip: false };
 }
 
 export function dailyStats() { return save.today ??= newStats(); }

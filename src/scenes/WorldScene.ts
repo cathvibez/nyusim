@@ -7,7 +7,7 @@ import { CaptionLayout } from '../world/captions';
 import { campusEntranceAt } from '../world/campusArt';
 import { WorldViews, initialView, type Direction } from '../world/worldView';
 import { Character, Look } from '../world/character';
-import { preloadSprites, postprocessSprites, STUDENT_SHEETS } from '../world/sprites';
+import { preloadSprites, postprocessSprites, setPeopleCrisp, STUDENT_SHEETS } from '../world/sprites';
 import { Ambient } from '../world/ambient';
 import { openPause } from '../ui/pause';
 import {
@@ -165,7 +165,7 @@ export class WorldScene extends Phaser.Scene {
       && !collision.hitsCircle(spot.x, spot.y, PLAYER_RADIUS)) {
       start = [spot.x, spot.y];
     }
-    this.player = new Character(this, 'player', PLAYER_LOOK, start[0], start[1], undefined, { kind: 'sheet', key: 'student' });
+    this.player = new Character(this, 'player', PLAYER_LOOK, start[0], start[1], undefined, { kind: 'sheet', key: 'player_walk' });
     this.ambient = new Ambient(this);
     this.lost = new Collectibles(this);
     this.events.on('show-on-map', (label: string) => this.showOnMap(label));
@@ -640,6 +640,8 @@ export class WorldScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- loop
   update(_t: number, dms: number) {
+    // The player's sheet texel → screen pixel ratio decides whether people are drawn pixel-crisp.
+    setPeopleCrisp(this, this.player.sprite.scaleY * this.cameras.main.zoom >= 0.9);
     const dt = Math.min(dms / 1000, 0.05);
     if (!session.busy && !this.overview) {
       const ff = this.walk?.ff;

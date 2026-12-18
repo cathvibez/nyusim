@@ -8,6 +8,7 @@ import { save, persist, session, on } from './game/state';
 import { el, modal } from './ui/dom';
 import { ATTRIBUTION } from './world/mapData';
 import { initialView } from './world/worldView';
+import { watchForUpdates } from './ui/updates';
 
 const cover = document.getElementById('loading')!;
 const status = document.getElementById('loading-status')!;
@@ -30,7 +31,7 @@ const game = new Phaser.Game({
   parent: 'game',
   backgroundColor: '#d9d2c3',
   scale: { mode: Phaser.Scale.RESIZE, width: window.innerWidth, height: window.innerHeight },
-  render: { antialias: true, roundPixels: false },
+  render: { antialias: true, roundPixels: true },
   // No pre/post FX are used; skipping them saves shader compiles and render targets at startup
   disablePreFX: true,
   disablePostFX: true,
@@ -75,6 +76,7 @@ function intro() {
 
 // Let the selected renderer draw before revealing the HUD or intro.
 on('world-ready', () => {
+  watchForUpdates();
   session.busy = false;
   intro();
   requestAnimationFrame(() => {
