@@ -656,10 +656,11 @@ export function openLunchRush(onDone: () => void) {
     renderCounter();
   };
 
-  const popMoneyPiece = () => {
-    if (phase !== 'pay' || changePieces.length === 0) return;
+  const removeMoneyPiece = (kind: CoinKind) => {
+    const at = changePieces.lastIndexOf(kind);
+    if (phase !== 'pay' || at < 0) return;
     playSfx('clink');
-    changePieces.pop();
+    changePieces.splice(at, 1);
     renderCounter();
   };
 
@@ -766,11 +767,14 @@ export function openLunchRush(onDone: () => void) {
     const paidCents = cur && typeof cur.pays === 'number' ? cur.pays : 0;
     const giving = givenCents();
 
+    const dueCents = Math.max(0, paidCents - totalCents);
+    const matchState = giving === dueCents ? 'match' : giving > dueCents ? 'over' : 'short';
     const tillReadout = el('div', { className: 'lr-till-readout' }, payingActive
       ? [
           el('span', { html: `<small>TOTAL</small><b>${fmtCents(totalCents)}</b>` }),
           el('span', { html: `<small>PAID</small><b class="in">${fmtCents(paidCents)}</b>` }),
-          el('span', { html: `<small>CHANGE</small><b class="out">${fmtCents(giving)}</b>` }),
+          el('span', { className: 'lr-due', html: `<small>DUE</small><b>${fmtCents(dueCents)}</b>` }),
+          el('span', { className: `lr-given ${matchState}`, html: `<small>GIVEN</small><b class="out">${fmtCents(giving)}</b>` }),
         ]
       : [
           el('span', { className: 'lr-till-idle', text: '💵 Cash & Coin Drawer · Ready' }),
@@ -797,17 +801,26 @@ export function openLunchRush(onDone: () => void) {
       }),
     ]);
 
-    // Live visual change dish showing stacked bills & quarters you've counted out!
-    const dishPile = el('div', {
-      className: 'lr-change-dish',
-      attrs: { title: 'Tap to remove last coin/bill' },
-      onClick: () => popMoneyPiece(),
-    }, changePieces.length === 0
+    // The change dish: one stack per denomination, with a count, so the total reads at a glance.
+    // Tap a stack to take one back.
+    const stacks = (['500', '100', '25'] as CoinKind[])
+      .map((kind) => ({ kind, count: changePieces.filter((p) => p === kind).length }))
+      .filter((st) => st.count > 0);
+    const dishPile = el('div', { className: 'lr-change-dish' }, stacks.length === 0
       ? [el('span', { className: 'lr-dish-empty', text: payingActive ? 'Tap bills & 25¢' : '—' })]
-      : changePieces.map((p) => el('span', {
-          className: `lr-pile-chip ${p === '25' ? 'coin' : 'bill'}`,
-          text: p === '500' ? '$5' : p === '100' ? '$1' : '25¢',
-        })));
+      : stacks.map(({ kind, count }) => {
+          const label = kind === '500' ? '$5' : kind === '100' ? '$1' : '25¢';
+          const chips = Array.from({ length: Math.min(count, 6) }, (_, i) => el('span', {
+            className: `lr-pile-chip ${kind === '25' ? 'coin' : 'bill'}`,
+            text: label,
+            attrs: { style: `--i:${i}` },
+          }));
+          return el('button', {
+            className: `lr-stack ${kind === '25' ? 'coin' : 'bill'}`,
+            attrs: { 'aria-label': `Take back one ${label} (${count} given)`, style: `--n:${Math.min(count, 6)}` },
+            onClick: () => removeMoneyPiece(kind),
+          }, [...chips, el('span', { className: 'lr-stack-count', text: `×${count}` })]);
+        }));
 
     const handOverBtn = el('button', {
       className: `lr-give-btn${payingActive ? ' ready' : ''}`,
@@ -822,7 +835,7 @@ export function openLunchRush(onDone: () => void) {
       onClick: () => clearMoney(),
     });
 
-    const tillDrawer = el('div', { className: `lr-till${payingActive ? ' active' : ''}${guide === 'till' ? ' guided' : ''}` }, [
+    const tillDrawer = el('div', { className: `lr-till${payingActive ? ' active' : ''}${payingActive && matchState === 'match' && giving > 0 ? ' match' : ''}${guide === 'till' ? ' guided' : ''}` }, [
       el('div', { className: 'lr-till-top' }, [tillReadout, el('div', { className: 'lr-till-actions' }, [undoBtn, handOverBtn])]),
       el('div', { className: 'lr-till-body' }, [moneySlots, dishPile]),
     ]);
@@ -1038,7 +1051,7 @@ export function openLunchRush(onDone: () => void) {
       if (k === '5') addMoneyPiece('500');
       else if (k === '1') addMoneyPiece('100');
       else if (k === 'q' || k === '2') addMoneyPiece('25');
-      else if (k === 'backspace') popMoneyPiece();
+      else if (k === 'backspace' && changePieces.length) removeMoneyPiece(changePieces[changePieces.length - 1]);
       else if (k === 'enter') { e.preventDefault(); submitChange(); }
     }
   };
