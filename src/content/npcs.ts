@@ -4,7 +4,7 @@ import { finishActivity, minutes } from '../game/activities';
 import type { Look, Art } from '../world/character';
 import type { Pt } from '../world/geometry';
 import { say, endTalk, Speaker } from '../ui/dialogue';
-import { save, session, addMoney, bumpFriend, persist } from '../game/state';
+import { save, session, addMoney, bumpFriend, persist, dailyStats } from '../game/state';
 import { toast } from '../ui/dom';
 import { assignment } from './days';
 import { firstSession, attend } from '../game/schedule';
@@ -412,12 +412,21 @@ async function tiktokTalk(h: GameHooks) {
     'Rate your major from one to ten, but you can\'t say nine!',
     'Quick! Name three buildings at NYU that are NOT Bobst!',
   ]);
-  const c = await say(s, q, ['Answer it (go viral?)', '"Sorry, I\'m late for class"', 'Pretend you\'re a tourist']);
+  const c = await say(s, q, ['Answer on camera', '"Sorry, I\'m late for class"', 'Pretend you\'re a tourist']);
   if (c === 0) {
     if (h.raceActive()) h.spendRaceTime(40);
-    const viral = Math.random() < 0.25;
-    await say(s, viral ? 'OMG that\'s SO good. This is going to do numbers. Follow me!' : 'Haha, okay... we might cut that one.');
-    if (viral) { toast('📈 You went mildly viral. Someone tipped you $5.', 'good'); addMoney(5); }
+    const style = await say(s, 'We\'re live! Keep it real, or go big for the chat?', ['Keep it real', 'Go big 🎤']);
+    const today = dailyStats();
+    if (style === 0) {
+      await say(s, 'Love that. Wholesome content. My mom\'s gonna share this one.');
+    } else if (!today.tiktokTip) {
+      today.tiktokTip = true;
+      await say(s, 'Chat is LOSING it. Someone just tipped $5 for you. It\'s yours, bestie!');
+      addMoney(5);
+      toast('📈 +$5 tip from Brayden\'s live chat', 'good');
+    } else {
+      await say(s, 'Iconic, but chat already saw you today. Come back tomorrow for round two!');
+    }
   } else if (c === 1) {
     await say(s, 'Valid. Valid. Next time!');
   } else {
