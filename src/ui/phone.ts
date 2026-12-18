@@ -1,3 +1,4 @@
+import { confirmAction } from './speech';
 import { myElo, earnedBadges } from '../game/chessRating';
 import { TASKS } from '../content/days';
 import { enrolledCourses, nextMeeting } from '../game/schedule';
@@ -20,6 +21,7 @@ export function openPhone(apps: PhoneApps) {
   session.busy = true;
   // Put the phone away: the ✕, tapping outside the phone, or P / Esc on a keyboard
   const onKey = (e: KeyboardEvent) => {
+    if ((e.target as HTMLElement)?.closest?.('dialog')) return;
     if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { e.preventDefault(); e.stopPropagation(); close(); }
   };
@@ -272,7 +274,7 @@ export function openPhone(apps: PhoneApps) {
     const body = el('div', { className: 'phone-body' });
     body.append(
       el('p', { text: 'Progress is saved in this browser automatically.' }),
-      el('button', { className: 'danger', text: 'Reset save data', onClick: () => { if (confirm('Erase all progress?')) resetSave(); } }),
+      el('button', { className: 'danger', text: 'Reset save data', onClick: async () => { if (await confirmAction('Reset save data', 'Erase all progress? This reloads the game.', 'Erase progress')) resetSave(); } }),
     );
     page('Settings', body);
   };

@@ -1,3 +1,4 @@
+import { SPEAKERS } from '../../content/speakers';
 // Mini-game: AirPod Heist. A squirrel steals Ari's AirPods; chase it through the park.
 // Runs in the open world: the squirrel darts tree to tree, and you have to sprint to catch it.
 import { finishActivity } from '../../game/activities';
@@ -13,7 +14,6 @@ import { toast } from '../../ui/dom';
 const LIMIT = 45; // real seconds
 const CATCH_R = 1.4; // m
 
-const ARI = { name: 'Ari', color: '#e76f51', emoji: '🎧', portrait: 'sprites/portrait_ari.png' };
 
 export class SquirrelHeist {
   active = false;
@@ -143,7 +143,7 @@ export class SquirrelHeist {
     bumpFriend('ari');
     persist();
     this.scene.flashScreen(0x2a9d8f);
-    await say(ARI, `YOU GOT MY ${loot.toUpperCase()} BACK?! In ${time.toFixed(1)} seconds?! Here, $${reward}. And I'm never eating a granola bar near a tree again.`, ['No problem 😎']);
+    await say(SPEAKERS.ari, `YOU GOT MY ${loot.toUpperCase()} BACK?! In ${time.toFixed(1)} seconds?! Here, $${reward}. And I'm never eating a granola bar near a tree again.`, ['No problem 😎']);
     endTalk();
   }
 
@@ -151,7 +151,7 @@ export class SquirrelHeist {
     this.cleanup();
     finishActivity('squirrels');
     persist();
-    await say(ARI, `It went up the tree. It has my ${this.loot}. I think it’s building a dorm room.`, ['Sorry, Ari...']);
+    await say(SPEAKERS.ari, `It went up the tree. It has my ${this.loot}. I think it’s building a dorm room.`, ['Sorry, Ari...']);
     endTalk();
   }
 }

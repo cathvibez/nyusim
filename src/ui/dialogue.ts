@@ -1,4 +1,5 @@
 // Promise-based dialogue box: `await say(...)` resolves with the chosen option index.
+import { speechCard } from './speech';
 import { el, uiRoot } from './dom';
 import { session, save } from '../game/state';
 
@@ -13,7 +14,7 @@ let box: HTMLElement | null = null;
 
 function ensureBox() {
   if (!box) {
-    box = el('div', { className: 'dialogue hidden' });
+    box = el('div', { className: 'dialogue hidden', attrs: { role: 'dialog', tabindex: '-1' } });
     uiRoot.append(box);
   }
   return box;
@@ -29,15 +30,14 @@ const choiceDone = (c: Choice) => typeof c !== 'string' && !!c.done;
 export function say(speaker: Speaker, text: string, choices: Choice[] = []): Promise<number> {
   const b = ensureBox();
   session.busy = true;
-  b.innerHTML = '';
   b.classList.remove('hidden');
 
-  const portrait = el('div', { className: 'portrait', text: speaker.portrait ? '' : speaker.emoji ?? speaker.name[0] });
-  portrait.style.background = speaker.color;
-  if (speaker.portrait) portrait.append(el('img', { className: 'portrait-img', attrs: { src: speaker.portrait, alt: speaker.name } }));
-  const textEl = el('div', { className: 'dlg-text' });
+  b.setAttribute('aria-label', speaker.name);
+  const textEl = el('span');
   const choiceWrap = el('div', { className: 'dlg-choices' });
-  b.append(portrait, el('div', { className: 'dlg-body' }, [el('div', { className: 'dlg-name', text: speaker.name }), textEl, choiceWrap]));
+  b.replaceChildren(speechCard(speaker, textEl), choiceWrap);
+  b.scrollTop = 0;
+  b.focus({ preventScroll: true });
 
   return new Promise<number>((resolve) => {
     let typing = true;
@@ -55,15 +55,15 @@ export function say(speaker: Speaker, text: string, choices: Choice[] = []): Pro
     const renderChoices = () => {
       choiceWrap.innerHTML = '';
       if (!choices.length) {
-        choiceWrap.append(el('button', { className: 'dlg-next', text: 'Continue ▸', onClick: (e) => { e.stopPropagation(); pick(0); } }));
+        choiceWrap.append(el('button', { className: 'dlg-next primary', text: 'Continue ▸', onClick: (e) => { e.stopPropagation(); pick(0); } }));
         return;
       }
       choices.forEach((c, idx) => {
         const done = choiceDone(c);
         choiceWrap.append(el('button', {
           className: `dlg-choice${done ? ' done' : ''}`,
-          text: done ? `✓ ${choiceText(c)}` : `${idx + 1}. ${choiceText(c)}`,
-          attrs: done ? { disabled: '', 'aria-label': `${choiceText(c)} (done)` } : {},
+          text: choiceText(c),
+          attrs: done ? { disabled: '', 'aria-label': `${choiceText(c)} (done)` } : { 'data-key': String(idx + 1) },
           onClick: (e) => { e.stopPropagation(); if (!done) pick(idx); },
         }));
       });

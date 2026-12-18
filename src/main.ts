@@ -1,6 +1,9 @@
 import Phaser from 'phaser';
 import '@fontsource-variable/fredoka';
 import './styles.css';
+import './ui/dialogue.css';
+import { speechCard } from './ui/speech';
+import { SPEAKERS } from './content/speakers';
 import { WorldScene } from './scenes/WorldScene';
 import { SubwayScene } from './scenes/SubwayScene';
 import { SubwayCutscene } from './scenes/SubwayCutscene';
@@ -69,7 +72,9 @@ function intro() {
     el('div', { className: 'intro-badge', text: 'NYU SIM' }),
     el('h1', { text: 'Survive the Square' }),
     el('p', { text: 'It\'s orientation week. You just got to NYU.' }),
-    el('p', { text: save.flags.story ? 'Jess: First stop, the NYU ID desk at Kimmel. Tap the gold star to find it.' : 'The park is the middle of everything.' }),
+    save.flags.story
+      ? speechCard(SPEAKERS.leader, el('span', { text: 'First stop, the NYU ID desk at Kimmel. Tap the gold star to find it.' }))
+      : el('p', { text: 'The park is the middle of everything.' }),
     el('button', { className: 'primary big-btn', text: 'Walk into the park →', onClick: close }),
   );
 }

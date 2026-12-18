@@ -1,6 +1,7 @@
 // Mini-game 1: the Albert course registration rush.
 // Plan a cart → survive Duo → wait for 9:00:00 → check boxes, Enroll, Finish Enrolling
 // while seats evaporate, the wheel spins, and the group chat melts down.
+import { confirmAction } from '../../ui/speech';
 import { finishActivity, minutes } from '../../game/activities';
 import { CATALOG, Course, conflicts, fmtTime, GROUP_CHAT } from '../../content/courses';
 import { save, addMoney, persist } from '../../game/state';
@@ -28,6 +29,7 @@ export function openAlbert(onDone: () => void) {
   let errorMsg = '';
   let afterDuo: Screen = 'cart';
 
+  let deciding = false;
   let pending = 0;
   const { card, close } = modal('albert', () => { clearTimeout(pending); clearInterval(iv); onDone(); }, {
     button: false, inPlay: () => !(screen === 'summary' || tRel === -Infinity), confirmText: () => 'Abandon registration? Press Esc again.',
@@ -39,7 +41,12 @@ export function openAlbert(onDone: () => void) {
     el('div', { className: 'alb-top' }, [
       el('div', { className: 'alb-logo', html: '<b>ALBERT</b> <span>Student Center › Enrollment › Shopping Cart</span>' }),
       clockEl,
-      el('button', { className: 'alb-x', text: '✕', attrs: { 'aria-label': 'Close Albert' }, onClick: () => (screen === 'summary' || tRel === -Infinity || confirm('Abandon registration? Your cart will stay sad.')) && close() }),
+      el('button', { className: 'alb-x', text: '✕', attrs: { 'aria-label': 'Close Albert' }, onClick: async () => {
+        if (screen === 'summary' || tRel === -Infinity) return close();
+        deciding = true;
+        if (await confirmAction('Leave Albert?', 'Abandon registration? Your cart will stay sad.', 'Leave Albert')) close();
+        deciding = false;
+      } }),
     ]),
     el('div', { className: 'alb-body' }, [main, chat]),
   );
@@ -50,6 +57,7 @@ export function openAlbert(onDone: () => void) {
     const now = performance.now();
     const dt = (now - last) / 1000;
     last = now;
+    if (deciding) return;
     if (tRel === -Infinity) { clockEl.textContent = '8:41 AM · appointment 9:00 AM'; return; }
     tRel += dt;
     const secs = Math.floor(tRel);

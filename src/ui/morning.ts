@@ -1,3 +1,5 @@
+import { SPEAKERS } from '../content/speakers';
+import { speechCard } from './speech';
 import { morningThoughts } from '../content/transitions';
 import { save } from '../game/state';
 import { el } from './dom';
@@ -18,7 +20,7 @@ export async function morningWindow(open: () => Promise<void>, setWindow: (activ
   if (!reduced) film.src = 'goddard/morning.mp4';
   const line = el('span', { attrs: { id: 'morning-thought' } });
   const cue = el('b');
-  const prompt = el('button', { className: 'morning-thought', attrs: { 'aria-describedby': 'morning-thought' } }, [line, cue]);
+  const prompt = el('button', { className: 'morning-thought', attrs: { 'aria-describedby': 'morning-thought' } }, [speechCard(SPEAKERS.you, line), cue]);
   prompt.hidden = true;
   const room = el('div', { className: 'morning-room', attrs: { role: 'dialog', 'aria-label': 'Morning at Goddard Hall' } }, [
     el('div', { className: 'morning-frame' }, [

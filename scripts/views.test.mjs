@@ -423,8 +423,13 @@ test('a meal charges once at confirmation and Redo Day restores the morning', as
   await page.locator('.day-stat').filter({ hasText: 'Spent' }).getByText('$9.00').waitFor();
   await page.getByText('Stay up').click();
   await page.locator('.pause-btn').click();
-  page.once('dialog', dialog => dialog.accept());
-  await page.getByText(/Redo Day 1/).click();
+  await page.locator('.pause-menu').getByText(/Redo Day 1/).click();
+  const decision = page.getByRole('dialog', { name: 'Redo Day 1?' });
+  await decision.getByText('Cancel').click();
+  await decision.waitFor({ state: 'detached' });
+  assert.equal((await walletAndTime())[0], 31);
+  await page.locator('.pause-menu').getByText(/Redo Day 1/).click();
+  await decision.getByText('Redo day', { exact: true }).click();
   await page.locator('.hud-clock').filter({ hasText: /8:00 AM/ }).waitFor();
   const [wallet, clock] = await walletAndTime();
   assert.equal(wallet, 40);
@@ -788,4 +793,37 @@ test('the player walks through eight frames per direction and rests on the same 
   assert.deepEqual(result.idle, [0, 8, 16, 24]);
   assert.equal(result.playerWidth, 128);
   assert.equal(result.studentWidth, 64);
+});
+
+test('speaker cards stay consistent across conversations and mini-games on touch', async t => {
+  const page = await newPage(t, { viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page);
+  await page.evaluate(() => {
+    const w = window.__game.scene.keys.world;
+    w.saveData.settings.textSpeed = 'instant';
+    const { x, y } = w.npcs.find(n => n.def.id === 'halal').ch;
+    w.teleportPlayer([x, y]);
+  });
+  await page.locator('.action-btn').tap();
+  const speaker = page.locator('.speech-card:visible');
+  const check = async name => {
+    await speaker.locator('.dlg-name').filter({ hasText: name }).waitFor();
+    assert.ok(await speaker.evaluate(e => e.scrollWidth <= e.clientWidth && !!e.querySelector('.portrait') &&
+      !!e.querySelector('.dlg-text')?.textContent));
+    return speaker.locator('.dlg-name').evaluate(e => getComputedStyle(e).backgroundColor);
+  };
+  const badge = await check('Sami');
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.getByText('Just looking').tap();
+  await page.locator('.dialogue').waitFor({ state: 'hidden' });
+  await page.setViewportSize({ width: 360, height: 640 });
+  for (const [hook, name] of [['openPianoClass', 'Prof. Ivory'], ['openLookalike', 'Contest Host'],
+    ['openJazzHands', 'The Piano Guy'], ['openLunchRush', 'Sami']]) {
+    await page.evaluate(key => window.__game.scene.keys.world.hooks[key](), hook);
+    assert.equal(await check(name), badge);
+    await page.locator('.quit-btn').tap();
+    await page.locator('.modal-backdrop').waitFor({ state: 'detached' });
+  }
 });

@@ -1,3 +1,5 @@
+import { speechCard, scriptedLine } from '../../ui/speech';
+import { SPEAKERS } from '../../content/speakers';
 // Mini-game: Lunch Rush at Sami's Halal Cart (unified diegetic counter + live customer queue + coin/bill till).
 // Customers arrive at intervals and visibly queue up at the window.
 // Scoop sizzling food from recessed hotel pans (Chicken + Lamb = Combo), squeeze countertop bottles,
@@ -415,10 +417,9 @@ export function openLunchRush(onDone: () => void) {
     card.replaceChildren(
       el('div', { className: 'lr-awning' }),
       el('div', { className: 'lr-brief' }, [
-        el('img', { className: 'lr-sami', attrs: { src: 'sprites/portrait_sami.png', alt: 'Sami' } }),
         el('div', {}, [
           el('h2', { text: 'Sami’s Halal Cart · ' + shifts[level] }),
-          el('p', { html: '<b>Sami:</b> “Watch the cart 60s — keep the tips!”' }),
+          scriptedLine(SPEAKERS.halal, 'Watch the cart 60s — keep the tips!'),
         ]),
       ]),
       el('div', { className: 'lr-steps-vis' }, [
@@ -527,14 +528,6 @@ export function openLunchRush(onDone: () => void) {
     activeFill.classList.toggle('low', frac < 0.3);
     patienceBars.set(cur.id, activeFill);
 
-    const activeCust = el('div', { className: 'lr-customer active' }, [
-      el('div', { className: 'lr-face' }, [el('img', { attrs: { src: cur.face, alt: cur.name } })]),
-      el('div', { className: 'lr-cust-meta' }, [
-        el('div', { className: 'lr-name', text: cur.name }),
-        el('div', { className: 'lr-patience' }, [activeFill]),
-      ]),
-    ]);
-
     // Speech bubble (order chips, or Dining Dollars inline reply, or cash bill handed over!)
     const bubble = el('div', { className: 'lr-bubble' });
     if (cur.diningPending) {
@@ -597,7 +590,9 @@ export function openLunchRush(onDone: () => void) {
       }
     }
 
-    windowEl.replaceChildren(activeCust, bubble, lineEl);
+    const order = speechCard({ name: cur.name, portrait: cur.face, color: '#f1e3c8' }, bubble,
+      el('span', { className: 'lr-patience' }, [activeFill]));
+    windowEl.replaceChildren(order, lineEl);
   };
 
   // ---------------------------------------------------------------- Unified Counter + Integrated Cash/Coin Till
@@ -924,7 +919,7 @@ export function openLunchRush(onDone: () => void) {
       flash('meh', note);
     }
     phase = 'react';
-    windowEl.querySelector('.lr-face')?.classList.add(clean ? 'delighted' : 'upset');
+    windowEl.querySelector('.portrait')?.classList.add(clean ? 'delighted' : 'upset');
     reaction = window.setTimeout(() => running && advanceLine(), 600);
   };
 
@@ -933,7 +928,7 @@ export function openLunchRush(onDone: () => void) {
     combo = 0;
     flash('bad', line);
     phase = 'react';
-    windowEl.querySelector('.lr-face')?.classList.add('upset');
+    windowEl.querySelector('.portrait')?.classList.add('upset');
     reaction = window.setTimeout(() => running && advanceLine(), 780);
   };
 
@@ -1013,8 +1008,7 @@ export function openLunchRush(onDone: () => void) {
     card.replaceChildren(
       el('div', { className: 'lr-awning' }),
       el('div', { className: 'lr-brief' }, [
-        el('img', { className: 'lr-sami', attrs: { src: 'sprites/portrait_sami.png', alt: 'Sami' } }),
-        el('div', {}, [el('h2', { text: title }), el('p', { html: `<b>Sami:</b> “${earned >= 16 ? 'You are hired. Unofficially.' : earned >= 8 ? 'Not bad! Better than my cousin.' : 'First day — everybody burns the rice.'}”` })]),
+        el('div', {}, [el('h2', { text: title }), scriptedLine(SPEAKERS.halal, `${earned >= 16 ? 'You are hired. Unofficially.' : earned >= 8 ? 'Not bad! Better than my cousin.' : 'First day — everybody burns the rice.'}`)]),
       ]),
       el('div', { className: 'lr-stats' }, [
         stat('Tips', `$${earned.toFixed(2)}`), stat('Served', String(served)), stat('Mistakes', String(wrong)), stat('Left line', String(walked)), stat('Streak', String(bestCombo)),

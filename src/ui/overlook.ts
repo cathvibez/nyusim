@@ -1,3 +1,5 @@
+import { SPEAKERS } from '../content/speakers';
+import { speechCard } from './speech';
 import { brooklynThoughts } from '../content/transitions';
 import { save, persist } from '../game/state';
 import { el } from './dom';
@@ -9,8 +11,10 @@ export async function walkToBridge(card: HTMLElement, camera: () => void, back: 
   const exit = el('button', {text:'Return to W 4 St'});
   const caption = el('span', {text:'Brooklyn · DUMBO'});
   const action = el('button', {className:'bk-action', text:'Walk to the river'});
-  const thought = el('div', { className: 'bk-thought', attrs: { 'aria-live': 'polite' } });
-  const controls = el('div', {className:'bk-controls'}, [thought, action]);
+  const thought = el('span', { attrs: { 'aria-live': 'polite' } });
+  const reflection = speechCard(SPEAKERS.you, thought);
+  reflection.classList.add('bk-thought');
+  const controls = el('div', {className:'bk-controls'}, [reflection, action]);
   const shell = card.parentElement!;
   shell.classList.add('bk-arrival');
   card.replaceChildren(canvas, el('div',{className:'bk-info'},[caption,skip,exit]),controls);

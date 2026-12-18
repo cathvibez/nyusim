@@ -1,3 +1,5 @@
+import { scriptedLine } from '../../ui/speech';
+import { SPEAKERS } from '../../content/speakers';
 // Jazz Hands mode: "The Big Opening".
 // Plays the real 1924 recording of Rhapsody in Blue (George Gershwin, piano; Paul Whiteman's orchestra).
 // Three times, the famous opening line comes around, and the player plays it on an on-screen piano,
@@ -319,8 +321,7 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
     stopAll();
     card.replaceChildren(
       el('div', { className: 'jz-brief bo-results' }, [
-        el('img', { className: 'jz-pg', attrs: { src: 'sprites/portrait_piano_guy.png', alt: 'Piano Guy' } }),
-        el('div', {}, [el('h2', { html: perfectCombos === 3 ? '🎆 RHAPSODY!' : `Grade <span class="jz-grade g-${grade}">${grade}</span>` }), el('p', { html: `<b>Piano Guy:</b> "${line}"` })]),
+        el('div', {}, [el('h2', { html: perfectCombos === 3 ? '🎆 RHAPSODY!' : `Grade <span class="jz-grade g-${grade}">${grade}</span>` }), scriptedLine(SPEAKERS.piano, line)]),
       ]),
       el('div', { className: 'lr-stats' }, [
         stat('Crowd tips', `$${tips}`), stat('Score', String(Math.round(score))), stat('Notes hit', `${hits}/${targets.length}`),
@@ -345,7 +346,7 @@ export function openBigOpening(card: HTMLElement, onBack: () => void): () => voi
     keyEls.clear();
     card.replaceChildren(
       el('h2', { text: '🎆 The Big Opening' }),
-      el('p', { html: '<b>Piano Guy:</b> "This is the real record. June 1924: Gershwin himself at the piano, with Paul Whiteman’s orchestra. Three times the famous line comes around: <b>the run</b>, <b>the wobble</b>, <b>the fall</b>, <b>the drop</b>. When it lights up, you play along."' }),
+      scriptedLine(SPEAKERS.piano, 'This is the real record. June 1924: Gershwin himself at the piano, with Paul Whiteman’s orchestra. Three times the famous line comes around: <b>the run</b>, <b>the wobble</b>, <b>the fall</b>, <b>the drop</b>. When it lights up, you play along.'),
       el('ul', { className: 'lr-rules' }, [
         el('li', { text: 'Follow the notes down to the glowing keys.' }),
         el('li', { html: 'First the clarinet plays it. Then Gershwin answers twice, each time a step lower.' }),

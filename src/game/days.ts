@@ -1,7 +1,9 @@
+import { SPEAKERS } from '../content/speakers';
 // New stories follow the orientation tasks. Existing free-roam saves retain optional sleep.
 import { save, session, persist, emit, on, currentDay, redoDay, advanceToNextDay, snapshotDayStart, dailyStats } from './state';
 import { MIDNIGHT } from '../config';
 import { showRecap } from '../ui/dayCycle';
+import { speechCard } from '../ui/speech';
 import { say, endTalk } from '../ui/dialogue';
 import { METRICS } from './reminders';
 import { TASKS, DayTask } from '../content/days';
@@ -74,7 +76,6 @@ function restoreDayTasks() {
   emit('todo');
 }
 
-const YOU = { name: 'You', color: '#57068c', emoji: '🙂', portrait: 'sprites/portrait_student.png' };
 
 /** Pause menu "Start Day N+1" with the switch on: same check as going to bed at Goddard. */
 export async function askToEndDay() {
@@ -82,7 +83,7 @@ export async function askToEndDay() {
   if (!daysOn()) { endDay(true); return; }
   const warn = sleepWarning();
   if (warn) {
-    const c = await say(YOU, warn, [`Sleep anyway (redo Day ${currentDay()})`, 'Not yet']);
+    const c = await say(SPEAKERS.you, warn, [`Sleep anyway (redo Day ${currentDay()})`, 'Not yet']);
     endTalk();
     if (c !== 0) return;
   }
@@ -171,7 +172,7 @@ function endDay(canCancel = false) {
   m.card.append(
     el('div', { className: 'day-end-badge', text: '🌙' }),
     el('h2', { text: 'Not quite yet…' }),
-    ...missedLines(left).map(line => el('p', { className: 'day-end-line', text: line })),
+    speechCard(SPEAKERS.you, el('span', { text: missedLines(left).join('\n\n') })),
     el('button', { className: 'primary', text: `Redo Day ${day}`, onClick: () => {
       const snap = redoDay();
       if (snap.spot) teleport([snap.spot.x, snap.spot.y]);

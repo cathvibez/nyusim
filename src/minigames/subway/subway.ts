@@ -1,3 +1,5 @@
+import { SPEAKERS } from '../../content/speakers';
+import { speechCard } from '../../ui/speech';
 import { walkToBridge } from '../../ui/overlook';
 // Subway UI modals used by the interactive W 4 St SubwayScene:
 // turnstile payment, 5-language MetroCard Vending Machine (with purchase confirmation),
@@ -201,7 +203,9 @@ export function openSwipeGuyModal(opts: {
   const canPay = save.money >= 1;
 
   card.replaceChildren(
-    stationHead('“Swipe? A dollar.”', `Day ${currentDay()} · Emergency Gate`),
+    speechCard(SPEAKERS.swipe,
+      el('span', { text: 'Swipe? A dollar.' }),
+      el('small', { text: `Day ${currentDay()} · Emergency Gate` })),
     walletRow(),
     el('div', { className: 'sub-confirm-box' }, [
       el('b', { text: 'Pay $1.00 for a swipe through the gate?' }),
@@ -403,7 +407,7 @@ export function openCountdownModal(opts: {
         },
       }, [bullet(l.id)]))),
       opts.tries >= 2
-        ? el('p', { className: 'sub-hint', text: '🧍 Local tip: “F to York St, or A/C to High St. Not the E. Never the E.”' })
+        ? speechCard(SPEAKERS.local, el('span', { text: 'F to York St, or A/C to High St. Not the E. Never the E.' }))
         : el('span'),
       el('div', { className: 'btn-row' }, [el('button', { text: 'Back to platform', onClick: () => m.close() })]),
     );

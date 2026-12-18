@@ -1,3 +1,5 @@
+import { scriptedLine } from '../../ui/speech';
+import { SPEAKERS } from '../../content/speakers';
 // Mini-game: Jazz Hands at the fountain piano.
 // A rhythm game: notes fall into 4 lanes; hit them on the line and they play the melody on piano
 // while the band (or orchestra) plays underneath. All audio is synthesized with WebAudio.
@@ -477,10 +479,9 @@ export function openJazzHands(onDone: () => void) {
     if (bedtime()) { close(); return; }
     show(
       el('div', { className: 'jz-brief' }, [
-        el('img', { className: 'jz-pg', attrs: { src: 'sprites/portrait_piano_guy.png', alt: 'Piano Guy' } }),
         el('div', {}, [
           el('h2', { text: 'Jazz Hands 🎹' }),
-          el('p', { html: '<b>Piano Guy:</b> "Everybody asks for Clair de Lune. You know what nobody asks for? <i>Swing.</i> Sit. I\'ll play stride, you take the melody. Everybody knows this one."' }),
+          scriptedLine(SPEAKERS.piano, 'Everybody asks for Clair de Lune. You know what nobody asks for? <i>Swing.</i> Sit. I\'ll play stride, you take the melody. Everybody knows this one.'),
         ]),
       ]),
       el('p', { text: '🎶 Tap a lane as the note hits gold. Keep a streak for tips.' }),
@@ -507,10 +508,9 @@ export function openJazzHands(onDone: () => void) {
   /** Rhapsody is locked until the side quest is done: Piano 101, then practice. */
   const rhapsodyLocked = () => {
     const step = questStep();
-    const pg = (html: string) => el('p', { html: `<b>Piano Guy:</b> ${html}` });
+    const pg = (html: string) => scriptedLine(SPEAKERS.piano, html.replace(/^"|"$/g, ''));
     const back = el('button', { text: 'Back', onClick: intro });
     const head = el('div', { className: 'jz-brief' }, [
-      el('img', { className: 'jz-pg', attrs: { src: 'sprites/portrait_piano_guy.png', alt: 'Piano Guy' } }),
       el('h2', { text: 'Rhapsody in Blue 🔒' }),
     ]);
     const steps = el('ol', { className: 'quest-steps' }, [
@@ -538,8 +538,7 @@ export function openJazzHands(onDone: () => void) {
     };
     if (step === 'not-started') {
       show(head,
-        pg('"Whoa, whoa, whoa. <i>Rhapsody in Blue?</i> You? Gershwin wrote that in three weeks. It took you three weeks to return a library book."'),
-        pg('"That piece has a prereq, my friend. Go take <b>Piano 101</b> at Steinhardt. Learn where C lives. Then come back and practice. <i>Then</i> we talk."'),
+        pg('"Whoa, whoa, whoa. <i>Rhapsody in Blue?</i> You? Gershwin wrote that in three weeks. It took you three weeks to return a library book.<br><br>That piece has a prereq, my friend. Go take <b>Piano 101</b> at Steinhardt. Learn where C lives. Then come back and practice. <i>Then</i> we talk."'),
         el('p', { className: 'fine', text: '📌 New side quest: Prereq: Piano 101. Added to your phone’s Reminders.' }),
         steps,
         el('div', { className: 'btn-row' }, [
@@ -585,7 +584,7 @@ export function openJazzHands(onDone: () => void) {
       '"The drop. All the way down to low F. Hold Shift for the low keys."',
     ];
     stopDrill = runDrill(host, {
-      speaker: 'Piano Guy',
+      speaker: SPEAKERS.piano,
       oops: ['That’s jazz. Not the right jazz, but jazz.', 'Gershwin felt that one. In his grave.', 'Closer! No. Farther. Hm.'],
       steps: [0, 1, 2, 3].map((p) => ({ say: say[p], notes: part(p), tags: part(p).map(() => PARTS[p]) })),
       onDone: () => {
@@ -595,10 +594,9 @@ export function openJazzHands(onDone: () => void) {
         unlockRhapsody();
         show(
           el('div', { className: 'jz-brief' }, [
-            el('img', { className: 'jz-pg', attrs: { src: 'sprites/portrait_piano_guy.png', alt: 'Piano Guy' } }),
             el('div', {}, [
               el('h2', { text: '🎆 Rhapsody unlocked' }),
-              el('p', { html: '<b>Piano Guy:</b> "Look at you. Steinhardt-certified. Okay, maestro, the bench is yours. And the real thing? That’s Gershwin himself on the record, 1924. Try to keep up."' }),
+              scriptedLine(SPEAKERS.piano, 'Look at you. Steinhardt-certified. Okay, maestro, the bench is yours. And the real thing? That’s Gershwin himself on the record, 1924. Try to keep up.'),
             ]),
           ]),
           el('p', { className: 'fine', text: '✅ Side quest complete: Prereq: Piano 101' }),
@@ -616,7 +614,7 @@ export function openJazzHands(onDone: () => void) {
     const best = save.piano.songs ?? {};
     show(
       el('h2', { text: 'Rhapsody in Blue 🎆' }),
-      el('p', { html: '<b>Piano Guy:</b> "Gershwin, 1924. The most New York piece of music ever written. How do you want to play it?"' }),
+      scriptedLine(SPEAKERS.piano, 'Gershwin, 1924. The most New York piece of music ever written. How do you want to play it?'),
       el('div', { className: 'jz-songs two' }, [
         el('button', { className: 'jz-song lvl-hard', onClick: start }, [
           el('span', { className: 'jz-lvl', text: 'Lanes' }),
@@ -904,8 +902,7 @@ export function openJazzHands(onDone: () => void) {
     }[grade];
     show(
       el('div', { className: 'jz-brief' }, [
-        el('img', { className: 'jz-pg', attrs: { src: 'sprites/portrait_piano_guy.png', alt: 'Piano Guy' } }),
-        el('div', {}, [el('h2', { html: `Grade <span class="jz-grade g-${grade}">${grade}</span>` }), el('p', { html: `<b>Piano Guy:</b> "${line}"` })]),
+        el('div', {}, [el('h2', { html: `Grade <span class="jz-grade g-${grade}">${grade}</span>` }), scriptedLine(SPEAKERS.piano, line)]),
       ]),
       el('div', { className: 'lr-stats' }, [
         stat('Crowd tips', `$${tips}`), stat('Score', String(Math.round(score))), stat('Swing!', String(perfect)), stat('Nice', String(good)), stat('Clams', String(miss)), stat('Best streak', String(maxCombo)),

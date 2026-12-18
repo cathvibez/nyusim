@@ -1,3 +1,5 @@
+import { scriptedLine } from '../../ui/speech';
+import { SPEAKERS } from '../../content/speakers';
 // Mini-game: the Washington Square Look-Alike Contest (judge mode, with betting).
 // Each round: the "real" celebrity poster flashes for a few seconds, then hides. Five contestants
 // step up; pick the true look-alike and bet on your call. Celebrities are fictional parodies,
@@ -169,9 +171,9 @@ export function openLookalike(onDone: () => void) {
 
   const intro = () => {
     card.replaceChildren(
-      el('div', { className: 'la-head' }, [el('span', { className: 'la-mic', text: '🎤' }), el('div', {}, [
+      el('div', { className: 'la-head' }, [el('div', {}, [
         el('h2', { text: save.flags.archFinal ? 'Arch Invitational' : 'Look-Alike Contest' }),
-        el('p', { html: '<b>Host:</b> "Under the Arch, the most prestigious contest in New York! You\'re a judge today. The bookies by the fountain are taking bets on your calls. No pressure."' }),
+        scriptedLine(SPEAKERS.host, 'Under the Arch, the most prestigious contest in New York! You\'re a judge today. The bookies by the fountain are taking bets on your calls. No pressure.'),
       ])]),
       el('p', { text: '👀 Memorize → Pick a match → Optional bet' }),
       el('small', { text: 'Five rounds · 4 min each · Correct picks win your stake. Misses cost it.' }),
@@ -317,9 +319,9 @@ export function openLookalike(onDone: () => void) {
     inPlay = false;
     const title = correct === 5 ? 'Eagle-eyed judge 🦅' : correct >= 4 ? 'Head judge material' : correct >= 3 ? 'Respectable judge' : correct >= 1 ? 'The crowd questions you' : 'Banned from judging (for a day)';
     card.replaceChildren(
-      el('div', { className: 'la-head' }, [el('span', { className: 'la-mic', text: '🏆' }), el('div', {}, [
+      el('div', { className: 'la-head' }, [el('div', {}, [
         el('h2', { text: title }),
-        el('p', { html: `<b>Host:</b> "${correct >= 4 ? 'Incredible eye! Come back next weekend, we\'re doing a Pedro Pastrami special.' : correct >= 2 ? 'Thank you, judge! Same time next week?' : 'We\'ll... keep your number on file.'}"` }),
+        scriptedLine(SPEAKERS.host, `${correct >= 4 ? 'Incredible eye! Come back next weekend, we\'re doing a Pedro Pastrami special.' : correct >= 2 ? 'Thank you, judge! Same time next week?' : 'We\'ll... keep your number on file.'}`),
       ])]),
       el('div', { className: 'lr-stats' }, [
         stat('Correct', `${correct}/${ROUNDS}`), stat('Net winnings', `${net >= 0 ? '+' : '−'}$${Math.abs(net)}`), stat('Best ever', `${save.lookalike.bestCorrect}/${ROUNDS}`),

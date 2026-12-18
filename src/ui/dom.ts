@@ -89,7 +89,7 @@ function attachQuit(backdrop: HTMLElement, q: QuitOpts, close: () => void) {
   if (btn) { backdrop.classList.add('has-quit'); backdrop.append(btn); }
   // capture on window so the game's own key handlers and Phaser (which would open the pause menu) never see this Esc
   const onKey = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape' || e.repeat) return;
+    if (e.key !== 'Escape' || e.repeat || (e.target as HTMLElement)?.closest?.('dialog')) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     press();

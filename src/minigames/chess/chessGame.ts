@@ -1,4 +1,5 @@
 // Mini-game 3: blitz chess against a Washington Square Park hustler, for money, with time odds.
+import { speechCard } from '../../ui/speech';
 import { finishActivity, minutes, bedtime } from '../../game/activities';
 import { HUSTLER_ELO, BADGES, rateGame, type Badge } from '../../game/chessRating';
 import { Chess, Square } from 'chess.js';
@@ -43,16 +44,10 @@ export function openChess(id: HustlerId | string, onDone: () => void, mode?: 'pr
   });
 
   // ------------------------------------------------ layout
-  const bubble = el('div', { className: 'chess-bubble', text: mode ? 'White moves first. Make it count.' : pick(H.talk.start) });
-  const head = el('div', { className: 'chess-head' }, [
-    (() => {
-      const p = el('div', { className: 'portrait', text: H.speaker.portrait ? '' : H.speaker.emoji });
-      p.style.background = H.speaker.color;
-      if (H.speaker.portrait) p.append(el('img', { className: 'portrait-img', attrs: { src: H.speaker.portrait, alt: H.speaker.name } }));
-      return p;
-    })(),
-    el('div', {}, [el('div', { className: 'dlg-name', text: H.speaker.name }), el('div', { className: 'fine', text: `${label} · you have white` + (mode === 'practice' ? '' : ` · rated ${HUSTLER_ELO[H.id]}`) })]),
-  ]);
+  const bubble = el('span', { text: mode ? 'White moves first. Make it count.' : pick(H.talk.start) });
+  const head = speechCard(H.speaker, bubble, el('span', {
+    className: 'fine', text: `${label} · you have white` + (mode === 'practice' ? '' : ` · rated ${HUSTLER_ELO[H.id]}`),
+  }));
   const theirClock = el('div', { className: 'clock' });
   const myClock = el('div', { className: 'clock mine' });
   const boardEl = el('div', { className: 'board' });
@@ -60,7 +55,7 @@ export function openChess(id: HustlerId | string, onDone: () => void, mode?: 'pr
   const resignBtn = el('button', { text: 'Resign', onClick: () => finish('resign') });
   const leaveBtn = el('button', { className: 'hidden', text: 'Leave table', onClick: close });
   const rematchBtn = el('button', { className: 'primary hidden', onClick: () => { rematching = true; close(); } });
-  card.append(head, bubble, el('div', { className: 'clock-row' }, [el('span', { text: short }), theirClock]), boardEl,
+  card.append(head, el('div', { className: 'clock-row' }, [el('span', { text: short }), theirClock]), boardEl,
     el('div', { className: 'clock-row' }, [el('span', { text: 'You' }), myClock]), status, el('div', { className: 'btn-row' }, [resignBtn, rematchBtn, leaveBtn]));
 
   const squares: Record<string, HTMLButtonElement> = {};

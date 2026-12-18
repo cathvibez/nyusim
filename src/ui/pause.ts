@@ -1,4 +1,5 @@
 // Pause menu: freezes the world and offers Resume, Redo Day / Next Day, controls, and saved settings.
+import { confirmAction } from './speech';
 import { el, modal, isTouch, toast } from './dom';
 import { save, session, persist, resetSave, Settings, currentDay, fmtDayClock, redoDay } from '../game/state';
 import { cardLabel } from '../game/subway';
@@ -50,6 +51,7 @@ export function openPause(cb: PauseCallbacks) {
   };
 
   const onKey = (e: KeyboardEvent) => {
+    if ((e.target as HTMLElement)?.closest?.('dialog')) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
@@ -95,10 +97,10 @@ export function openPause(cb: PauseCallbacks) {
         el('button', { className: 'primary', html: '<span>▶</span>Resume', onClick: resume }),
         el('button', {
           html: `<span>🔄</span>Redo Day ${d}`,
-          onClick: () => {
+          onClick: async () => {
             const snap = save.dayStart;
             const moneyTxt = snap ? `$${snap.money.toFixed(2)}` : `$${save.money.toFixed(2)}`;
-            if (!confirm(`Redo Day ${d}?\n\nYour clock, wallet (${moneyTxt}), and MetroCard (${snapSummary()}) will reset to their original Day ${d} values.`)) return;
+            if (!await confirmAction(`Redo Day ${d}?`, `Your clock, wallet (${moneyTxt}), and MetroCard (${snapSummary()}) will reset to their original Day ${d} values.`, 'Redo day')) return;
             redoDay();
             toast(`🔄 Redid Day ${d} — wallet & MetroCard restored to original values`, 'info', 3400);
             resume();
@@ -173,7 +175,7 @@ export function openPause(cb: PauseCallbacks) {
       row('Camera zoom', 'Pull back up to 30%. Open the map for the big picture', el('div', { className: 'set-zoom' }, [zoom, zoomVal])),
       el('div', { className: 'set-danger' }, [
         el('div', {}, [el('div', { className: 'set-label', text: 'Reset save' }), el('div', { className: 'set-hint', text: 'Erase money, friendships, records and settings' })]),
-        el('button', { className: 'danger', text: 'Reset', onClick: () => { if (confirm('Erase all progress? This reloads the game.')) resetSave(); } }),
+        el('button', { className: 'danger', text: 'Reset', onClick: async () => { if (await confirmAction('Reset save data', 'Erase all progress? This reloads the game.', 'Erase progress')) resetSave(); } }),
       ]),
     ];
   };

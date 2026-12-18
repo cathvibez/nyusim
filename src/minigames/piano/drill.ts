@@ -1,5 +1,7 @@
 // A "wait for me" piano drill: shows the next key, waits until the player presses it, plays it.
 // No timing, no failing. Used by Piano 101 (the class) and the Rhapsody practice room.
+import { speechCard } from '../../ui/speech';
+import type { Speaker } from '../../ui/dialogue';
 import { el } from '../../ui/dom';
 import { Band } from './jazzHands';
 import { NAME, buildPiano, midiFromKey, flashKey } from './keyboard';
@@ -13,7 +15,7 @@ export interface DrillStep {
 }
 
 export interface DrillOpts {
-  speaker: string;
+  speaker: Speaker;
   steps: DrillStep[];
   /** Something to say after a wrong key (picked at random). */
   oops: string[];
@@ -24,7 +26,9 @@ export interface DrillOpts {
 export function runDrill(host: HTMLElement, opts: DrillOpts): () => void {
   const band = new Band();
   let step = 0, idx = 0, misses = 0, done = false;
-  const bubble = el('div', { className: 'drill-say' });
+  const bubble = el('span', { className: 'drill-say' });
+  const instruction = speechCard(opts.speaker, bubble);
+  instruction.classList.add('drill-say-card');
   const guide = el('div', { className: 'drill-guide' });
   const progress = el('div', { className: 'drill-progress' });
   const { wrap, keys } = buildPiano(press);
@@ -32,7 +36,7 @@ export function runDrill(host: HTMLElement, opts: DrillOpts): () => void {
   const cur = () => opts.steps[step];
   function render(extra = '') {
     const s = cur();
-    bubble.innerHTML = `<b>${opts.speaker}:</b> ${extra || s.say}`;
+    bubble.innerHTML = extra || s.say;
     const m = s.notes[idx];
     const tag = s.tags?.[idx];
     guide.innerHTML = `${tag ?? ""} Next · <b>${NAME(m)}</b>`;
@@ -78,7 +82,7 @@ export function runDrill(host: HTMLElement, opts: DrillOpts): () => void {
         if (!done) cur().notes.forEach((m,i) => band.piano(m, band.ctx.currentTime + i * 0.31, 0.4, 0.28));
       } }),
     ]),
-    bubble,
+    instruction,
     el('div', { className: 'drill-row' }, [guide, progress]),
     wrap,
   );

@@ -1,3 +1,5 @@
+import { scriptedLine } from '../../ui/speech';
+import { SPEAKERS } from '../../content/speakers';
 // Piano 101 ("MPAP-UE 1601: Keyboard for the Terrified"), Steinhardt, Pless Hall.
 // The first step of the Rhapsody side quest. A short, no-fail lesson on the on-screen piano.
 // The course and Prof. Ivory are fictional.
@@ -7,7 +9,6 @@ import { persist } from '../../game/state';
 import { finishClass } from '../../game/pianoQuest';
 import { runDrill } from './drill';
 
-const PROF = 'Prof. Ivory';
 
 export function openPianoClass(onDone: () => void) {
   let stop: (() => void) | null = null;
@@ -22,7 +23,7 @@ export function openPianoClass(onDone: () => void) {
       el('p', { className: 'fine', text: `Steinhardt · Pless Hall, piano lab · class runs ${minutes.class} minutes` }),
     ]),
     el('p', { className: 'rotate-prompt', text: '📱 ↻  Turn sideways to play' }),
-    el('p', { html: `<b>${PROF}:</b> "Welcome. Phones away. Yes, that includes you, filming this for your close friends story. Today we learn where the notes live. Nobody fails Piano 101. People have tried."` }),
+    scriptedLine(SPEAKERS.ivory, `Welcome. Phones away. Yes, that includes you, filming this for your close friends story. Today we learn where the notes live. Nobody fails Piano 101. People have tried.`),
     el('ul', { className: 'lr-rules' }, [
       el('li', { text: `Five short exercises. ${keysHow}` }),
       el('li', { text: 'No timing and no failing. Go at your own pace.' }),
@@ -38,7 +39,7 @@ export function openPianoClass(onDone: () => void) {
     const host = el('div', { className: 'drill' });
     card.replaceChildren(el('h2', { text: '🎹 Piano 101' }), host);
     stop = runDrill(host, {
-      speaker: PROF,
+      speaker: SPEAKERS.ivory,
       oops: [
         'Close. In the sense that it is also a piano key.',
         'That one is a different note. They are all different notes. That’s the trick.',
@@ -64,7 +65,7 @@ export function openPianoClass(onDone: () => void) {
     toast('✅ Piano 101: passed. 2 credits of confidence.', 'good', 3600);
     card.replaceChildren(
       el('h2', { text: '🎓 Class dismissed' }),
-      el('p', { html: `<b>${PROF}:</b> "That last line? E♭ F G A B♭? That’s the top of the run in <i>Rhapsody in Blue</i>. Gershwin. Homework: practice it. Not on the subway pole. On a piano. I hear there’s one by the fountain."` }),
+      scriptedLine(SPEAKERS.ivory, `That last line? E♭ F G A B♭? That’s the top of the run in <i>Rhapsody in Blue</i>. Gershwin. Homework: practice it. Not on the subway pole. On a piano. I hear there’s one by the fountain.`),
       el('p', { className: 'fine', text: `${minutes.class} minutes later… Practice the opening at Piano Guy’s piano.` }),
       el('div', { className: 'btn-row' }, [el('button', { className: 'primary', text: 'Head out', onClick: close })]),
     );
