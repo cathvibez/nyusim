@@ -1,7 +1,7 @@
 // GET /api/flags: evaluates the game's feature flags for this deployment's environment
 // (Production, Preview or Development) with Vercel Flags, authenticated by the project's OIDC token.
 import { createClient } from '@vercel/flags-core';
-import { FLAG_DEFAULTS } from '../src/content/flags';
+import { FLAG_DEFAULTS } from '../src/content/flags.js'; // Node ESM needs the extension
 
 const client = createClient();
 
