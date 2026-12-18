@@ -70,7 +70,7 @@ const SAINTS = m(`
   9:C4:1 10:E4:1 11:F4:1 12:G4:4
   17:C4:1 18:E4:1 19:F4:1 20:G4:2 22:E4:2 24:C4:2 26:E4:2 28:D4:4
   33:E4:1 34:E4:1 35:D4:1 36:C4:3 39:C4:1 40:E4:2 42:G4:1 43:G4:1 44:F4:4
-  49:E4:1 50:F4:1 51:G4:1 52:E4:2 54:C4:2 56:D4:2 58:C4:4`);
+  49:E4:1 50:F4:1 51:G4:1 52:E4:2 54:C4:2 56:D4:4 60:C4:4`);
 const C_MAJOR = [0, 2, 4, 5, 7, 9, 11];
 const stepC = (n: number, dir: 1 | -1) => { let k = n + dir; while (!C_MAJOR.includes(((k % 12) + 12) % 12)) k += dir; return k; };
 /** Chorus 2: up an octave, with swung fills in the long notes. */
@@ -78,12 +78,17 @@ function saintsHot(): Mel {
   const out: Mel = [];
   for (const [b, n, d] of SAINTS) {
     const up = n + 12;
-    if (d >= 3) out.push([b + 64, up, 2], [b + 66, stepC(up, 1), 0.5], [b + 66.5, up, 0.5], [b + 67, stepC(up, -1), 1]);
+    // Fit the turn inside the written duration, leaving the final tonic sustained.
+    if (d >= 3 && b + d < 64) {
+      const turn = b + 64 + d - 2;
+      out.push([b + 64, up, d - 2], [turn, stepC(up, 1), 0.5],
+        [turn + 0.5, up, 0.5], [turn + 1, stepC(up, -1), 1]);
+    }
     else out.push([b + 64, up, d]);
   }
   return out;
 }
-const SAINTS_CHORDS = ['C', 'C', 'C', 'C', 'C', 'C', 'C', 'G7', 'C', 'C7', 'C', 'F', 'C', 'C', 'G7', 'C'];
+const SAINTS_CHORDS = ['C', 'C', 'C', 'C', 'C', 'C', 'C', 'G7', 'C', 'C', 'C7', 'F', 'C', 'C', 'G7', 'C'];
 
 // ---------------------------------------------------------------- Puttin' on the Ritz (32-bar chorus, F minor)
 const RITZ_A = `
@@ -174,7 +179,10 @@ function buildChart(song: Song): { notes: Note[]; length: number } {
     const list = ranks.get(block(b))!;
     return Math.min(3, Math.floor((list.indexOf(p) * 4) / list.length));
   };
-  const notes: Note[] = song.melody.map(([b, p, d]) => ({ t: (LEAD_IN + swung(b)) * BEAT, midi: p, dur: d, lane: lane(b, p) }));
+  // Swing the release as well as the attack so short offbeats clear the next note.
+  const notes: Note[] = song.melody.map(([b, p, d]) => ({
+    t: (LEAD_IN + swung(b)) * BEAT, midi: p, dur: swung(b + d) - swung(b), lane: lane(b, p),
+  }));
   notes.sort((a, b) => a.t - b.t || a.lane - b.lane);
   return { notes, length: (LEAD_IN + song.chords.length * 4 + 3) * BEAT };
 }
@@ -225,8 +233,8 @@ export class Band {
     const out = this.ctx.createGain();
     out.gain.setValueAtTime(0, at);
     out.gain.linearRampToValueAtTime(vel, at + 0.005);
-    out.gain.exponentialRampToValueAtTime(vel * 0.45, at + 0.25);
-    out.gain.exponentialRampToValueAtTime(0.0005, at + dur + 0.4);
+    out.gain.exponentialRampToValueAtTime(vel * 0.45, at + Math.min(0.25, dur));
+    out.gain.exponentialRampToValueAtTime(0.0005, at + dur + Math.min(0.4, dur));
     const lp = this.ctx.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.value = 4200;
@@ -751,7 +759,7 @@ export function openJazzHands(onDone: () => void) {
     if (!best || Math.abs(best.t - now) > GOOD) { band.thud(band.ctx.currentTime); combo = 0; return; }
     const err = Math.abs(best.t - now);
     best.hit = err <= PERFECT ? 'perfect' : 'good';
-    band.piano(best.midi, band.ctx.currentTime, 0.5, Math.max(0.35, best.dur * BEAT));
+    band.piano(best.midi, band.ctx.currentTime, 0.5, Math.max(song.recording ? 0.35 : 0.09, best.dur * BEAT));
     judge(best.hit, lane);
     if (best.hit === 'good') judgeEl.textContent = now < best.t ? 'Early' : 'Late';
   };
