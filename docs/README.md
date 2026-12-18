@@ -26,3 +26,7 @@ These notes mix shipped decisions with proposals. Check the linked source files 
 | [Subway and photos](subway-plan.md) | W 4 St, fares, the DUMBO puzzle and future trips. Contains spoilers. | [Station](../src/scenes/SubwayScene.ts) and [photo spots](../src/content/photos.ts) |
 | [Mini-game playtests](mini-games.md) | Isolated practice links, progression, weekly classes and city trips | [Practice page](../src/playtest.ts) |
 | [Phone mini-game ideas](phone-minigame-ideas.md) | Touch controls and proposed games | [Current mini-games](../src/minigames/) |
+
+## Design queue
+
+[Backlog and item register](backlog.md) · [Character resolution proposal](character-resolution.md) · [Reading list](reading-list.md)
