@@ -136,7 +136,7 @@ export class WorldScene extends Phaser.Scene {
 
     this.hooks = {
       openChess: (id, mode) => this.runModal((done) => openChess(id, done, mode)),
-      openAlbert: () => this.runModal((done) => openAlbert(done)),
+      openAlbert: () => this.runModal((done) => openAlbert(done, true)),
       openLunchRush: () => this.runModal((done) => openLunchRush(done)),
       openJazzHands: () => this.runModal((done) => openJazzHands(done)),
       openPianoClass: () => this.runModal((done) => openPianoClass(done)),
@@ -1356,7 +1356,7 @@ export class WorldScene extends Phaser.Scene {
   private phone() {
     if (session.busy || this.overview) return;
     openPhone({
-      albert: () => this.hooks.openAlbert(),
+      albert: () => this.runModal(done => openAlbert(done)),
       race: () => this.hooks.startRace(),
       map: pin => pin ? this.showOnMap(pin) : this.toggleOverview(),
     });

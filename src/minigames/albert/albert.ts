@@ -1,3 +1,5 @@
+import './bobst.css';
+import { enrolledCourses } from '../../game/schedule';
 // Mini-game 1: the Albert course registration rush.
 // Plan a cart → survive Duo → wait for 9:00:00 → check boxes, Enroll, Finish Enrolling
 // while seats evaporate, the wheel spins, and the group chat melts down.
@@ -12,7 +14,7 @@ interface Outcome { course: Course; status: 'enrolled' | 'full' | 'conflict' | '
 
 const WINDOW_SEC = 70; // how long the enrollment frenzy lasts after 9:00:00
 
-export function openAlbert(onDone: () => void) {
+export function openAlbert(onDone: () => void, bobst = false) {
   const seats = new Map<string, number>(CATALOG.map((c) => [c.id, c.seats]));
   const drain = new Map<string, number>(CATALOG.map((c) => [c.id, c.seats / (3.5 + (1 - c.pop) * 85)]));
   const cart: Course[] = [];
@@ -29,7 +31,7 @@ export function openAlbert(onDone: () => void) {
   let afterDuo: Screen = 'cart';
 
   let pending = 0;
-  const { card, close } = modal('albert', () => { clearTimeout(pending); clearInterval(iv); onDone(); }, {
+  const { card, close } = modal(bobst ? 'albert bobst' : 'albert', () => { clearTimeout(pending); clearInterval(iv); onDone(); }, {
     button: false, inPlay: () => !(screen === 'summary' || tRel === -Infinity), confirmText: () => 'Abandon registration? Press Esc again.',
   });
   const clockEl = el('div', { className: 'alb-clock' });
@@ -365,5 +367,23 @@ export function openAlbert(onDone: () => void) {
     );
   }
 
-  render();
+  if (bobst) {
+    const courses = enrolledCourses();
+    const desktop = el('div', { className: 'bobst-desktop' }, [
+      el('button', { className: 'bobst-launch', onClick: () => {
+        desktop.remove();
+        render();
+        main.querySelector('button')?.focus({ preventScroll: true });
+      } }, [el('b', { text: 'A' }), 'Open Albert']),
+      el('details', {}, [
+        el('summary', { text: 'My schedule' }),
+        ...courses.map(c => el('p', { text: c.title + ' · ' + c.days + ' · ' + fmtTime(c.start) + ' · ' + c.room })),
+        ...(!courses.length ? [el('p', { text: 'Enroll in Albert to add classes.' })] : []),
+      ]),
+      el('button', { className: 'bobst-exit', text: 'Sign out', onClick: close }),
+    ]);
+    card.prepend(desktop);
+    card.append(el('div', { className: 'bobst-label', text: '●   BOBST LIBRARY    /    STATION 04' }));
+    desktop.querySelector('button')?.focus();
+  } else render();
 }

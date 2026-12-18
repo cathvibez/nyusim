@@ -507,6 +507,7 @@ test('narrow screens keep Albert actions visible and free chess preserves the wa
   await ready(page, 'perspective');
   await enter(page);
   await page.evaluate(() => window.__game.scene.keys.world.hooks.openAlbert());
+  await page.locator(".bobst-launch").tap();
   await page.getByText('Add to cart').first().tap();
   assert.ok(await page.locator('.alb-main').evaluate(e => e.scrollWidth <= e.clientWidth));
   await page.locator('.alb-x').tap();
@@ -610,6 +611,9 @@ test('the planner leads from the ID desk through enrollment and sunrise to the B
   await next();
   await visit('Register', 'Bobst');
   await page.getByText(/Log into Albert/).tap();
+  await page.getByText('My schedule', { exact: true }).tap();
+  await page.getByText('Enroll in Albert to add classes.').waitFor();
+  await page.locator('.bobst-launch').tap();
   await page.getByText('Add to cart').first().tap();
   await page.locator('.alb-footer .primary').tap();
   await page.locator('.alb-login button').tap();

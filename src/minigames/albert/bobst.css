@@ -1,0 +1,50 @@
+.modal-backdrop.albert.bobst {
+  padding: 3dvh 4vw 17dvh;
+  background:
+    linear-gradient(transparent 81%, #4e3037 81% 82%, #c88a5a 82% 83%, #a86847 83%),
+    repeating-linear-gradient(transparent 0 16vh, #562f32 16vh 18vh),
+    repeating-linear-gradient(90deg, #804541 0 19px, #aa704d 19px 34px, #614151 34px 48px, #4b6560 48px 72px, #c68c52 72px 84px);
+}
+.albert.bobst::before, .albert.bobst::after {
+  content: ''; position: absolute; left: 50%; translate: -50%; background: #504959;
+  border: 4px solid var(--ink); box-shadow: 5px 6px #42293266;
+}
+.albert.bobst::before { bottom: 10%; height: 15%; width: 16%; }
+.albert.bobst::after {
+  bottom: 3%; height: 7%; width: min(52vw, 560px); transform: perspective(280px) rotateX(28deg);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 6%, #363342 6% 6.7%),
+    repeating-linear-gradient(#cec3ae 0 24%, #7a7070 24% 28%, #363342 28% 33.33%);
+}
+.albert.bobst .modal-card {
+  position: relative; z-index: 1; height: 80dvh; width: min(1180px, 100%);
+  border: 12px solid #393645; outline: 4px solid #242232;
+  box-shadow: inset 2px 2px #201f2a, 8px 10px #34213766;
+}
+.bobst-label {
+  background: #393645; color: #ece7ce; padding-top: 7px; text-align: center;
+  font: bold 11px monospace; letter-spacing: 2px; white-space: pre;
+}
+.bobst-label::first-letter { color: #89ecbc; }
+.bobst-desktop {
+  flex: 1; min-height: 0; overflow: auto; padding: 5%; color: white;
+  background: radial-gradient(circle at 80% 115%, #ae77cb 0 33%, transparent 33.2%),
+    radial-gradient(circle at 90% 100%, #7948a4 0 52%, transparent 52.2%), #402062;
+}
+.bobst-desktop ~ :is(.alb-top,.alb-body) { display: none; }
+.bobst-desktop button, .bobst-desktop summary {
+  color: white; background: #241835; padding: 12px; border: none; border-radius: 6px; cursor: pointer;
+}
+.bobst-desktop .bobst-launch { font: 20px var(--font); background: transparent; }
+.bobst-launch b {
+  display: block; margin: 0 auto 8px; width: 72px; background: white; color: var(--violet);
+  border-radius: 16px; font: bold 60px var(--font); box-shadow: 0 5px #b595d7;
+}
+.bobst-desktop details { width: min(320px,100%); background: #361951; border-radius: 6px; margin: 16px 0; }
+.bobst-desktop p { padding: 8px; margin: 0; }
+@media (max-width: 600px), (max-height: 550px) {
+  .modal-backdrop.albert.bobst { padding: 6px 6px 9dvh; }
+  .albert.bobst .modal-card { height: 88dvh; border-width: 5px; }
+  .albert.bobst::after { bottom: 1%; height: 5%; }
+  .bobst-label { font-size: 9px; }
+}
