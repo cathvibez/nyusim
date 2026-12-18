@@ -3,7 +3,10 @@ import { layer, atmosphere } from './sky';
 import { pixels, ivory, ink } from './pixels';
 
 export function arrival(window:HTMLCanvasElement,city:HTMLCanvasElement,plane:HTMLCanvasElement) {
-  const sky=atmosphere(840,800,196);
+  // The upright pane spans x=695…1220, y=61…814 on the cabin artwork.
+  // Center the shade and camera on the glass, leaving the view at 1:1 scale.
+  const paneX=958, paneY=438;
+  const sky=atmosphere(840,800,280);
   const glass=layer(840,800);
   const bay=layer(840,800);
   const {rect,round}=pixels(glass);
@@ -11,8 +14,9 @@ export function arrival(window:HTMLCanvasElement,city:HTMLCanvasElement,plane:HT
     const narrow=c.canvas.width/c.canvas.height<1.3;
     if (t<38.2) {
       const lean=ease((t-32.8)/5.4);
-      const width=(narrow?1280:1672)-(narrow?540:700)*lean;
-      camera(c,(narrow?790:836)+(narrow?185:139)*lean,470-45*lean,width,
+      const width=(narrow?1280:1672)-(narrow?620:896)*lean;
+      const startX=narrow?790:836;
+      camera(c,startX+(paneX-startX)*lean,470+(paneY-470)*lean,width,
         narrow?940-220*lean:width*9/16);
       sky.draw(glass,t-28);
       // Let the last wisp disappear with the cloud bank as the coast clears.
@@ -21,7 +25,8 @@ export function arrival(window:HTMLCanvasElement,city:HTMLCanvasElement,plane:HT
       const coast=ease((t-34.4)/3.9);
       const clear=ease((t-34)/2.6);
       if(clear>0) {
-        bay.drawImage(city,420+110*coast,91-80*coast,905,850,0,0,840,800);
+        // Keep both towers inside the narrower opening as the shore passes.
+        bay.drawImage(city,276+60*coast,20-20*coast,966,920,0,0,840,800);
         const edge=840-1160*clear;
         const haze=bay.createLinearGradient(edge,0,edge+320,0);
         haze.addColorStop(0,'transparent');
@@ -40,7 +45,7 @@ export function arrival(window:HTMLCanvasElement,city:HTMLCanvasElement,plane:HT
       rect('#ffd6a4',0,shade-21,840,10);
       round('#a46554',325,shade-59,190,30,14);
       round('#ffdb97',332,shade-52,176,20,9);
-      c.drawImage(glass.canvas,570,28,816,800);
+      c.drawImage(glass.canvas,paneX-420,paneY-400);
       c.drawImage(window,0,0,1672,941);
       c.fillStyle=`rgba(49,23,50,${.25*(1-ease((t-29.7)/2.4))})`;
       c.fillRect(0,0,1672,941);
