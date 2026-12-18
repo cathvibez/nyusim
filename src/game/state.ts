@@ -1,4 +1,5 @@
 // Persistent game state (localStorage) + a tiny event bus shared by Phaser and the DOM UI.
+import { flag } from './flags';
 import { MORNING, MIDNIGHT } from '../config';
 import type { Reminder } from './reminders';
 
@@ -234,9 +235,9 @@ export function currentDay(): number {
 const linkParams = new URLSearchParams(location.search);
 const viewOverride = linkParams.has('view') || linkParams.has('free');
 
-/** Day 1 is Classic only. The 2.5D switch appears once the player has slept through it. */
+/** Day 1 is Classic only (flag day1-classic-only). The 2.5D switch appears once the player has slept through it. */
 export function viewUnlocked(): boolean {
-  return viewOverride || !!save.flags.parkUnlocked || currentDay() > 1;
+  return viewOverride || !flag('day1-classic-only') || !!save.flags.parkUnlocked || currentDay() > 1;
 }
 
 export function calendarMinutes() {
