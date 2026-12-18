@@ -8,6 +8,7 @@ import { save, persist, session, on } from './game/state';
 import { el, modal } from './ui/dom';
 import { ATTRIBUTION } from './world/mapData';
 import { initialView } from './world/worldView';
+import { watchForUpdates } from './ui/updates';
 
 const cover = document.getElementById('loading')!;
 const status = document.getElementById('loading-status')!;
@@ -75,6 +76,7 @@ function intro() {
 
 // Let the selected renderer draw before revealing the HUD or intro.
 on('world-ready', () => {
+  watchForUpdates();
   session.busy = false;
   intro();
   requestAnimationFrame(() => {
