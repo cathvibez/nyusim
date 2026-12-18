@@ -610,6 +610,9 @@ test('the planner leads from the ID desk through enrollment and sunrise to the B
   await next();
   await visit('Register', 'Bobst');
   await page.getByText(/Log into Albert/).tap();
+  await page.getByText('My schedule', { exact: true }).tap();
+  await page.getByText('Enroll in Albert to add classes.').waitFor();
+  await page.locator('.bobst-launch').tap();
   await page.getByText('Add to cart').first().tap();
   await page.locator('.alb-footer .primary').tap();
   await page.locator('.alb-login button').tap();
