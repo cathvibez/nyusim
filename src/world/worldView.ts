@@ -1,4 +1,4 @@
-import { save, persist, type WorldView } from '../game/state';
+import { save, persist, viewUnlocked, type WorldView } from '../game/state';
 import { toast } from '../ui/dom';
 import { scaleUiWithView } from '../ui/uiScale';
 import type { WorldScene, Npc } from '../scenes/WorldScene';
@@ -7,6 +7,7 @@ import type { Pt } from './geometry';
 
 /** Explicit playground links choose the initial view. Normal visits use the save. */
 export function initialView(): WorldView {
+  if (!viewUnlocked()) return 'classic';
   const mode = new URLSearchParams(location.search).get('view');
   if (mode === '2d') return 'classic';
   return mode === '2.5d' || save.settings.view === 'perspective' ? 'perspective' : 'classic';
