@@ -789,3 +789,40 @@ test('the player walks through eight frames per direction and rests on the same 
   assert.equal(result.playerWidth, 128);
   assert.equal(result.studentWidth, 64);
 });
+
+test('Ari’s AirPods stay in the backpack until returned in person', async t => {
+  const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true });
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page);
+  const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('nyusim.save.v1')));
+  await page.evaluate(() => {
+    const world = window.__game.scene.keys.world;
+    world.hooks.startHeist();
+    world.heist.x = world.player.x;
+    world.heist.y = world.player.y;
+    world.heist.update(.1);
+  });
+  assert.equal(await page.locator('.dialogue:visible').count(), 0);
+  assert.equal((await state()).squirrel.carryingForAri, true);
+  assert.equal((await state()).money, 40);
+  await page.reload();
+  await ready(page, 'classic');
+  await page.locator('.phone-btn').tap();
+  await page.getByText('Backpack', { exact: true }).tap();
+  await page.getByText('Ari’s AirPods').tap();
+  await page.getByText(/Return to Ari southeast/).waitFor();
+  await page.getByText(/Lost & Found · 0 \/ 8/).waitFor();
+  await page.getByRole('button', { name: 'Close phone' }).tap();
+  const talk = () => page.evaluate(() => {
+    const world = window.__game.scene.keys.world;
+    void world.npcs.find(n => n.def.id === 'ari').def.talk(world.hooks);
+  });
+  await talk();
+  await page.getByText('Maybe later').tap();
+  assert.equal((await state()).squirrel.carryingForAri, true);
+  await talk();
+  await page.getByText(/Return AirPods/).tap();
+  assert.equal((await state()).money, 48);
+  assert.equal((await state()).squirrel.carryingForAri, undefined);
+});

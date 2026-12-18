@@ -1,0 +1,51 @@
+.phone-body.pack {
+  margin: 36px 4px 10px;
+  padding: 18px 12px 14px;
+  background: #c85a46;
+  border: 3px solid var(--ink);
+  border-radius: 70px 70px 30px 30px;
+  position: relative;
+  box-shadow: inset 5px 6px #ee8060, inset -5px -8px #943f43;
+}
+.pack::before {
+  content: '';
+  position: absolute;
+  left: 35%;
+  width: 30%;
+  height: 20px;
+  top: -30px;
+  border: 8px solid #ac4640;
+  border-bottom: none;
+  border-radius: 20px 20px 0 0;
+}
+.pack-patch {
+  display: block;
+  width: fit-content;
+  margin: auto auto 16px;
+  background: #57068c;
+  padding: 2px 14px;
+  border: 2px dashed #ffe3b0;
+  transform: rotate(-4deg);
+}
+.pack-pocket, .pack-clues {
+  background: #543441;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  padding: 6px;
+  box-shadow: 0 4px #943f43;
+}
+.pack-pocket { min-height: 120px; padding-top: 12px; }
+.pack-pocket details {
+  background: var(--cream);
+  color: var(--ink);
+  border-radius: 6px;
+  margin-bottom: 4px;
+  box-shadow: 0 2px #cca475;
+}
+.pack summary { cursor: pointer; font-weight: 600; padding: 12px 6px; }
+.pack p { padding: 0 8px 10px; }
+.pack-clues {
+  margin-top: 14px;
+  background: #a83e38;
+  border-top: 6px dotted #ffcb81;
+}

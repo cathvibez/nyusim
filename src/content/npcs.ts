@@ -1,3 +1,4 @@
+import { ariItem } from './ariItems';
 // Content: who lives in the Square, where they stand, and what they say.
 // Dialogue scripts are async functions so branching reads top-to-bottom.
 import { finishActivity, minutes } from '../game/activities';
@@ -324,8 +325,22 @@ async function ariTalk(h: GameHooks) {
   const s = SPEAKERS.ari;
   if (h.heistActive()) { await say(s, 'WHY ARE YOU TALKING TO ME. CHASE IT.'); endTalk(); return; }
   if (h.raceActive()) { await say(s, 'You look busy. Go, go.'); endTalk(); return; }
+  if (save.squirrel.carryingForAri) {
+    const item = ariItem(save.squirrel.heistWins - 1);
+    const choice = await say(s, 'Did you catch that little thief?', [`🎒 Return ${item.name}`, 'Maybe later']);
+    if (choice === 0 && save.squirrel.carryingForAri) {
+      delete save.squirrel.carryingForAri;
+      const reward = save.squirrel.heistWins === 1 ? 8 : 4;
+      addMoney(reward);
+      bumpFriend('ari');
+      persist();
+      await say(s, `You got my ${item.name} back! Here, $${reward}. I’m eating my granola bars indoors from now on.`);
+    }
+    endTalk();
+    return;
+  }
   const c = await say(s, save.squirrel.heistWins
-    ? `Okay so... it took my ${['AirPods','camera','iced coffee'][save.squirrel.heistWins % 3]}. Same squirrel. I think it’s personal now.`
+    ? `Okay so... it took my ${ariItem(save.squirrel.heistWins).name}. Same squirrel. I think it’s personal now.`
     : 'I put my AirPods down for ONE second to open a granola bar and a squirrel just... took them. Like a professional.', [`🐿️ I’ll get them back! (AirPod Heist · ${minutes.squirrels} min)`, 'That\'s rough, buddy']);
   endTalk();
   if (c === 0) h.startHeist();

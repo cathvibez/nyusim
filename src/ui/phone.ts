@@ -1,4 +1,6 @@
+import { ariItem } from '../content/ariItems';
 import { myElo, earnedBadges } from '../game/chessRating';
+import './backpack.css';
 import { TASKS } from '../content/days';
 import { enrolledCourses, nextMeeting } from '../game/schedule';
 import { PHOTO_SPOTS, photoCount, hasPhoto, polaroidHtml } from '../content/photos';
@@ -69,7 +71,7 @@ export function openPhone(apps: PhoneApps) {
     const unread = unreadCount();
     app('📇', 'Contacts', '#264653', contacts, unread ? String(unread) : undefined);
     app('📷', 'Polaroids', '#e76f51', album, photoCount() ? `${photoCount()}/${PHOTO_SPOTS.length}` : undefined);
-    app('🧳', 'Lost & Found', '#8d6e63', lostFound, foundCount() ? `${foundCount()}/${COLLECTIBLES.length}` : undefined);
+    app('🎒', 'Backpack', '#b24e47', backpack, save.squirrel.carryingForAri ? '!' : foundCount() ? `${foundCount()}/${COLLECTIBLES.length}` : undefined);
     app('📊', 'Stats', '#f4a261', stats);
     app('❓', 'How to play', '#457b9d', help);
     app('⚙️', 'Settings', '#6c757d', settings);
@@ -238,23 +240,38 @@ export function openPhone(apps: PhoneApps) {
     );
   };
 
-  const lostFound = () => {
-    const n = foundCount(), total = COLLECTIBLES.length;
-    const body = el('div', { className: 'phone-body lost' });
-    body.append(el('p', { className: 'lost-head', text: n === total ? `🏅 ${total} / ${total} · ${SET_TITLE}` : `Found ${n} / ${total}` }));
-    if (!n) body.append(el('p', { className: 'fine', text: 'Things people lost around the Square. Some glint, some really don’t. Walk over one to pick it up.' }));
-    for (const c of COLLECTIBLES) {
-      const got = isFound(c.id);
-      body.append(el('div', { className: `lost-item${got ? ' got' : ''}` }, [
-        el('div', { className: 'lost-emoji', text: got ? c.emoji : '❔' }),
-        el('div', {}, [
-          el('b', { text: got ? c.name : `??? ${c.tier === 'hard' ? '· hard' : ''}` }),
-          el('small', { text: got ? c.fact : c.hint }),
+  const backpack = () => {
+    const packed = COLLECTIBLES.filter(c => isFound(c.id))
+      .sort((a, b) => save.collectibles![b.id] - save.collectibles![a.id]);
+    const pocket = el('div', { className: 'pack-pocket' });
+    if (save.squirrel.carryingForAri) {
+      const item = ariItem(save.squirrel.heistWins - 1);
+      pocket.append(el('details', {}, [
+        el('summary', {}, [
+          el('img', { attrs: { src: `sprites/${item.sprite}.png`, width: '28', alt: '' } }),
+          el('span', { text: ` Ari’s ${item.name}` }),
         ]),
+        el('p', { text: 'Return to Ari southeast of the fountain.' }),
+      ]));
+    } else if (!packed.length) pocket.append(el('p', { text: 'Empty for now. Walk over a find in the Square to pack it.' }));
+    for (const item of packed) {
+      pocket.append(el('details', {}, [
+        el('summary', { text: item.name }),
+        el('p', { text: item.fact }),
       ]));
     }
-    page('Lost & Found', body);
+    const clues = el('details', { className: 'pack-clues' }, [
+      el('summary', { text: 'Lost & Found · ' + packed.length + ' / ' + COLLECTIBLES.length }),
+    ]);
+    for (const item of COLLECTIBLES) {
+      if (!isFound(item.id)) clues.append(el('p', { text: item.hint }));
+    }
+    if (packed.length === COLLECTIBLES.length) clues.append(el('b', { text: SET_TITLE }));
+    page('Backpack', el('div', { className: 'phone-body pack' }, [
+      el('b', { className: 'pack-patch', text: 'NYU' }), pocket, clues,
+    ]));
   };
+
 
   const help = () => {
     page('How to play', el('div', { className: 'phone-body', html: `
@@ -262,7 +279,7 @@ export function openPhone(apps: PhoneApps) {
       <p><b>♟️ Chess:</b> the hustlers in the southwest corner of the park play for money.</p>
       <p><b>⏱️ Next Class:</b> race across the Square before the clock hits :00. Dodge tourists and TikTokers. Sami's halal boosts your run.</p>
       <p><b>🗓️ Albert:</b> log in at Bobst (or from here) and survive registration day.</p>
-      <p><b>🧳 Lost &amp; Found:</b> 8 things are hidden around the Square, some behind buildings. Walk over one to grab it.</p>
+      <p><b>🎒 Backpack:</b> 8 things are hidden around the Square, some behind buildings. Walk over one to grab it.</p>
       <p><b>🔔 Reminders:</b> jot to-dos with an in-game time and your phone pings you when it's due. Suggested tasks check themselves off.</p>
       <p class="fine">Fan-made and unofficial. Not affiliated with New York University. Map data © OpenStreetMap contributors (ODbL). Pixel sprites: custom Nano Banana set · Rhapsody in Blue recording: Paul Whiteman Concert Orchestra with George Gershwin, 1924 (public domain, Library of Congress National Jukebox). All characters are fictional.</p>
     ` }));

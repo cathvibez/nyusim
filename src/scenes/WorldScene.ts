@@ -1133,7 +1133,7 @@ export class WorldScene extends Phaser.Scene {
   private smoothZoom(dms: number) {
     const cam = this.cameras.main;
     if (this.overview || cam.zoomEffect.isRunning) return; // the map's own zoom tween is in charge
-    const z = cam.zoom, target = this.zoomLevel;
+    const z = cam.zoom, target = this.heist.active ? this.clampZoom(this.zoomLevel * 0.8) : this.zoomLevel;
     if (Math.abs(z - target) < 0.0005) { if (z !== target) cam.setZoom(target); return; }
     const t = 1 - Math.exp(-Math.min(dms, 100) / 1000 * 14); // ~90% of the way in 160 ms
     cam.setZoom(z * Math.pow(target / z, t));
