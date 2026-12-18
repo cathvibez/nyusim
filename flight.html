@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Above the clouds · NYU Sim</title>
+  <link rel="icon" href="data:,">
+  <style>
+    body { background:black; margin:0; overflow:hidden; }
+    canvas { width:100vw; height:100dvh; display:block; image-rendering:pixelated; }
+    figcaption { position:fixed; bottom:max(5%,env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%);
+      color:#fff8e7; background:#21192cdb; font:500 clamp(14px,1.65vw,23px)/1.4 system-ui; border-radius:6px;
+      padding:6px 13px; text-align:center; width:max-content; max-width:75vw; text-wrap:balance; pointer-events:none; }
+    figcaption:empty {display:none}
+    @media (max-aspect-ratio: 4/5) {
+      figcaption { bottom:auto; top:calc(50% + 49vw + 10px); max-width:85vw; }
+    }
+    button { position:fixed; bottom:max(10px,env(safe-area-inset-bottom)); right:max(10px,env(safe-area-inset-right));
+      color:#fff3da; background:#2e2a3a9c; border:none; border-radius:50%; width:44px; height:44px; cursor:pointer;
+      display:grid; place-items:center; opacity:.8; transition:opacity .4s; }
+    button[hidden], button[aria-pressed=true] .off, button[aria-pressed=false] .on {display:none}
+    button[aria-pressed=true]:not(:hover,:focus-visible) {opacity:0}
+  </style>
+</head>
+<body>
+  <canvas aria-label="A passenger jet flies east through peach and lavender clouds at sunrise."></canvas>
+  <figcaption aria-live="polite">Boarding…</figcaption>
+  <button hidden aria-label="Flight sound" aria-pressed="false">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <path d="M3 9H7L12 5V19L7 15H3Z"/><path class="off" d="M16 9l6 6m0-6-6 6"/><path class="on" d="M16 8q4 4 0 8M19 5q7 7 0 14"/>
+    </svg>
+  </button>
+  <script type="module" src="/src/flight/shot01.ts"></script>
+</body>
+</html>

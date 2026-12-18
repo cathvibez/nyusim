@@ -1,0 +1,136 @@
+import { cabin } from './shot02';
+import { aircraft } from './aircraft';
+import { atmosphere } from './sky';
+import { arrival } from './arrival';
+import { aisle, loadPlate } from './suite';
+import { score, duration, announcement } from './sound';
+
+const canvas=document.querySelector('canvas')!;
+const c=canvas.getContext('2d',{alpha:false})!;
+const sound=document.querySelector('button')!;
+const plane=aircraft();
+const caption=document.querySelector('figcaption')!;
+const voice=fetch('./audio/captain.wav').then(r=>r.arrayBuffer()).catch(()=>new ArrayBuffer(0));
+let inside:ReturnType<typeof cabin>;
+let descend:ReturnType<typeof arrival>;
+let sky:ReturnType<typeof atmosphere>;
+let time=0, frame=0, last=0;
+let audio:AudioContext|undefined;
+let disconnect:(()=>void)|undefined;
+let audible=false;
+
+function draw(t:number) {
+  const {width:w,height:h}=canvas;
+  if(t>=12) {
+    const label=t<23?'Asleep in first class • Suite 1A':t<34?'Waking up on descent':'New York at sunrise';
+    if(t<duration && canvas.getAttribute('aria-label')!==label) canvas.setAttribute('aria-label',label);
+    if(t<28.1) inside(c,t);
+    else descend(c,t);
+    if(t>27.4 && t<29) aisle(c,t);
+    const line=t<32.05 ? announcement.filter(([at])=>t>=at).at(-1)?.[1] : undefined;
+    if(t<duration && caption.textContent!==(line??'')) caption.textContent=line??'';
+    return;
+  }
+  sky.draw(c,t);
+  // Start tracking as the plane enters, matching most of its speed by 7 s.
+  const u=Math.max(0,t-2.85);
+  const travel=u<4.5 ? u-u*u/9 : 2.25;
+  const x=Math.round(-240+(w*.44+110)*travel/2.25+u*w*.018);
+  const y=Math.round(h*.48-56-1.8*u+Math.sin(u*1.3)*1.5);
+  c.drawImage(plane,x,y);
+  // Carry the gold reflection from the exterior into the window insert.
+  if (t>4 && t<7.5) {
+    const amount=Math.sin((t-4)*Math.PI/3.5);
+    c.fillStyle=`rgba(255,197,110,${.25*amount})`;
+    c.fillRect(x+57,y+43,137,3);
+  }
+  if (t%1.6<.13) {
+    c.fillStyle='#ff5d5980';
+    c.fillRect(x+36,y+94,6,5);
+    c.fillStyle='#fff3cc';
+    c.fillRect(x+38,y+96,2,2);
+  }
+  sky.pass(c,t);
+  if(t<2) {
+    c.fillStyle='rgba(8,8,20,'+(1-t*t*(3-t)/4)+')';
+    c.fillRect(0,0,w,h);
+  }
+}
+function resize() {
+  const aspect=canvas.clientWidth/canvas.clientHeight;
+  canvas.width=Math.round(Math.max(360,Math.min(1100,360*aspect)));
+  canvas.height=Math.round(canvas.width/aspect);
+  sky=atmosphere(canvas.width,canvas.height);
+  draw(time);
+}
+function tick(now:number) {
+  if(last) time=Math.min(duration,time+(now-last)/1000);
+  last=now;
+  draw(time);
+  if(time<duration) frame=requestAnimationFrame(tick);
+  else {
+    caption.textContent='Tap to replay';
+    sound.hidden=true;
+    canvas.setAttribute('aria-label','Replay flight');
+    canvas.style.cursor='pointer';
+    disconnect?.();
+    void audio?.close();
+    audio=undefined;
+  }
+}
+async function enable() {
+  if(!window.AudioContext) return;
+  audio??=new AudioContext();
+  await audio.resume();
+  if(time>=duration || document.hidden) return;
+  audible=true;
+  sound.setAttribute('aria-pressed','true');
+  disconnect?.();
+  disconnect=score(audio,time,voice);
+}
+function play() {
+  caption.textContent='';
+  last=time=0;
+  canvas.style.cursor='default';
+  canvas.setAttribute('aria-label','Above the clouds');
+  sound.hidden=!window.AudioContext;
+  if(audible) void enable();
+  frame=requestAnimationFrame(tick);
+}
+sound.onclick=()=>{
+  if(audible) {
+    audible=false;
+    disconnect?.();
+    sound.setAttribute('aria-pressed','false');
+  } else void enable();
+};
+function activate() {
+  if(!inside) return;
+  if(time>=duration) play();
+  else if(!audible) void enable();
+}
+canvas.onclick=activate;
+window.addEventListener('keydown',e=>{
+  if(e.target!==sound && !e.repeat && ['Space','Enter'].includes(e.code)) activate();
+});
+document.addEventListener('visibilitychange',()=>{
+  if(time>=duration || !inside) return;
+  if(document.hidden) {
+    cancelAnimationFrame(frame);
+    void audio?.suspend();
+  } else {
+    last=0;
+    if(audible) void audio?.resume();
+    frame=requestAnimationFrame(tick);
+  }
+});
+Promise.all([loadPlate('suite'),loadPlate('window'),loadPlate('queens',false)]).then(([room,windowView,city])=>{
+  inside=cabin(room);
+  descend=arrival(windowView,city,plane);
+  window.addEventListener('resize',resize);
+  resize();
+  play();
+}).catch(()=>{
+  caption.textContent='Could not load the flight. Tap to retry.';
+  canvas.onclick=()=>location.reload();
+});

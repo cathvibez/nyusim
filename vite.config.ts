@@ -41,6 +41,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
+        flight: resolve(import.meta.dirname, 'flight.html'),
         compare: resolve(import.meta.dirname, 'compare.html'),
       },
     },
