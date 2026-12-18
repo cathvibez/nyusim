@@ -434,6 +434,7 @@ async function touristTalk(h: GameHooks) {
   // Once you've pointed them to the right street, the family moves on from the "Friends" question.
   if ((save.friendship.tourist ?? 0) > 0 && !h.raceActive()) {
     await say(s, pick(['Our favorite New Yorker! We found Bedford and Grove. The kids made me take forty pictures.', 'The local! Thanks again for the Friends tip. We\'re doing Little Italy next.']));
+    bumpFriend('tourist'); // keeps the friendship growing, so a declined number gets offered again later
     if (hasNumber('tourist')) await say(s, pick(['Check your texts, the list is in there! Pictures or it didn\'t happen!', 'Did you get the bridge shot yet? DUMBO! Washington Street!']));
     else await offerNumber('tourist', s, 'Say, you know the city. Here\'s my number. I\'ll text you our sightseeing list. Five spots. I made a spreadsheet.');
     endTalk();
