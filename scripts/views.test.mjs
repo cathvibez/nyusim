@@ -351,6 +351,25 @@ test('midnight waits for the player and carries a legacy wallet and pass into mo
   assert.equal(save.reminders[0].pinged, true);
 });
 
+test('after a class dash you arrive at that class building, even one just off the map', async t => {
+  const page = await newPage(t);
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page);
+  const arrive = (place) => page.evaluate(place => {
+    const world = window.__game.scene.keys.world;
+    world.arriveAtClass(place);
+    return [world.player.x, world.player.y];
+  }, place);
+  const start = await page.evaluate(() => [window.__game.scene.keys.world.player.x, window.__game.scene.keys.world.player.y]);
+  await arrive('Silver');
+  await page.locator('.hud-prompt').filter({ hasText: /Enter Silver/ }).waitFor();
+  // Warren Weaver Hall is east of the map: you come out on W 4 St's sidewalk at the east edge
+  const [x, y] = await arrive('WWH');
+  assert.ok(x > 540, `expected the east edge, got x=${x}`);
+  assert.ok(Math.hypot(x - start[0], y - start[1]) > 100);
+});
+
 test('a meal charges once at confirmation and Redo Day restores the morning', async t => {
   const page = await newPage(t);
   await page.goto(url + '?free');

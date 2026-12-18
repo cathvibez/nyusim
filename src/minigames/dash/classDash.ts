@@ -89,7 +89,8 @@ function buildCourse(): Ob[] {
   return obs;
 }
 
-export function openClassDash(onDone: () => void) {
+/** onDone gets the place you ran to (a CLASS_PLACES key) when you finished the run, so the world can put you there. */
+export function openClassDash(onDone: (arrivedAt?: string) => void) {
   const meeting = nextMeeting();
   const course = meeting?.offset === 0 ? meeting.course : undefined;
   const building = course?.room.split(' ')[0] ?? '';
@@ -106,6 +107,7 @@ export function openClassDash(onDone: () => void) {
   const classStart = course?.start ?? session.clock + allotted / 60;
   const startClock = Math.max(session.clock, classStart - allotted / 60);
   let gameSec = 0; // game seconds elapsed
+  let arrivedAt: string | undefined; // set once the run is finished
 
   let raf = 0;
   let running = false;
@@ -117,7 +119,7 @@ export function openClassDash(onDone: () => void) {
     document.removeEventListener('keyup', onKeyUp);
     closed = true;
     for (const d of disposers.splice(0)) d();
-    onDone();
+    onDone(arrivedAt);
   }, { inPlay: () => inPlay, confirmText: () => 'Skip class? Tap again' });
   let inPlay = false;
   let closed = false;
@@ -512,6 +514,7 @@ export function openClassDash(onDone: () => void) {
   const finish = (hits: number) => {
     if (closed) return;
     inPlay = false;
+    arrivedAt = route.short;
     const spare = timeLeft();
     const onTime = spare >= 0;
     if (!course) finishActivity('class');
@@ -547,7 +550,7 @@ export function openClassDash(onDone: () => void) {
       el('p', { className: 'fine', text: onTime ? (hits === 0 ? 'Flawless run bonus +$2.' : 'Fewer collisions and more spare time = more money.') : 'Tip: run in open stretches, save stamina for the end, grab ☕.' }),
       el('div', { className: 'btn-row' }, [
         el('button', { className: 'primary', attrs: bedtime() ? { disabled: '' } : undefined, text: 'Another class', onClick: () => { close(); setTimeout(() => window.dispatchEvent(new CustomEvent('nyusim:race')), 250); } }),
-        el('button', { text: 'Back to the Square', onClick: close }),
+        el('button', { text: `Head out of ${route.short}`, onClick: close }),
       ]),
     );
   };
