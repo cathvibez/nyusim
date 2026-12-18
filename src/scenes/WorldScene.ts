@@ -165,7 +165,7 @@ export class WorldScene extends Phaser.Scene {
       && !collision.hitsCircle(spot.x, spot.y, PLAYER_RADIUS)) {
       start = [spot.x, spot.y];
     }
-    this.player = new Character(this, 'player', PLAYER_LOOK, start[0], start[1], undefined, { kind: 'sheet', key: 'student' });
+    this.player = new Character(this, 'player', PLAYER_LOOK, start[0], start[1], undefined, { kind: 'sheet', key: 'player_walk' });
     this.ambient = new Ambient(this);
     this.lost = new Collectibles(this);
     this.events.on('show-on-map', (label: string) => this.showOnMap(label));

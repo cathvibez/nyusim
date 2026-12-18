@@ -33,7 +33,7 @@ type ObKind = 'tourist' | 'tiktok' | 'pigeons' | 'bike' | 'steam' | 'coffee' | '
 interface Ob { kind: ObKind; d: number; lane: number; x?: number; vx?: number; hit?: boolean; t?: number }
 
 const SPRITES = {
-  player: 'sprites/student_walk.png',
+  player: 'sprites/player_walk_2x.png',
   brayden: 'sprites/npc_brayden.png',
   pigeon: 'sprites/critter_pigeon.png',
   coffee: 'sprites/item_iced_coffee.png',
@@ -383,7 +383,7 @@ export function openClassDash(onDone: () => void) {
       c.beginPath();
       c.ellipse(px, playerY, 16, 6, 0, 0, Math.PI * 2);
       c.fill();
-      const frameCol = stumble > 0 ? 0 : [1, 2, 3, 2][Math.floor(animT / (keys.sprint ? 0.07 : 0.1)) % 4];
+      const frameCol = stumble > 0 ? 0 : Math.floor(animT / (keys.sprint ? 0.055 : 0.075)) % 8;
       const wobble = stumble > 0 ? Math.sin(now / 30) * 4 : 0;
       drawStudent(c, img.player, px + wobble, playerY, 3, frameCol, 1.35);
       if (boost > 0) drawImg(img.puff, px, playerY + 14, 0.5, Math.floor(now / 120) % 2 === 0);
@@ -598,9 +598,9 @@ function recolorHoodie(sheet: HTMLImageElement, hue: number): HTMLCanvasElement 
   return cv;
 }
 
-/** Draws one 64px frame of the walk sheet (row: 0 south, 3 north), anchored at the feet. */
+/** Draws one frame of the walk sheet (row: 0 south, 3 north), anchored at the feet. */
 function drawStudent(c: CanvasRenderingContext2D, sheet: HTMLImageElement | HTMLCanvasElement, x: number, y: number, row: number, col: number, scale: number) {
   if (!sheet.width) return;
-  const f = 64, s = f * scale;
+  const f = sheet.height / 4, s = 64 * scale;
   c.drawImage(sheet, col * f, row * f, f, f, x - s / 2, y - s * 0.953, s, s);
 }
