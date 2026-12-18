@@ -6,14 +6,12 @@ import type { WorldScene } from '../../scenes/WorldScene';
 import { S } from '../../config';
 import { Pt } from '../../world/geometry';
 import { trees, parkBounds } from '../../world/mapData';
-import { save, persist, addMoney, bumpFriend } from '../../game/state';
-import { say, endTalk } from '../../ui/dialogue';
+import { save, persist } from '../../game/state';
+import { ariItem } from '../../content/ariItems';
 import { toast } from '../../ui/dom';
 
 const LIMIT = 45; // real seconds
 const CATCH_R = 1.4; // m
-
-const ARI = { name: 'Ari', color: '#e76f51', emoji: '🎧', portrait: 'sprites/portrait_ari.png' };
 
 export class SquirrelHeist {
   active = false;
@@ -30,7 +28,7 @@ export class SquirrelHeist {
   private dust?: Phaser.GameObjects.Image;
   private glint?: Phaser.GameObjects.Image;
   private get loot() {
-    return (['AirPods', 'camera', 'iced coffee'] as const)[save.squirrel.heistWins % 3];
+    return ariItem(save.squirrel.heistWins).name;
   }
   private parkTrees: Pt[];
 
@@ -53,7 +51,7 @@ export class SquirrelHeist {
   }
 
   start(from: Pt) {
-    if (this.active) return;
+    if (this.active || save.squirrel.carryingForAri) return;
     this.active = true;
     this.t = 0;
     this.still = 0;
@@ -65,7 +63,7 @@ export class SquirrelHeist {
     this.img = this.scene.add.image(this.x * S, this.y * S, 'critter_squirrel').setOrigin(0.5, 1).setScale(0.75);
     this.dust = this.scene.add.image(0,0,'fx_speed_puff').setVisible(false);
     this.glint = this.scene.add.image(0,0,'item_coin').setOrigin(.5);
-    this.pods = this.scene.add.image(0, 0, this.loot === 'camera' ? 'item_camera' : this.loot === 'iced coffee' ? 'item_iced_coffee' : 'item_earbuds').setOrigin(0.5, 1).setScale(0.45);
+    this.pods = this.scene.add.image(0, 0, ariItem(save.squirrel.heistWins).sprite).setOrigin(0.5, 1).setScale(0.45);
     toast('🐿️ GET THAT SQUIRREL! Run to catch it.', 'bad', 2400);
   }
 
@@ -86,8 +84,8 @@ export class SquirrelHeist {
     this.t += dt;
     const p = this.scene.player;
     const dist = Math.hypot(p.x - this.x, p.y - this.y);
-    if (dist < CATCH_R) { void this.win(); return; }
-    if (this.t >= LIMIT) { void this.lose(); return; }
+    if (dist < CATCH_R) { this.win(); return; }
+    if (this.t >= LIMIT) { this.lose(); return; }
 
     // Holding still offers one alternative to sprinting. The lure stays where
     // it landed, so the player can also intercept the return path.
@@ -155,26 +153,22 @@ export class SquirrelHeist {
     this.scene.hud.setObjective(null);
   }
 
-  private async win() {
+  private win() {
     const time = this.t, loot = this.loot;
     this.cleanup();
     finishActivity('squirrels');
     save.squirrel.heistWins += 1;
     save.squirrel.heistBest = save.squirrel.heistBest ? Math.min(save.squirrel.heistBest, time) : time;
-    const reward = save.squirrel.heistWins === 1 ? 8 : 4;
-    addMoney(reward);
-    bumpFriend('ari');
+    save.squirrel.carryingForAri = true;
     persist();
     this.scene.flashScreen(0x2a9d8f);
-    await say(ARI, `YOU GOT MY ${loot.toUpperCase()} BACK?! In ${time.toFixed(1)} seconds?! Here, $${reward}. And I'm never eating a granola bar near a tree again.`, ['No problem 😎']);
-    endTalk();
+    toast(`🎒 Ari’s ${loot} → Backpack. Return to Ari at the fountain.`, 'good', 4200);
   }
 
-  private async lose() {
+  private lose() {
     this.cleanup();
     finishActivity('squirrels');
     persist();
-    await say(ARI, `It went up the tree. It has my ${this.loot}. I think it’s building a dorm room.`, ['Sorry, Ari...']);
-    endTalk();
+    toast('The squirrel escaped! Talk to Ari to try again.', 'bad', 3200);
   }
 }

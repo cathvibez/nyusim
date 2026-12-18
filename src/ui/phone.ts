@@ -1,3 +1,4 @@
+import { ariItem } from '../content/ariItems';
 import { myElo, earnedBadges } from '../game/chessRating';
 import './backpack.css';
 import { TASKS } from '../content/days';
@@ -70,7 +71,7 @@ export function openPhone(apps: PhoneApps) {
     const unread = unreadCount();
     app('📇', 'Contacts', '#264653', contacts, unread ? String(unread) : undefined);
     app('📷', 'Polaroids', '#e76f51', album, photoCount() ? `${photoCount()}/${PHOTO_SPOTS.length}` : undefined);
-    app('🎒', 'Backpack', '#b24e47', backpack, foundCount() ? `${foundCount()}/${COLLECTIBLES.length}` : undefined);
+    app('🎒', 'Backpack', '#b24e47', backpack, save.squirrel.carryingForAri ? '!' : foundCount() ? `${foundCount()}/${COLLECTIBLES.length}` : undefined);
     app('📊', 'Stats', '#f4a261', stats);
     app('❓', 'How to play', '#457b9d', help);
     app('⚙️', 'Settings', '#6c757d', settings);
@@ -243,7 +244,16 @@ export function openPhone(apps: PhoneApps) {
     const packed = COLLECTIBLES.filter(c => isFound(c.id))
       .sort((a, b) => save.collectibles![b.id] - save.collectibles![a.id]);
     const pocket = el('div', { className: 'pack-pocket' });
-    if (!packed.length) pocket.append(el('p', { text: 'Empty for now. Walk over a find in the Square to pack it.' }));
+    if (save.squirrel.carryingForAri) {
+      const item = ariItem(save.squirrel.heistWins - 1);
+      pocket.append(el('details', {}, [
+        el('summary', {}, [
+          el('img', { attrs: { src: `sprites/${item.sprite}.png`, width: '28', alt: '' } }),
+          el('span', { text: ` Ari’s ${item.name}` }),
+        ]),
+        el('p', { text: 'Return to Ari southeast of the fountain.' }),
+      ]));
+    } else if (!packed.length) pocket.append(el('p', { text: 'Empty for now. Walk over a find in the Square to pack it.' }));
     for (const item of packed) {
       pocket.append(el('details', {}, [
         el('summary', { text: item.name }),

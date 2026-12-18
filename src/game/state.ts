@@ -47,7 +47,7 @@ export interface SaveData {
     prereq?: { started?: boolean; classDone?: boolean; practiceDone?: boolean; unlocked?: boolean };
   };
   lookalike: { runs: number; bestCorrect: number; net: number };
-  squirrel: { heistWins: number; heistBest: number; whisperRuns: number; bestTamed: number; dex: string[] };
+  squirrel: { heistWins: number; carryingForAri?: boolean; heistBest: number; whisperRuns: number; bestTamed: number; dex: string[] };
   seenIntro: boolean;
   flags: Record<string, boolean>;
   /** Orientation Week: must-do progress at the start of the current day, undone by a replay. */
