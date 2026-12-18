@@ -48,8 +48,8 @@
   width: 64px;
   height: 64px;
   left: calc(50% - 46px);
-  background: url('/sprites/student_walk.png') 0 -128px / 256px 256px;
-  animation: loading-walk .6s steps(4) infinite;
+  background: url('/sprites/player_walk_2x.png') 0 -128px / 512px 256px;
+  animation: loading-walk .6s steps(8) infinite;
 }
 .loading-park::after {
   left: calc(50% + 22px);
@@ -84,7 +84,7 @@
   cursor: pointer;
 }
 @keyframes loading-wait { from { width: 6%; } to { width: 30%; } }
-@keyframes loading-walk { to { background-position-x: -256px; } }
+@keyframes loading-walk { to { background-position-x: -512px; } }
 @keyframes loading-hop { 0%, 30%, 100% { transform: translateY(0); } 15% { transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) {
   .loading-park::before, .loading-park::after, .loading-bar .fill.wait { animation: none; }

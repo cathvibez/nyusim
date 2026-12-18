@@ -56,3 +56,23 @@ export const GROUP_CHAT: { at: number; from: string; text: string }[] = [
   { at: 32, from: 'marco', text: 'ok i have 12 credits and a dream' },
   { at: 42, from: 'devin', text: 'IT WORKED. i love albert. i take everything back' },
 ];
+
+/**
+ * Where you arrive after a class dash, keyed by the first word of the room (and the dash's
+ * bonus routes). Most are buildings on the map. Warren Weaver Hall (WWH, CIWW) and the
+ * Palladium are just off the map, so you arrive where the street toward them leaves it.
+ */
+export const CLASS_PLACES: Record<string, { building: string } | { street: string; toward: 'east' | 'north' }> = {
+  Silver: { building: 'Silver Center for Arts and Science' },
+  Bobst: { building: 'Elmer Holmes Bobst Library' },
+  Kimmel: { building: 'Helen and Martin Kimmel Center for University Life' },
+  KMC: { building: 'Henry Kaufman Management Center' },
+  Waverly: { building: 'Waverly Building' },
+  Brown: { building: 'Brown Building' },
+  Tisch: { building: 'Tisch Hall' },
+  GCASL: { building: 'Global Center for Academic and Spiritual Life' },
+  La: { building: 'NYU - La Maison Française' },
+  WWH: { street: 'West 4th Street', toward: 'east' },
+  CIWW: { street: 'West 4th Street', toward: 'east' },
+  Palladium: { street: 'University Place', toward: 'north' },
+};

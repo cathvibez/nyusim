@@ -426,6 +426,7 @@ export function openJazzHands(onDone: () => void) {
     running = false;
     cancelAnimationFrame(raf);
     document.removeEventListener('keydown', onKey);
+    window.removeEventListener('resize', onResize);
     band?.close();
     band = null;
     stopOpening?.();
@@ -433,13 +434,40 @@ export function openJazzHands(onDone: () => void) {
     onDone();
   }, { inPlay: () => running || stopOpening !== null || stopDrill !== null });
   card.classList.add('jazz-card');
+  /** Every screen but a performance sits in the usual card; songs take the whole screen. */
+  const show = (...nodes: Node[]) => {
+    card.classList.remove('jz-playing');
+    card.parentElement?.classList.remove('jz-playing');
+    card.replaceChildren(...nodes);
+  };
+
+  /** "Notes feel off?" Shift judging by 20 ms steps. The measured audio delay is already applied. */
+  const timingRow = () => {
+    const value = el('b', { className: 'jz-timing-val' });
+    const paint = () => {
+      const ms = save.settings.rhythmOffset ?? 0;
+      value.textContent = ms === 0 ? 'On time' : ms > 0 ? `+${ms} ms` : `${ms} ms`;
+    };
+    const nudge = (d: number) => {
+      save.settings.rhythmOffset = Math.max(-200, Math.min(200, (save.settings.rhythmOffset ?? 0) + d));
+      persist();
+      paint();
+    };
+    paint();
+    return el('div', { className: 'jz-timing' }, [
+      el('span', { text: '🎧 Notes feel off?' }),
+      el('button', { text: 'I hit early', attrs: { 'aria-label': 'I hit early: move the timing earlier' }, onClick: () => nudge(-20) }),
+      value,
+      el('button', { text: 'I hit late', attrs: { 'aria-label': 'I hit late: move the timing later' }, onClick: () => nudge(20) }),
+    ]);
+  };
 
   let sunset = false;
   let rehearsal = false;
   const intro = () => {
     sunset = rehearsal = false;
     if (bedtime()) { close(); return; }
-    card.replaceChildren(
+    show(
       el('div', { className: 'jz-brief' }, [
         el('img', { className: 'jz-pg', attrs: { src: 'sprites/portrait_piano_guy.png', alt: 'Piano Guy' } }),
         el('div', {}, [
@@ -460,6 +488,7 @@ export function openJazzHands(onDone: () => void) {
           el('span', { className: 'jz-best', text: locked ? '🎓 Prereq: Piano 101' : best ? `Best: ${best}` : 'Not played yet' }),
         ]);
       })),
+      timingRow(),
       el('p', { className: 'fine', text: `🎹 ${minutes.piano} min per performance · Sound on!` }),
       el('div', { className: 'btn-row' }, [
         el('button', { text: 'Maybe later', onClick: close }),
@@ -500,7 +529,7 @@ export function openJazzHands(onDone: () => void) {
       return wrap;
     };
     if (step === 'not-started') {
-      card.replaceChildren(head,
+      show(head,
         pg('"Whoa, whoa, whoa. <i>Rhapsody in Blue?</i> You? Gershwin wrote that in three weeks. It took you three weeks to return a library book."'),
         pg('"That piece has a prereq, my friend. Go take <b>Piano 101</b> at Steinhardt. Learn where C lives. Then come back and practice. <i>Then</i> we talk."'),
         el('p', { className: 'fine', text: '📌 New side quest: Prereq: Piano 101. Added to your phone’s Reminders.' }),
@@ -514,7 +543,7 @@ export function openJazzHands(onDone: () => void) {
       return;
     }
     if (step === 'class') {
-      card.replaceChildren(head,
+      show(head,
         pg(pick([
           '"Pless Hall. East side of the park, past Silver. Piano 101. Go. I’ll be here. I’m always here."',
           '"Did you take the class? No? I can tell. You’re holding the bench like it owes you money."',
@@ -528,7 +557,7 @@ export function openJazzHands(onDone: () => void) {
     }
     if (step === 'return') { unlockRhapsody(); rhapsodyModes(); return; }
     // step === 'practice'
-    card.replaceChildren(head,
+    show(head,
       pg('"Ivory sent you? Ha. She still makes everyone do E♭ F G A B♭, huh. Okay. That’s the start of it. Let’s learn the whole line, one note at a time. No band, no pressure. Well, some pressure. Tourists are watching."'),
       steps,
       el('div', { className: 'btn-row' }, [el('button', { className: 'primary', text: `🎼 Practice the opening · ${minutes.piano} min`, onClick: practice }), back]),
@@ -539,7 +568,7 @@ export function openJazzHands(onDone: () => void) {
   /** The practice room: the whole Big Opening line, part by part, at your own pace. */
   const practice = () => {
     const host = el('div', { className: 'drill' });
-    card.replaceChildren(el('h2', { text: '🎼 Practice: The Big Opening' }), host);
+    show(el('h2', { text: '🎼 Practice: The Big Opening' }), host);
     const part = (p: number) => LINE.map((m, i) => [m, i] as const).filter(([, i]) => PART_OF[i] === p).map(([m]) => m);
     const say = [
       '"The run. You know this one, Ivory taught you. E♭ F G A, up to B♭."',
@@ -556,7 +585,7 @@ export function openJazzHands(onDone: () => void) {
         finishActivity('piano');
         finishPractice();
         unlockRhapsody();
-        card.replaceChildren(
+        show(
           el('div', { className: 'jz-brief' }, [
             el('img', { className: 'jz-pg', attrs: { src: 'sprites/portrait_piano_guy.png', alt: 'Piano Guy' } }),
             el('div', {}, [
@@ -577,7 +606,7 @@ export function openJazzHands(onDone: () => void) {
   /** Rhapsody has two ways to play it. */
   const rhapsodyModes = () => {
     const best = save.piano.songs ?? {};
-    card.replaceChildren(
+    show(
       el('h2', { text: 'Rhapsody in Blue 🎆' }),
       el('p', { html: '<b>Piano Guy:</b> "Gershwin, 1924. The most New York piece of music ever written. How do you want to play it?"' }),
       el('div', { className: 'jz-songs two' }, [
@@ -622,23 +651,20 @@ export function openJazzHands(onDone: () => void) {
     pops.length = 0;
     next = 0; score = combo = maxCombo = perfect = good = miss = 0;
     const lanes = el('div', { className: 'jz-lanes' }, KEYS.map((_k, i) => {
-      const b = el('button', { className: 'jz-lane-btn', text: ARROWS[i], attrs: { 'aria-label': `Lane ${i + 1}` } });
+      const b = el('button', { className: 'jz-lane-btn', attrs: { 'aria-label': `Lane ${i + 1}` } });
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); press(i); });
       return b;
     }));
-    card.replaceChildren(
+    show(
       el('div', { className: 'jz-top' }, [scoreEl, crowdEl, comboEl]),
       el('div', { className: 'jz-stage' + (sunset ? ' encore' : '') }, [
         el('div', { className: 'bandstand', html: '<img src="sprites/npc_piano_guy.png" alt=""><span>🎩</span>' }),
         canvas, judgeEl, lanes,
       ]),
     );
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const r = canvas.getBoundingClientRect();
-    canvas.width = r.width * dpr;
-    canvas.height = r.height * dpr;
-    ctx2d = canvas.getContext('2d')!;
-    ctx2d.scale(dpr, dpr);
+    card.classList.add('jz-playing');
+    card.parentElement?.classList.add('jz-playing');
+    fitCanvas();
     band?.close();
     band = new Band();
     if (song.recording && !rehearsal) {
@@ -669,7 +695,26 @@ export function openJazzHands(onDone: () => void) {
     raf = requestAnimationFrame(frame);
   };
 
-  const songTime = () => (band ? band.ctx.currentTime - t0 : 0);
+  /** Seconds between scheduling a sound and hearing it: the output delay the browser reports
+   *  (large on Bluetooth headphones), plus the player's own nudge. */
+  const heardLag = () => {
+    const ctx = band?.ctx;
+    const device = ctx ? (ctx.outputLatency || 0) + (ctx.baseLatency || 0) : 0;
+    return device + (save.settings.rhythmOffset ?? 0) / 1000;
+  };
+  /** Song time as the player hears it. Notes are drawn and judged against this. */
+  const songTime = () => (band ? band.ctx.currentTime - t0 - heardLag() : 0);
+
+  const fitCanvas = () => {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const r = canvas.getBoundingClientRect();
+    canvas.width = Math.max(1, Math.round(r.width * dpr));
+    canvas.height = Math.max(1, Math.round(r.height * dpr));
+    ctx2d = canvas.getContext('2d')!;
+    ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  const onResize = () => { if (card.classList.contains('jz-playing')) fitCanvas(); };
+  window.addEventListener('resize', onResize);
 
   const judge = (kind: 'perfect' | 'good' | 'miss', lane: number) => {
     if (kind === 'miss') { miss += 1; combo = 0; }
@@ -736,29 +781,56 @@ export function openJazzHands(onDone: () => void) {
   const draw = (now: number) => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     const lw = w / 4;
-    const hitY = h - 70;
+    // The hit line sits near the bottom of the screen, like a rhythm-game highway.
+    const hitY = h - Math.max(58, Math.min(110, h * 0.12));
+    // Lanes narrow toward the top: depth 0 at the far end, 1 at the hit line.
+    const TOP = 0.42;
+    const sc = (y: number) => TOP + (1 - TOP) * Math.max(0, Math.min(1.2, y / hitY));
+    const lx = (lane: number, y: number) => w / 2 + ((lane + 0.5) * lw - w / 2) * sc(y);
     const c = ctx2d;
     c.clearRect(0, 0, w, h);
-    // lanes
+    // highway
     for (let i = 0; i < 4; i++) {
       const fl = Math.max(0, 1 - (performance.now() - laneFlash[i]) / 160);
-      c.fillStyle = i % 2 ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.07)';
-      c.fillRect(i * lw, 0, lw, h);
-      if (fl > 0) { c.fillStyle = `rgba(185,142,224,${0.35 * fl})`; c.fillRect(i * lw, 0, lw, h); }
+      const x0t = w / 2 + (i * lw - w / 2) * TOP, x1t = w / 2 + ((i + 1) * lw - w / 2) * TOP;
+      const x0b = w / 2 + (i * lw - w / 2) * sc(h), x1b = w / 2 + ((i + 1) * lw - w / 2) * sc(h);
+      c.beginPath();
+      c.moveTo(x0t, 0); c.lineTo(x1t, 0); c.lineTo(x1b, h); c.lineTo(x0b, h); c.closePath();
+      c.fillStyle = i % 2 ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.09)';
+      c.fill();
+      if (fl > 0) { c.fillStyle = `rgba(185,142,224,${0.4 * fl})`; c.fill(); }
     }
     // beat lines (swing grid feel)
     const beatNow = now / BEAT;
     for (let b = Math.floor(beatNow) - 1; !song.recording && b < beatNow + FALL / BEAT + 1; b++) {
       const y = hitY - ((b * BEAT - now) / FALL) * hitY;
       if (y < 0 || y > h) continue;
+      const half = (w / 2) * sc(y);
       c.fillStyle = b % 4 === 0 ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.07)';
-      c.fillRect(0, y, w, b % 4 === 0 ? 2 : 1);
+      c.fillRect(w / 2 - half, y, half * 2, b % 4 === 0 ? 2 : 1);
     }
-    // hit line
+    // hit line and a target pad per lane
     c.fillStyle = '#ffd166';
     c.fillRect(0, hitY - 2, w, 4);
-    // notes
     const colors = ['#8ecae6', '#b98ee0', '#f4a3c4', '#ffd166'];
+    const pad = Math.min(lw * 0.36, 34);
+    for (let i = 0; i < 4; i++) {
+      const x = lx(i, hitY);
+      const fl = Math.max(0, 1 - (performance.now() - laneFlash[i]) / 160);
+      c.beginPath();
+      c.arc(x, hitY, pad * (1 + 0.12 * fl), 0, Math.PI * 2);
+      c.fillStyle = fl > 0 ? colors[i] : 'rgba(46,35,70,0.85)';
+      c.fill();
+      c.lineWidth = 3;
+      c.strokeStyle = colors[i];
+      c.stroke();
+      c.fillStyle = fl > 0 ? '#2e2346' : colors[i];
+      c.font = `700 ${Math.round(pad * 0.8)}px Fredoka Variable, system-ui`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(ARROWS[i], x, hitY + 1);
+    }
+    // notes
     for (let i = Math.max(0, next - 8); i < chart.notes.length; i++) {
       const n = chart.notes[i];
       const dtn = n.t - now;
@@ -766,20 +838,20 @@ export function openJazzHands(onDone: () => void) {
       if (n.hit === 'perfect' || n.hit === 'good') continue;
       const y = hitY - (dtn / FALL) * hitY;
       if (y > h + 20) continue;
-      const x = n.lane * lw + lw / 2;
+      const k = sc(y);
+      const x = lx(n.lane, y);
+      const nw = lw * 0.72 * k, nh = 24 * k;
       c.globalAlpha = n.hit === 'miss' ? 0.25 : 1;
       c.fillStyle = colors[n.lane];
-      roundRect(c, x - lw * 0.36, y - 11, lw * 0.72, 22, 9);
+      roundRect(c, x - nw / 2, y - nh / 2, nw, nh, 10 * k);
       c.fillStyle = 'rgba(0,0,0,0.25)';
-      roundRect(c, x - lw * 0.36, y + 5, lw * 0.72, 6, 3);
+      roundRect(c, x - nw / 2, y + nh / 2 - 6 * k, nw, 6 * k, 3 * k);
       c.fillStyle = '#2e2346';
-      c.font = '700 16px Fredoka Variable, system-ui';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
+      c.font = `700 ${Math.round(17 * k)}px Fredoka Variable, system-ui`;
       c.fillText(ARROWS[n.lane], x, y);
-      c.textBaseline = 'alphabetic';
       c.globalAlpha = 1;
     }
+    c.textBaseline = 'alphabetic';
     // hit pops
     for (let i = pops.length - 1; i >= 0; i--) {
       const p = pops[i];
@@ -789,7 +861,7 @@ export function openJazzHands(onDone: () => void) {
       c.strokeStyle = p.kind === 'perfect' ? `rgba(255,209,102,${1 - age})` : `rgba(255,255,255,${1 - age})`;
       c.lineWidth = 3;
       c.beginPath();
-      c.arc(p.lane * lw + lw / 2, hitY, 14 + age * 26, 0, Math.PI * 2);
+      c.arc(lx(p.lane, hitY), hitY, pad + age * 26, 0, Math.PI * 2);
       c.stroke();
     }
   };
@@ -801,7 +873,7 @@ export function openJazzHands(onDone: () => void) {
     if (rehearsal) {
       rehearsal = false;
       band?.close(); band = null;
-      card.replaceChildren(el('h2', { text: `Practice · ${perfect + good}/${total} notes` }),
+      show(el('h2', { text: `Practice · ${perfect + good}/${total} notes` }),
         el('button', { text: 'Play full song', onClick: start }), el('button', { text: 'Setlist', onClick: intro }));
       return;
     }
@@ -822,7 +894,7 @@ export function openJazzHands(onDone: () => void) {
       C: 'You played the notes. Next time, play the spaces between them.',
       D: 'That was... avant-garde. Very Ornette. The tourists liked it?',
     }[grade];
-    card.replaceChildren(
+    show(
       el('div', { className: 'jz-brief' }, [
         el('img', { className: 'jz-pg', attrs: { src: 'sprites/portrait_piano_guy.png', alt: 'Piano Guy' } }),
         el('div', {}, [el('h2', { html: `Grade <span class="jz-grade g-${grade}">${grade}</span>` }), el('p', { html: `<b>Piano Guy:</b> "${line}"` })]),

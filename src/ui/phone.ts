@@ -1,3 +1,4 @@
+import { myElo, earnedBadges } from '../game/chessRating';
 import { TASKS } from '../content/days';
 import { enrolledCourses, nextMeeting } from '../game/schedule';
 import { PHOTO_SPOTS, photoCount, hasPhoto, polaroidHtml } from '../content/photos';
@@ -177,7 +178,7 @@ export function openPhone(apps: PhoneApps) {
     const best = Object.entries(save.race.best).map(([k, v]) => `<li>${k}: ${v.toFixed(0)}s to spare</li>`).join('') || '<li>No classes made yet</li>';
     page('Stats', el('div', { className: 'phone-body', html: `
       <h4>💵 Wallet</h4><p>$${save.money.toFixed(2)}</p>
-      <h4>♟️ Chess corner ${save.flags.parkChampion ? '🏆 Champion' : ''}</h4><p>${save.chess.wins}W · ${save.chess.losses}L · ${save.chess.draws}D<br>Beaten: ${save.chess.beaten.join(', ') || 'nobody yet'}</p>
+      <h4>♟️ Chess corner ${save.flags.parkChampion ? '🏆 Champion' : ''}</h4><p>Elo ${myElo()}${save.chess.rated ? '' : ' (no rated games yet)'} · ${save.chess.wins}W · ${save.chess.losses}L · ${save.chess.draws}D<br>Badges: ${earnedBadges().map((b) => `${b.icon} ${b.name}`).join(' · ') || 'beat a hustler to earn one'}</p>
       <h4>⏱️ Next Class</h4>${meeting ? `<b>${meeting.weekday} · ${fmtClock(meeting.course.start)} · ${meeting.course.title}</b><ul>${schedule}</ul>` : 'Register in Albert for a weekly schedule.'}<p>${save.race.onTime}/${save.race.runs} on time</p><ul>${best}</ul>
       <h4>🥙 Lunch Rush</h4><p>${save.lunch.served} customers served · best shift $${save.lunch.bestTips.toFixed(2)}</p>
       <h4>🎹 Jazz Hands</h4><p>${save.piano.runs} sets played · best score ${save.piano.bestScore}</p>

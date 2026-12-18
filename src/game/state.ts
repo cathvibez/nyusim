@@ -36,7 +36,8 @@ export interface SaveData {
   friendship: Record<string, number>;
   halalOrders: number;
   usualOrder?: string;
-  chess: { wins: number; losses: number; draws: number; beaten: string[] };
+  /** elo and rated are missing in older saves: chessRating.ts reads them with defaults. */
+  chess: { wins: number; losses: number; draws: number; beaten: string[]; elo?: number; rated?: number };
   race: { attendance?: Record<string, { day: number; grade: string; visits: number }>; best: Record<string, number>; runs: number; onTime: number };
   albert: { schedule?: string[]; bestScore: number; runs: number; bestSchedule: string[] };
   lunch: { runs: number; bestTips: number; served: number };
@@ -80,9 +81,11 @@ export interface Settings {
   reduceFlashing: boolean;
   /** Camera zoom multiplier relative to the screen-size default. */
   zoom: number;
+  /** Jazz Hands timing nudge in ms, on top of the measured audio delay. Positive if you hit late. */
+  rhythmOffset: number;
 }
 
-export const DEFAULT_SETTINGS: Settings = { view: 'classic', textSpeed: 'normal', nameTags: true, hints: true, reduceFlashing: false, zoom: 1 };
+export const DEFAULT_SETTINGS: Settings = { view: 'classic', textSpeed: 'normal', nameTags: true, hints: true, reduceFlashing: false, zoom: 1, rhythmOffset: 0 };
 
 const practice = import.meta.env.DEV && location.pathname.endsWith('/playtest.html');
 const storyPreview = import.meta.env.DEV && new URLSearchParams(location.search).has('story');
@@ -109,7 +112,7 @@ const fresh = (): SaveData => ({
 
 function newStats() {
   return { earned: 0, spent: 0, classes: 0, contacts: Object.keys(save.contacts?.saved ?? {}).length,
-    photos: Object.keys(save.photos ?? {}).length, warning: 0 };
+    photos: Object.keys(save.photos ?? {}).length, warning: 0, tiktokTip: false };
 }
 
 export function dailyStats() { return save.today ??= newStats(); }

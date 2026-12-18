@@ -15,7 +15,11 @@ export class RaceController {
   }
 
   start() {
-    this.scene.runModal((done) => openClassDash(done));
+    this.scene.runModal((done) => openClassDash((arrivedAt) => {
+      // you leave class at its door; the dash already moved the clock to when class ends
+      if (arrivedAt) this.scene.arriveAtClass(arrivedAt);
+      done();
+    }));
   }
 
   spend(_sec: number) {}

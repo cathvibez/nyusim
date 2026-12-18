@@ -351,6 +351,25 @@ test('midnight waits for the player and carries a legacy wallet and pass into mo
   assert.equal(save.reminders[0].pinged, true);
 });
 
+test('after a class dash you arrive at that class building, even one just off the map', async t => {
+  const page = await newPage(t);
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page);
+  const arrive = (place) => page.evaluate(place => {
+    const world = window.__game.scene.keys.world;
+    world.arriveAtClass(place);
+    return [world.player.x, world.player.y];
+  }, place);
+  const start = await page.evaluate(() => [window.__game.scene.keys.world.player.x, window.__game.scene.keys.world.player.y]);
+  await arrive('Silver');
+  await page.locator('.hud-prompt').filter({ hasText: /Enter Silver/ }).waitFor();
+  // Warren Weaver Hall is east of the map: you come out on W 4 St's sidewalk at the east edge
+  const [x, y] = await arrive('WWH');
+  assert.ok(x > 540, `expected the east edge, got x=${x}`);
+  assert.ok(Math.hypot(x - start[0], y - start[1]) > 100);
+});
+
 test('a meal charges once at confirmation and Redo Day restores the morning', async t => {
   const page = await newPage(t);
   await page.goto(url + '?free');
@@ -692,4 +711,59 @@ test('reduced motion and a missing waterfront renderer still allow the assignmen
   await page.getByText('Walk free · 50 min').click();
   await page.waitForFunction(() => window.__game.scene.isActive('world'));
   assert.equal(await page.locator('.river-walk, .bk-view').count(), 0);
+});
+
+test('W 4 St turnstiles, benches and columns are solid, and taps route through an aisle', async t => {
+  const page = await newPage(t);
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page);
+  await page.evaluate(() => window.__game.scene.keys.world.hooks.openSubway());
+  await page.locator('.sub-hud').waitFor();
+  await page.evaluate(() => { const s = window.__game.scene.keys.subway; s.unlockTurnstiles('turnstile', 'Paid'); s.walkTarget = null; });
+  const walk = async (x, y, key, ms = 1400) => {
+    await page.evaluate(([x, y]) => { const p = window.__game.scene.keys.subway.player; p.x = x; p.y = y; }, [x, y]);
+    await page.keyboard.down(key);
+    await page.waitForTimeout(ms);
+    await page.keyboard.up(key);
+    return page.evaluate(() => { const p = window.__game.scene.keys.subway.player; return { x: p.x, y: p.y }; });
+  };
+  assert.ok((await walk(12.5, 11.6, 'd')).x < 13.5, 'a turnstile cabinet stops the student');
+  assert.ok((await walk(12.5, 12.62, 'd')).x > 16, 'the aisle below it lets them through');
+  assert.ok((await walk(25.8, 15.5, 'w')).y > 13.6, 'a platform bench stops them');
+  assert.ok((await walk(17, 13.1, 'd')).x < 19.4, 'a column stops them');
+  await page.evaluate(() => { const s = window.__game.scene.keys.subway; s.player.x = 17; s.player.y = 11.6; s.walkTarget = { x: 9, y: 11.6 }; });
+  await page.waitForFunction(() => window.__game.scene.keys.subway.player.x < 10, null, { timeout: 8000 });
+});
+
+test('the player walks through eight frames per direction and rests on the same row', async t => {
+  const page = await newPage(t);
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page);
+  const result = await page.evaluate(() => {
+    const world = window.__game.scene.keys.world;
+    const player = world.player;
+    const frames = [], idle = [];
+    for (const dir of ['south', 'west', 'east', 'north']) {
+      player.dir = dir;
+      player.moving = false;
+      player.update(0);
+      idle.push(Number(player.sprite.frame.name));
+      player.moving = true;
+      for (let i = 0; i < 8; i++) {
+        player.update(i === 0 ? 0.04 : 0.08);
+        frames.push(Number(player.sprite.frame.name));
+      }
+    }
+    return {
+      frames, idle,
+      playerWidth: player.sprite.frame.width,
+      studentWidth: world.textures.get('student_v1').get(0).width,
+    };
+  });
+  assert.deepEqual(result.frames, Array.from({ length: 32 }, (_, i) => i));
+  assert.deepEqual(result.idle, [0, 8, 16, 24]);
+  assert.equal(result.playerWidth, 128);
+  assert.equal(result.studentWidth, 64);
 });
