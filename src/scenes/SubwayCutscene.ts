@@ -358,7 +358,7 @@ export class SubwayCutscene extends Phaser.Scene {
 
     // The Player (your actual violet-hoodie NYU student sprite!) right near the center doors
     addShadow(360, 362, 48);
-    this.student = this.add.sprite(360, 360, 'student', DIR_ROW.south * 4).setOrigin(0.5, 0.95).setScale(1.85);
+    this.student = this.add.sprite(360, 360, 'player_walk', DIR_ROW.south * 8).setOrigin(0.5, 0.95).setScale(1.85 / 2);
     this.carGroup.add(this.student);
   }
 
@@ -619,7 +619,7 @@ export class SubwayCutscene extends Phaser.Scene {
     this.tweens.add({ targets: this.rightDoor, x: 430, duration: 420, ease: 'Cubic.Out' });
 
     // Student turns toward open doorway and steps slightly forward
-    this.student.setFrame(DIR_ROW.north * 4);
+    this.student.setFrame(DIR_ROW.north * 8);
     this.tweens.add({ targets: this.student, y: 344, duration: 360, ease: 'Quad.Out' });
 
     if (this.paTextEl) {

@@ -30,7 +30,10 @@ const STUDENT_VARIANTS: { key: string; hue: number; sat?: number; light?: number
 export const STUDENT_SHEETS = ['student', ...STUDENT_VARIANTS.map((v) => v.key)];
 
 export function preloadSprites(scene: Phaser.Scene) {
-  for (const [key, file] of Object.entries(SHEETS)) scene.load.spritesheet(key, `${BASE}${file}.png`, { frameWidth: WALK_FRAME, frameHeight: WALK_FRAME });
+  for (const [key, file] of Object.entries(SHEETS)) {
+    const size = key === 'player_walk' ? 128 : WALK_FRAME;
+    scene.load.spritesheet(key, `${BASE}${file}.png`, { frameWidth: size, frameHeight: size });
+  }
   for (const k of IMAGES) scene.load.image(k, `${BASE}${k}.png`);
 }
 

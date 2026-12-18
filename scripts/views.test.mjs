@@ -693,3 +693,35 @@ test('reduced motion and a missing waterfront renderer still allow the assignmen
   await page.waitForFunction(() => window.__game.scene.isActive('world'));
   assert.equal(await page.locator('.river-walk, .bk-view').count(), 0);
 });
+
+test('the player walks through eight frames per direction and rests on the same row', async t => {
+  const page = await newPage(t);
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page);
+  const result = await page.evaluate(() => {
+    const world = window.__game.scene.keys.world;
+    const player = world.player;
+    const frames = [], idle = [];
+    for (const dir of ['south', 'west', 'east', 'north']) {
+      player.dir = dir;
+      player.moving = false;
+      player.update(0);
+      idle.push(Number(player.sprite.frame.name));
+      player.moving = true;
+      for (let i = 0; i < 8; i++) {
+        player.update(i === 0 ? 0.04 : 0.08);
+        frames.push(Number(player.sprite.frame.name));
+      }
+    }
+    return {
+      frames, idle,
+      playerWidth: player.sprite.frame.width,
+      studentWidth: world.textures.get('student_v1').get(0).width,
+    };
+  });
+  assert.deepEqual(result.frames, Array.from({ length: 32 }, (_, i) => i));
+  assert.deepEqual(result.idle, [0, 8, 16, 24]);
+  assert.equal(result.playerWidth, 128);
+  assert.equal(result.studentWidth, 64);
+});
