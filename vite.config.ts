@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { execSync } from 'node:child_process';
 import { defineConfig, type Plugin } from 'vite';
 import { STARTUP_SPRITE_FILES } from './src/world/spriteFiles';
 
@@ -13,9 +14,28 @@ const preloadSprites = (): Plugin => ({
   },
 });
 
+/** Which commit this is: from the host's environment, or git when building locally. */
+function commit() {
+  const env = process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA;
+  if (env) return env.slice(0, 7);
+  try { return execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); }
+  catch { return 'dev'; }
+}
+const build = { sha: commit(), built: new Date().toISOString() };
+
+/** version.json beside index.html: open games fetch it to notice a newer deploy. */
+const versionFile = (): Plugin => ({
+  name: 'version-file',
+  apply: 'build',
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify(build) });
+  },
+});
+
 export default defineConfig({
   base: './',
-  plugins: [preloadSprites()],
+  define: { __BUILD__: JSON.stringify(build) },
+  plugins: [preloadSprites(), versionFile()],
   build: {
     chunkSizeWarningLimit: 2000,
     rollupOptions: {
