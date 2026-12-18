@@ -16,6 +16,7 @@ export const BREEDS: Breed[] = [
 ];
 
 const NUTS = 8;
+const FLIGHT_MS = 540;
 
 function rollBreed(): Breed {
   let r = Math.random() * BREEDS.reduce((a, b) => a + b.weight, 0);
@@ -72,8 +73,8 @@ export function openSquirrelWhisperer(done: () => void) {
     [el('img', { attrs:{ src:'sprites/item_peanut.png', alt:'' } })]);
   const dots = Array.from({length:12}, () => el('i'));
   field.append(...dots, sq, peanut);
-  let aim = .5, pointer = -1, origin = 0, flight = 0, destination = .5;
-  let target = .5, startAt = 0;
+  let aim = .5, pointer = -1, origin = 0, flight = 0;
+  let startAt = 0, pace = 1, tolerance = 0;
   const position = (node: HTMLElement, x: number, y: number) => {
     node.style.left = x * 100 + '%';
     node.style.top = y * 100 + '%';
@@ -91,12 +92,15 @@ export function openSquirrelWhisperer(done: () => void) {
     startAt = performance.now();
     breed = rollBreed();
     if (nuts === NUTS && (save.squirrel.dex.length === BREEDS.length)) breed = BREEDS[5];
+    const difficulty = (NUTS - nuts) / (NUTS - 1);
+    pace = breed.speed * (1.65 + .85 * difficulty);
+    tolerance = breed.zone * (.4 - .1 * difficulty);
     center = .28 + Math.random() * .44;
     sq.className = 'sq-critter';
     sq.style.filter = breed.filter;
     sq.style.setProperty('--s', String(breed.scale));
     head.replaceChildren(el('b', { text: breed.name }), el('span', { text: `🥜 × ${nuts} · ${tamed} friends` }));
-    msg.textContent = 'Tap the lawn or pull back and release.';
+    msg.textContent = 'Aim ahead. Tap or pull back to throw.';
     field.classList.remove('flying');
     peanut.hidden = false;
     preview();
@@ -110,15 +114,17 @@ export function openSquirrelWhisperer(done: () => void) {
     window.addEventListener('keydown', onKey);
     loop();
   }
+  function squirrelAt(now: number) {
+    return center + .18 * Math.sin((now - startAt) * pace / 1000);
+  }
   function loop() {
     const now = performance.now();
+    // Sample at impact even when a slow frame skips past the end of the flight.
+    if (!peanut.hidden) position(sq, squirrelAt(locked ? Math.min(now, flight + FLIGHT_MS) : now), .44);
     if (!locked) {
-      const t = (now-startAt)/1000;
-      target = center + .14 * Math.sin(t * breed.speed * 1.65);
-      position(sq, target, .44);
       if (pointer < 0) arc(peanut,0);
-    } else {
-      const f = Math.min(1,(now-flight)/540);
+    } else if (!peanut.hidden) {
+      const f = Math.min(1,(now-flight)/FLIGHT_MS);
       arc(peanut,f);
       if (f === 1) resolve();
     }
@@ -153,14 +159,14 @@ export function openSquirrelWhisperer(done: () => void) {
     locked = true;
     field.classList.add('flying');
     flight = performance.now();
-    destination = target;
     nuts--;
   }
   function resolve() {
     if (peanut.hidden) return;
     peanut.hidden = true;
+    const destination = squirrelAt(flight + FLIGHT_MS);
     const off = Math.abs(aim-destination);
-    const hit = off <= breed.zone/2;
+    const hit = off <= tolerance;
     if (hit) {
       tamed++;
       earned += breed.reward;

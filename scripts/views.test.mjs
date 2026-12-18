@@ -520,6 +520,23 @@ test('a confirmed judging call survives quitting and reloading without charging 
   assert.equal((await read()).money, after.money);
 });
 
+test('grove squirrels keep moving during a peanut throw', async t => {
+  const page = await newPage(t);
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page);
+  await page.evaluate(() => window.__game.scene.keys.world.hooks.openSquirrelWhisperer());
+  await page.getByText(/Grab the peanuts/).click();
+  const squirrel = page.locator('.sq-critter');
+  const start = await squirrel.evaluate(e => e.style.left);
+  await page.keyboard.press('Space');
+  await page.waitForFunction(x => {
+    const critter = document.querySelector('.sq-critter');
+    return document.querySelector('.sq-grove.flying .sq-peanut:not([hidden])') && critter.style.left !== x;
+  }, start, { timeout: 1000 });
+  await page.waitForSelector('.sq-peanut[hidden]', { state: 'attached' });
+});
+
 test('narrow screens keep Albert actions visible and free chess preserves the wallet', async t => {
   const page = await newPage(t, { viewport: { width: 375, height: 667 }, hasTouch: true });
   await page.goto(url + '?view=2.5d');
