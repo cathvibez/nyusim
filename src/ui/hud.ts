@@ -1,4 +1,5 @@
 // Heads-up display: clock, money, stamina, objective, action button, phone, joystick.
+import { onFlagsChange } from '../game/flags';
 import { el, uiRoot, isTouch } from './dom';
 import { nextGoal, todoLeft, daysOn } from '../game/days';
 import { save, session, on, fmtDayClock, persist, viewUnlocked, type WorldView } from '../game/state';
@@ -35,6 +36,7 @@ export class Hud {
   private viewSwitch = el('div', { className: 'view-switch', attrs: { role: 'group', 'aria-label': 'Park view' } });
 
   constructor(cb: HudCallbacks) {
+    onFlagsChange(() => this.refreshTodo());
     const top = el('div', { className: 'hud-top' }, [
       el('div', { className: 'hud-pill' }, [this.clockEl, this.moneyEl]),
       el('div', { className: 'stamina-row' }, [el('div', { className: 'stamina' }, [this.staminaFill]), this.buffIcon]),

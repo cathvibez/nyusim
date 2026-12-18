@@ -221,6 +221,30 @@ test('Day 1 stays in Classic with the view switch hidden until the player sleeps
   await ready(page, 'perspective');
 });
 
+test('turning off day1-classic-only shows the 2.5D switch on Day 1, from Vercel Flags or a tester link', async t => {
+  const page = await newPage(t);
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('nyusim.save.v1')) localStorage.setItem('nyusim.save.v1', JSON.stringify({
+      seenIntro: true, day: 1, mapV: 2, money: 40,
+    }));
+  });
+  // The flag service answers after the game has started: the switch appears without a reload.
+  await page.route('**/api/flags', route => route.fulfill({ json: { 'day1-classic-only': false } }));
+  await page.goto(url);
+  await ready(page, 'classic');
+  await page.locator('.view-switch').waitFor({ state: 'visible' });
+  // The last answer is remembered, so the next load starts unlocked even before the service replies.
+  await page.unroute('**/api/flags');
+  await page.route('**/api/flags', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
+  await page.goto(url);
+  await ready(page, 'classic');
+  assert.ok(await page.locator('.view-switch').isVisible());
+  // A tester link wins over the service.
+  await page.goto(url + '?flag=day1-classic-only:on');
+  await ready(page, 'classic');
+  assert.equal(await page.locator('.view-switch').isVisible(), false);
+});
+
 test('a stalled renderer can be skipped without a late switch or a lost URL flag', async t => {
   const page = await newPage(t);
   let resume;

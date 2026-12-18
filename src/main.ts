@@ -12,6 +12,9 @@ import { el, modal } from './ui/dom';
 import { ATTRIBUTION } from './world/mapData';
 import { initialView } from './world/worldView';
 import { watchForUpdates } from './ui/updates';
+import { refreshFlags } from './game/flags';
+
+void refreshFlags();
 
 const cover = document.getElementById('loading')!;
 const status = document.getElementById('loading-status')!;
