@@ -507,6 +507,7 @@ test('narrow screens keep Albert actions visible and free chess preserves the wa
   await ready(page, 'perspective');
   await enter(page);
   await page.evaluate(() => window.__game.scene.keys.world.hooks.openAlbert());
+  await page.locator(".bobst-launch").tap();
   await page.getByText('Add to cart').first().tap();
   assert.ok(await page.locator('.alb-main').evaluate(e => e.scrollWidth <= e.clientWidth));
   await page.locator('.alb-x').tap();
