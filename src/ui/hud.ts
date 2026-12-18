@@ -24,7 +24,7 @@ export class Hud {
   private objective = el('div', { className: 'hud-objective hidden' });
   private waitBtn: HTMLButtonElement;
   private actionBtn: HTMLButtonElement;
-  private prompt = el('div', { className: 'hud-prompt hidden' });
+  private prompt: HTMLButtonElement;
   readonly stick = { x: 0, y: 0 };
   private campus = '';
   private looking = false;
@@ -68,6 +68,7 @@ export class Hud {
       const pin = nextGoal()?.pin;
       if (pin && !session.busy) cb.onGoal(pin);
     };
+    this.prompt = el('button', { className: 'hud-prompt hidden', onClick: cb.onAction });
     this.actionBtn = el('button', { className: 'action-btn hidden', text: 'E', onClick: cb.onAction });
     const pauseBtn = el('button', { className: 'hud-btn small pause-btn', html: '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><rect x="4" y="3" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="12" y="3" width="4" height="14" rx="1.2" fill="currentColor"/></svg>', attrs: { 'aria-label': 'Pause (Esc)', title: 'Pause (Esc)' }, onClick: cb.onPause });
     const mapBtn = el('button', { className: 'hud-btn map-btn', html: '<i class="hud-ico" aria-hidden="true">🗺️</i><span>Map</span>', attrs: { 'aria-label': 'Map and travel (M)', title: 'Map and travel (M)' }, onClick: cb.onMap });

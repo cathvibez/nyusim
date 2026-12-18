@@ -1510,7 +1510,7 @@ export class SubwayScene extends Phaser.Scene {
     });
     const rightRow = el('div', { className: 'sub-hud-right' }, [this.trainsBtn, exitBtn]);
 
-    this.promptEl = el('div', { className: 'sub-hud-prompt hidden' });
+    this.promptEl = el('button', { className: 'sub-hud-prompt hidden', onClick: () => this.interact() });
     this.actionBtn = el('button', {
       className: 'sub-hud-action hidden',
       text: isTouch() ? '🚇' : 'E',

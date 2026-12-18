@@ -134,7 +134,7 @@ test('W 4 St accepts both ends of the steps on touch and releases the prompt at 
     const [x, z] = w.anchors().subway;
     w.teleportPlayer([x + side * 2.8, z + depth]);
   }, [side, depth]);
-  const door = page.getByRole('button', { name: 'Enter W 4 St station' });
+  const door = page.locator('button.hud-prompt').filter({ hasText: 'Enter W 4 St station' });
   await approach(-1, 3);
   await door.waitFor();
   await approach(-1, 6);
@@ -240,6 +240,11 @@ test('a stalled renderer can be skipped without a late switch or a lost URL flag
   }
   await enter(page);
   await ready(page, 'classic');
+  // The dayretry preview opens Jess's Welcome Week conversation before the HUD.
+  const welcome = page.getByRole('dialog', { name: /Jess/ });
+  await welcome.locator('.dlg-next').click();
+  await welcome.locator('.dlg-next').click();
+  await welcome.waitFor({ state: 'hidden' });
   await page.locator('[data-view=perspective]').click();
   await ready(page, 'perspective');
 });
@@ -806,11 +811,14 @@ test('speaker cards stay consistent across conversations and mini-games on touch
     const { x, y } = w.npcs.find(n => n.def.id === 'halal').ch;
     w.teleportPlayer([x, y]);
   });
-  await page.locator('.action-btn').tap();
+  await page.locator('button.hud-prompt').filter({ hasText: 'Sami' }).tap();
+  const portrait = page.locator('.dlg-stage img');
+  await portrait.waitFor();
+  assert.ok(await portrait.evaluate(img => img.naturalWidth > 0 && img.height >= innerHeight * .29));
   const speaker = page.locator('.speech-card:visible');
   const check = async name => {
     await speaker.locator('.dlg-name').filter({ hasText: name }).waitFor();
-    assert.ok(await speaker.evaluate(e => e.scrollWidth <= e.clientWidth && !!e.querySelector('.portrait') &&
+    assert.ok(await speaker.evaluate(e => e.scrollWidth <= e.clientWidth && !!(e.closest('.dialogue') || e).querySelector('.portrait') &&
       !!e.querySelector('.dlg-text')?.textContent));
     return speaker.locator('.dlg-name').evaluate(e => getComputedStyle(e).backgroundColor);
   };

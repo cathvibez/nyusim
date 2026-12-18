@@ -7,6 +7,7 @@ export interface Speaker {
   name: string;
   color: string; // portrait accent
   emoji?: string; // tiny portrait glyph
+  compact?: boolean; // keep objects and player thoughts inline
   portrait?: string; // pixel-art portrait image URL
 }
 
@@ -35,7 +36,14 @@ export function say(speaker: Speaker, text: string, choices: Choice[] = []): Pro
   b.setAttribute('aria-label', speaker.name);
   const textEl = el('span');
   const choiceWrap = el('div', { className: 'dlg-choices' });
-  b.replaceChildren(speechCard(speaker, textEl), choiceWrap);
+  const stage = speaker.portrait && !speaker.compact ? el('div', { className: 'dlg-stage' }) : undefined;
+  const line = speechCard(speaker, textEl, undefined, stage);
+  b.classList.toggle('spotlight', !!stage);
+  if (stage) {
+    b.replaceChildren(stage, el('div', { className: 'dlg-panel' }, [line, choiceWrap]));
+  } else {
+    b.replaceChildren(line, choiceWrap);
+  }
   b.scrollTop = 0;
   b.focus({ preventScroll: true });
 
@@ -69,12 +77,18 @@ export function say(speaker: Speaker, text: string, choices: Choice[] = []): Pro
       });
     };
 
+    // Reserve space so the portrait stays put when the replies become available.
+    if (stage) {
+      choiceWrap.style.visibility = 'hidden';
+      renderChoices();
+    }
     const finishTyping = () => {
       if (!typing) return;
       typing = false;
       clearInterval(tick);
       textEl.textContent = text;
-      renderChoices();
+      if (stage) choiceWrap.style.visibility = '';
+      else renderChoices();
     };
 
     const speed = save.settings.textSpeed;

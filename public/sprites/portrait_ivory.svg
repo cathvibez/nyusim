@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 60" width="48" height="60" shape-rendering="crispEdges">
+  <!-- Prof. Ivory · silver waves, half-rim glasses and a piano-key scarf -->
+  <path fill="#2e2a3a" d="M1 60V49h2v-4h3v-3H4v-9H2V18h2v-6h3V8h4V5h6V2h13v2h5v3h4v4h3v6h2v12h-2v6h2v8h-3v3h4v4h2v10Z"/>
+  <path fill="#918da0" d="M6 42v-9H4V17h3v-5h3V8h6V5h15v2h6v5h3v6h2v9h-2v8h2v7h-5v-3h-3v-7H14v10Z"/>
+  <path fill="#e0dce1" d="M5 30V18h2v-5h3V9h4V7h5V4h10v2h4v3h4v4h3v7h-5v-4h-5v-5h-2v6h-5v4h-6v3h-6v9H8v-6H7v3ZM7 36h2v-3h3v7H7Zm30-5h2v6h2v4h-3Z"/>
+  <path fill="#fff9ed" d="M8 21v-6h3v-4h5V9h4V7h7v2h-5v2h-4v2h-4v4h-3v4Zm8-2v-3h5v-3h4v2h-2v3h-4v1Zm17-8h3v4h-3Z"/>
+  <path fill="#a75939" d="M12 26h5v-4h6v-3h4v-4h3v3h4v3h4v10h-2v5h-4v3h-4v5h-9v-8h-3v-4h-4Z"/>
+  <path fill="#e7a363" d="M18 24h5v-3h5v-4h2v3h3v2h4v9h-2v4h-4v2h-7v-2h-4v-3h-2Zm-5 3h2v3h-2Z"/>
+  <path fill="#ffca86" d="M19 24h5v-2h4v3h-9Zm2 6h5v2h-5Zm8-1h2v2h-2Z"/>
+  <path fill="#372634" d="M19 24v-2h6v2Zm13-1v-2h4v2Zm-18 3h5v-1h7v2h5v-2h6v1h3v1h-2v3h-1v1h-5v-1h-1v-2h-4v2h-1v1h-7v-1h-1v-3h-4Zm10 7h7v1h-2v1h-4v-1h-1Z"/>
+  <path fill="#fff4da" d="M19 27h3v2h2v-2h2v3h-7Zm13 0h1v2h2v-2h2v3h-5ZM13 32h3v3h-3Z"/>
+  <path fill="#48345f" d="M3 60V50h2v-4h5v-3h5v-3h4v3h9v-3h5v3h5v3h5v4h2v10Z"/>
+  <path fill="#74549a" d="M4 60V50h3v-3h5v4H9v9Zm9 0V47h4v5h4v8Zm17 0V46h5v4h3v10Z"/>
+  <path fill="#f9e8ce" d="M15 40h4v4h3v5h5v-5h2v-4h4v6h-2v6h-3v8h-7V50h-3v-5h-3Z"/>
+  <path fill="#292439" d="M21 51h4v2h-4Zm0 4h4v2h-4Z"/>
+  <path fill="#e5aa45" d="M23 46h4v4h-4Z"/>
+</svg>

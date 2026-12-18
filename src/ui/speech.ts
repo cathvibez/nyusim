@@ -3,7 +3,7 @@ import { el, uiRoot } from './dom';
 
 /** One layout for a conversation, a live instruction or a character's reaction.
  * Callers own the message node so typing and live updates don't rebuild the card. */
-export function speechCard(speaker: Speaker, message: HTMLElement, detail?: HTMLElement) {
+export function speechCard(speaker: Speaker, message: HTMLElement, detail?: HTMLElement, stage?: HTMLElement) {
   const portrait = el('span', { className: 'portrait', attrs: { 'aria-hidden': 'true' } });
   portrait.style.backgroundColor = speaker.color;
   if (speaker.portrait) portrait.append(el('img', { className: 'portrait-img', attrs: { src: speaker.portrait, alt: '' } }));
@@ -13,7 +13,8 @@ export function speechCard(speaker: Speaker, message: HTMLElement, detail?: HTML
   message.classList.add('dlg-text');
   const body = el('span', { className: 'dlg-body' }, [name, message]);
   if (detail) body.append(detail);
-  return el('span', { className: 'speech-card' }, [portrait, body]);
+  stage?.append(portrait);
+  return el('span', { className: 'speech-card' }, stage ? [body] : [portrait, body]);
 }
 
 /** Rich text is restricted to authored game scripts. */

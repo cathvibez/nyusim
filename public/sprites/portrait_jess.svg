@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 60" width="48" height="60" shape-rendering="crispEdges">
+  <!-- Jess · curls, gold hoops and a Welcome Week lanyard -->
+  <path fill="#241b2b" d="M2 60V49h2v-4H2v-7H0v-8h2v-6H1v-8h2v-5h4V7h4V4h6V2h9V1h7v2h5v4h4v5h3v7h-1v6h2v6h-1v5h3v8h-2v5h2v11Z"/>
+  <path fill="#472b2b" d="M3 30h2V20H3v-4h3v-5h3V8h4V6h6V4h7v5h-5v4h-5v4h-3v8H9v7H6v4H3Zm29-18h-4V5h5v1h4v4h3v4h3v6h-4v-3h-4v-2h-3Zm7 18h4v7h2v5h-4v-5h-2ZM5 39h5v5H5Z"/>
+  <path fill="#724336" d="M6 15h3v-4h5V9h4v3h-4v2h-4v4H6Zm14-9h4v2h-4Zm14 3h3v3h-3Z"/>
+  <path fill="#82402d" d="M11 26h4v-7h6v-4h4v-4h4v4h5v3h4v13h-2v5h-3v3h-5v4h-9v-7h-4v-4h-4Z"/>
+  <path fill="#bc6943" d="M16 21h6v-4h4v-3h3v3h4v2h4v11h-2v5h-3v2h-5v1h-4v-2h-4v-3h-3Zm-6 5h3v5h-2v-2h-1Z"/>
+  <path fill="#df8e5a" d="M17 22h6v-4h4v-2h1v2h4v3H22v4h-5Zm1 7h6v2h-6Zm12 0h2v2h-2Z"/>
+  <path fill="#291c29" d="M17 23v-2h6v1h2v1Zm14 0v-2h5v2Zm-14 2h8v4h-6v-2h-2Zm14 0h6v2h-1v2h-5Z"/>
+  <path fill="#fff9e4" d="M19 27h2v2h-2Zm3-1h1v1h-1Zm9 1h1v2h-1Zm2-1h1v1h-1ZM24 32h7v1h-1v1h-5v-1h-1Z"/>
+  <path fill="#ffcc68" d="M10 31h2v3h-1v3h3v-3h-1v-2h2v6H9v-5h1Zm27 0h2v5h-2Z"/>
+  <path fill="#562391" d="M4 60V49h3v-4h6v-4h5v-2h2v3h8v-3h5v3h6v3h4v4h3v11Z"/>
+  <path fill="#953aeb" d="M5 60V49h3v-3h5v4h-2v10Zm10 0V48h-2v-5h4v2h5v3h8v-4h5v7h3v9Z"/>
+  <path fill="#cf86ff" d="M7 49h3v-2h3v2h-2v2H7Zm8-6h3v2h-3Z"/>
+  <path fill="#fff8dc" d="M16 41h3v5h2v5h2v4h4v-5h2v-5h2v-4h2v6h-2v5h-2v4h2v4H20v-4h1v-4h-2v-5h-3Z"/>
+  <path fill="#e59b32" d="M22 55h6v2h-6Z"/>
+</svg>

@@ -160,3 +160,72 @@
 @media (max-width: 400px) {
   .set-row, .set-danger { flex-wrap: wrap; gap: 8px; }
 }
+
+/* RPG conversations share the card styling, with the speaker outside the frame. */
+#ui:has(.spotlight:not(.hidden)) :is(.hud-top, .hud-right, .controls-hint, .bench-wait) { visibility: hidden; }
+.dialogue.spotlight {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  padding: calc(16px + var(--safe-t)) calc(18px + var(--safe-r)) calc(24px + var(--safe-b)) calc(18px + var(--safe-l));
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: linear-gradient(#23183144, #25153680 60%, #20132dcc);
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  overflow: hidden;
+}
+.dlg-stage {
+  width: min(35vw, 57vh);
+  height: min(51vw, 76vh);
+  margin-right: -2vw;
+}
+.dlg-stage .portrait {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: transparent !important;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  filter: drop-shadow(4px 5px 0 #24142f66);
+}
+.dlg-panel {
+  position: relative;
+  width: min(610px, 61vw);
+  max-height: 100%;
+  padding: 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--cream);
+  border: var(--talk-border);
+  border-radius: var(--talk-radius);
+  box-shadow: var(--talk-shadow);
+}
+.dlg-panel > .speech-card { border: none; box-shadow: none; margin: 0; padding: 0; }
+.dlg-panel .dlg-name { font-size: 18px; padding: 5px 14px; }
+.dlg-panel .dlg-text { font-size: 18px; margin-top: 10px; }
+@media (max-width: 800px), (max-height: 500px) {
+  .dlg-panel { padding: 12px; }
+  .dlg-panel .dlg-name, .dlg-panel .dlg-text { font-size: 15px; }
+  .dlg-panel .dlg-text { margin-top: 6px; }
+}
+@media (max-aspect-ratio: 4/5), (max-width: 540px) and (orientation: portrait) {
+  .dialogue.spotlight { flex-direction: column; justify-content: flex-end; align-items: center; }
+  .dlg-stage { flex: 0 0 34%; width: 100%; margin: 0 0 -4px; min-height: 0; }
+  .dlg-panel { width: min(100%, 580px); min-height: 0; }
+}
+@media (max-height: 420px) and (orientation: landscape) {
+  .dialogue.spotlight { padding-block: calc(8px + var(--safe-t)) calc(14px + var(--safe-b)); }
+  .dlg-panel .dlg-choices { gap: 5px; }
+  .dlg-panel .dlg-choice { font-size: 14px; gap: 5px; }
+}
+@media (max-height: 700px) and (orientation: portrait), (max-height: 340px) {
+  .dialogue.spotlight { padding-block: calc(8px + var(--safe-t)) calc(12px + var(--safe-b)); }
+  .dlg-panel { padding: 8px 10px; }
+  .dlg-panel .dlg-choices:not(:empty) { margin-top: 6px; gap: 4px; }
+  .dlg-panel .dlg-choice { padding-block: 5px; }
+}
