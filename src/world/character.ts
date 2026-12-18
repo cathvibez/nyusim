@@ -132,6 +132,7 @@ export class Character {
   bubble?: Phaser.GameObjects.Text;
   private bubbleTimer?: Phaser.Time.TimerEvent;
   private animT = 0;
+  private sheetCols = 4;
   private contentH: number;
   moving = false;
   seated = false;
@@ -144,7 +145,10 @@ export class Character {
     this.shadow = scene.add.ellipse(0, 0, 0.9 * CHAR_SCALE * S, 0.32 * CHAR_SCALE * S, 0x000000, 0.22);
     if (art?.kind === 'sheet') {
       this.sprite = scene.add.sprite(0, 0, art.key, 0).setOrigin(0.5, SHEET_PIVOT_Y);
-      this.sprite.setScale(h / SHEET_CONTENT_H);
+      const frame = this.sprite.frame;
+      this.sheetCols = frame.source.width / frame.width;
+      // The player has 114 visible pixels in a 128px cell. NPCs keep their 64px cells.
+      this.sprite.setScale(h / (art.key === 'player_walk' ? 114 : SHEET_CONTENT_H));
       this.contentH = h;
     } else if (art?.kind === 'image') {
       this.sprite = scene.add.sprite(0, 0, art.key).setOrigin(0.5, 1);
@@ -181,8 +185,9 @@ export class Character {
     if (this.moving) this.animT += dt;
     else this.animT = 0;
     if (this.art?.kind === 'sheet') {
-      const col = this.moving ? Math.floor(this.animT / 0.13) % 4 : 0;
-      this.sprite.setFrame(DIR_ROW[this.dir] * 4 + col);
+      const frameDuration = this.sheetCols === 8 ? 0.08 : 0.13;
+      const col = this.moving ? Math.floor(this.animT / frameDuration) % this.sheetCols : 0;
+      this.sprite.setFrame(DIR_ROW[this.dir] * this.sheetCols + col);
     } else if (this.art?.kind === 'image') {
       this.sprite.setFlipX(this.facing < 0);
     } else {

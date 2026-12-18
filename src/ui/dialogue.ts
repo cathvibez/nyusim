@@ -21,7 +21,12 @@ function ensureBox() {
 
 const isAdvanceKey = (e: KeyboardEvent) => e.key === ' ' || e.key === 'Enter' || e.key.toLowerCase() === 'e';
 
-export function say(speaker: Speaker, text: string, choices: string[] = []): Promise<number> {
+/** A choice, or one the player already finished: shown greyed with a ✓ and not selectable. */
+export type Choice = string | { text: string; done?: boolean };
+const choiceText = (c: Choice) => (typeof c === 'string' ? c : c.text);
+const choiceDone = (c: Choice) => typeof c !== 'string' && !!c.done;
+
+export function say(speaker: Speaker, text: string, choices: Choice[] = []): Promise<number> {
   const b = ensureBox();
   session.busy = true;
   b.innerHTML = '';
@@ -53,9 +58,15 @@ export function say(speaker: Speaker, text: string, choices: string[] = []): Pro
         choiceWrap.append(el('button', { className: 'dlg-next', text: 'Continue ▸', onClick: (e) => { e.stopPropagation(); pick(0); } }));
         return;
       }
-      choices.forEach((c, idx) =>
-        choiceWrap.append(el('button', { className: 'dlg-choice', text: `${idx + 1}. ${c}`, onClick: (e) => { e.stopPropagation(); pick(idx); } })),
-      );
+      choices.forEach((c, idx) => {
+        const done = choiceDone(c);
+        choiceWrap.append(el('button', {
+          className: `dlg-choice${done ? ' done' : ''}`,
+          text: done ? `✓ ${choiceText(c)}` : `${idx + 1}. ${choiceText(c)}`,
+          attrs: done ? { disabled: '', 'aria-label': `${choiceText(c)} (done)` } : {},
+          onClick: (e) => { e.stopPropagation(); if (!done) pick(idx); },
+        }));
+      });
     };
 
     const finishTyping = () => {
@@ -87,7 +98,7 @@ export function say(speaker: Speaker, text: string, choices: string[] = []): Pro
       }
       if (!choices.length && isAdvanceKey(e)) pick(0);
       const n = parseInt(e.key, 10);
-      if (choices.length && n >= 1 && n <= choices.length) pick(n - 1);
+      if (choices.length && n >= 1 && n <= choices.length && !choiceDone(choices[n - 1])) pick(n - 1);
     };
     // Defer so the key press that opened the dialogue doesn't also advance it.
     setTimeout(() => !done && window.addEventListener('keydown', onKey), 50);

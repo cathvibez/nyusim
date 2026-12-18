@@ -33,7 +33,7 @@ type ObKind = 'tourist' | 'tiktok' | 'pigeons' | 'bike' | 'steam' | 'coffee' | '
 interface Ob { kind: ObKind; d: number; lane: number; x?: number; vx?: number; hit?: boolean; t?: number }
 
 const SPRITES = {
-  player: 'sprites/student_walk.png',
+  player: 'sprites/player_walk_2x.png',
   brayden: 'sprites/npc_brayden.png',
   pigeon: 'sprites/critter_pigeon.png',
   coffee: 'sprites/item_iced_coffee.png',
@@ -89,7 +89,8 @@ function buildCourse(): Ob[] {
   return obs;
 }
 
-export function openClassDash(onDone: () => void) {
+/** onDone gets the place you ran to (a CLASS_PLACES key) when you finished the run, so the world can put you there. */
+export function openClassDash(onDone: (arrivedAt?: string) => void) {
   const meeting = nextMeeting();
   const course = meeting?.offset === 0 ? meeting.course : undefined;
   const building = course?.room.split(' ')[0] ?? '';
@@ -106,6 +107,7 @@ export function openClassDash(onDone: () => void) {
   const classStart = course?.start ?? session.clock + allotted / 60;
   const startClock = Math.max(session.clock, classStart - allotted / 60);
   let gameSec = 0; // game seconds elapsed
+  let arrivedAt: string | undefined; // set once the run is finished
 
   let raf = 0;
   let running = false;
@@ -117,7 +119,7 @@ export function openClassDash(onDone: () => void) {
     document.removeEventListener('keyup', onKeyUp);
     closed = true;
     for (const d of disposers.splice(0)) d();
-    onDone();
+    onDone(arrivedAt);
   }, { inPlay: () => inPlay, confirmText: () => 'Skip class? Tap again' });
   let inPlay = false;
   let closed = false;
@@ -383,7 +385,7 @@ export function openClassDash(onDone: () => void) {
       c.beginPath();
       c.ellipse(px, playerY, 16, 6, 0, 0, Math.PI * 2);
       c.fill();
-      const frameCol = stumble > 0 ? 0 : [1, 2, 3, 2][Math.floor(animT / (keys.sprint ? 0.07 : 0.1)) % 4];
+      const frameCol = stumble > 0 ? 0 : Math.floor(animT / (keys.sprint ? 0.055 : 0.075)) % 8;
       const wobble = stumble > 0 ? Math.sin(now / 30) * 4 : 0;
       drawStudent(c, img.player, px + wobble, playerY, 3, frameCol, 1.35);
       if (boost > 0) drawImg(img.puff, px, playerY + 14, 0.5, Math.floor(now / 120) % 2 === 0);
@@ -512,6 +514,7 @@ export function openClassDash(onDone: () => void) {
   const finish = (hits: number) => {
     if (closed) return;
     inPlay = false;
+    arrivedAt = route.short;
     const spare = timeLeft();
     const onTime = spare >= 0;
     if (!course) finishActivity('class');
@@ -547,7 +550,7 @@ export function openClassDash(onDone: () => void) {
       el('p', { className: 'fine', text: onTime ? (hits === 0 ? 'Flawless run bonus +$2.' : 'Fewer collisions and more spare time = more money.') : 'Tip: run in open stretches, save stamina for the end, grab ☕.' }),
       el('div', { className: 'btn-row' }, [
         el('button', { className: 'primary', attrs: bedtime() ? { disabled: '' } : undefined, text: 'Another class', onClick: () => { close(); setTimeout(() => window.dispatchEvent(new CustomEvent('nyusim:race')), 250); } }),
-        el('button', { text: 'Back to the Square', onClick: close }),
+        el('button', { text: `Head out of ${route.short}`, onClick: close }),
       ]),
     );
   };
@@ -598,9 +601,9 @@ function recolorHoodie(sheet: HTMLImageElement, hue: number): HTMLCanvasElement 
   return cv;
 }
 
-/** Draws one 64px frame of the walk sheet (row: 0 south, 3 north), anchored at the feet. */
+/** Draws one frame of the walk sheet (row: 0 south, 3 north), anchored at the feet. */
 function drawStudent(c: CanvasRenderingContext2D, sheet: HTMLImageElement | HTMLCanvasElement, x: number, y: number, row: number, col: number, scale: number) {
   if (!sheet.width) return;
-  const f = 64, s = f * scale;
+  const f = sheet.height / 4, s = 64 * scale;
   c.drawImage(sheet, col * f, row * f, f, f, x - s / 2, y - s * 0.953, s, s);
 }

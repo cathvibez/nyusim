@@ -100,6 +100,8 @@ button { font-family: var(--font); cursor: pointer; }
 .toast.good { background: var(--green); }
 .toast.bad { background: var(--red); }
 .toast.out { opacity: 0; transform: translateX(-20px); }
+.update-chip { position: absolute; left: 50%; bottom: calc(16px + var(--safe-b)); transform: translateX(-50%); z-index: 30; display: flex; gap: 8px; align-items: center; padding: 10px 18px; border: 3px solid var(--ink); border-radius: 999px; background: var(--cream); color: var(--ink); font: inherit; font-weight: 700; box-shadow: 0 4px 0 rgba(46,42,58,.25); cursor: pointer; animation: rise .25s ease-out; }
+.build-label { opacity: .6; font-size: 12px; }
 @keyframes slidein { from { opacity: 0; transform: translateX(-20px); } }
 
 /* ---------------- dialogue */
@@ -114,6 +116,7 @@ button { font-family: var(--font); cursor: pointer; }
 .dlg-choices { display: flex; flex-direction: column; gap: 6px; }
 .dlg-choice, .dlg-next { text-align: left; border: 2px solid var(--line); background: var(--paper); border-radius: 12px; padding: 8px 12px; font-size: 15px; color: var(--ink); }
 .dlg-choice:hover, .dlg-next:hover { border-color: var(--violet); background: var(--violet-soft); }
+.dlg-choice.done, .dlg-choice.done:hover { border-style: dashed; border-color: var(--line); background: transparent; color: #8a8496; cursor: default; }
 .dlg-next { align-self: flex-end; }
 
 /* ---------------- modals */
@@ -190,6 +193,14 @@ button.danger { background: var(--red); color: #fff; border: none; border-radius
 .sq.cap { box-shadow: inset 0 0 0 4px rgba(230, 57, 70, .85); }
 .sq.check { background: radial-gradient(circle, #ff4d4d 20%, transparent 75%) !important; }
 .chess-status { text-align: center; font-family: var(--font); margin-top: 8px; min-height: 1.3em; }
+.chess-elo { font-size: 14px; color: #6b6478; margin-top: 2px; }
+.chess-elo.up { color: var(--green); }
+.chess-elo.down { color: #c0392b; }
+.chess-badge { display: inline-flex; align-items: center; gap: 10px; margin-top: 8px; padding: 6px 14px 6px 8px; border: 3px solid var(--ink); border-radius: 16px; background: #fff3c4; box-shadow: 0 3px 0 var(--ink); text-align: left; animation: chess-badge-pop .45s cubic-bezier(.3,1.6,.5,1); }
+.chess-badge-icon { font-size: 30px; line-height: 1; }
+.chess-badge small { display: block; font-size: 11px; color: #6b6478; text-transform: uppercase; letter-spacing: .05em; }
+@keyframes chess-badge-pop { from { transform: scale(.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .chess-badge { animation: none; } }
 
 /* ---------------- Albert (parody) */
 .albert .modal-card { width: min(1080px, 100%); max-width: 100%; height: min(760px, calc(100vh - 20px)); height: min(760px, calc(100dvh - 20px)); padding: 0; background: #f4f1ea; border-radius: 14px; display: flex; flex-direction: column; font-family: var(--body); overflow: hidden; }
@@ -472,11 +483,25 @@ kbd { font-family: var(--font); font-size: 12.5px; font-weight: 600; background:
 .lr-coin-svg { width: 34px; height: 34px; display: block; }
 .lr-step-pay .lr-coin-svg { width: 34px; height: 34px; }
 
-.lr-change-dish { min-height: 40px; background: #1a202c; border: 1.5px dashed #4a5568; border-radius: 9px; padding: 4px 7px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; cursor: pointer; }
+.lr-change-dish { min-height: 52px; background: #1a202c; border: 1.5px dashed #4a5568; border-radius: 9px; padding: 6px 8px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; }
+/* One stack per denomination: chips overlap upward, the count sits on the right. */
+.lr-stack { position: relative; display: flex; align-items: flex-end; gap: 4px; padding: 0; border: 0; background: none; cursor: pointer; height: calc(28px + var(--n) * 4px); }
+.lr-stack .lr-pile-chip { position: absolute; left: 0; bottom: calc(var(--i) * 4px); }
+.lr-stack.bill { width: 64px; }
+.lr-stack.coin { width: 58px; }
+.lr-stack-count { position: absolute; right: 0; bottom: 0; font-family: var(--font); font-size: 13px; font-weight: 700; color: #ffd166; }
+.lr-stack:hover .lr-pile-chip { filter: brightness(1.08); }
+.lr-till-readout .lr-due b { color: #fff; }
+.lr-till-readout .lr-given.match b { color: #6ef09c; }
+.lr-till-readout .lr-given.over b { color: #ff8a80; }
+.lr-till.match { border-color: #52d681; box-shadow: 0 0 0 3px rgba(82,214,129,.45); }
+.lr-till.match .lr-give-btn.ready { animation: lr-match-pulse .9s ease-in-out infinite; }
+@keyframes lr-match-pulse { 50% { transform: scale(1.08); box-shadow: 0 0 0 4px rgba(82,214,129,.45), 0 2px 0 #1b4332; } }
+@media (prefers-reduced-motion: reduce) { .lr-till.match .lr-give-btn.ready { animation: none; } }
 .lr-till.active .lr-change-dish:hover { border-color: #ffd166; }
 .lr-dish-empty { font-size: 11.5px; color: #8c97aa; font-family: var(--font); margin: 0 auto; }
 .lr-pile-chip { display: inline-grid; place-items: center; font-family: var(--font); font-size: 11px; font-weight: 700; animation: lr-drop .14s ease-out; }
-.lr-pile-chip.bill { background: #b7e4c7; color: #1b4332; border: 1.5px solid #1b4332; border-radius: 4px; padding: 1px 6px; }
+.lr-pile-chip.bill { background: #b7e4c7; color: #1b4332; border: 1.5px solid #1b4332; border-radius: 4px; padding: 1px 6px; min-width: 34px; height: 22px; }
 .lr-pile-chip.coin { width: 26px; height: 26px; border-radius: 50%; background: #dde4ee; color: #2e2a3a; border: 1.5px solid #2e2a3a; font-size: 10px; }
 
 /* Animated pointing-hand guide on the first customer order */
@@ -514,6 +539,14 @@ kbd { font-family: var(--font); font-size: 12.5px; font-weight: 600; background:
 .jz-combo { color: #e76f51; min-width: 56px; text-align: right; }
 .jz-stage { position: relative; height: min(520px, calc(100vh - 150px)); height: min(520px, calc(100dvh - 150px)); background: linear-gradient(#1d1630, #2e2346); border-radius: 16px; overflow: hidden; border: 3px solid var(--ink); touch-action: none; user-select: none; }
 .jz-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* During a song the stage takes the whole screen, with the hit line near the bottom. */
+.modal-backdrop.jazz.jz-playing { padding: 0; }
+.jazz .modal-card.jazz-card.jz-playing { width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; border-radius: 0; border: 0; padding: calc(10px + var(--safe-t, 0px)) 12px 0; display: flex; flex-direction: column; background: #1d1630; color: #fff; }
+.jazz-card.jz-playing .jz-top { padding-right: 96px; }
+.jazz-card.jz-playing .jz-stage { flex: 1; height: auto; border: 0; border-radius: 0; margin: 0 -12px; padding-bottom: var(--safe-b, 0px); }
+.jz-timing { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; font-size: 13px; margin: 6px 0 2px; }
+.jz-timing button { padding: 4px 10px; font-size: 12px; border-radius: 10px; }
+.jz-timing-val { min-width: 64px; text-align: center; color: var(--violet); }
 .jz-lanes { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
 .jz-lane-btn { background: transparent; border: none; color: rgba(255,255,255,.55); font-family: var(--font); font-size: 18px; font-weight: 700; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 22px; -webkit-tap-highlight-color: transparent; }
 .jz-judge { position: absolute; top: 38%; left: 0; right: 0; text-align: center; font-family: var(--font); font-size: 30px; font-weight: 700; opacity: 0; pointer-events: none; transform: scale(.8); transition: opacity .25s, transform .12s; }

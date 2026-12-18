@@ -14,6 +14,6 @@ export const IMAGES = [
 ] as const;
 
 /** Walk-cycle sheets: key → file (without extension). */
-export const SHEETS = { student: 'student_walk', npc_tourist_dad_walk: 'npc_tourist_dad_walk' } as const;
+export const SHEETS = { player_walk: 'player_walk_2x', student: 'student_walk', npc_tourist_dad_walk: 'npc_tourist_dad_walk' } as const;
 
 export const STARTUP_SPRITE_FILES = [...Object.values(SHEETS), ...IMAGES].map((f) => `sprites/${f}.png`);

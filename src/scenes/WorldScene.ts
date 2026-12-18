@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { CLASS_PLACES } from '../content/courses';
 import { bootProgress } from '../ui/boot';
 import { BIKE_SPEED, REAL_WALK_SPEED, REAL_RUN_SPEED, S, WALK_SPEED, SPRINT_SPEED, PLAYER_RADIUS, INTERACT_RANGE, TIME_SCALE, COLORS, CHAR_SCALE } from '../config';
 import { MapRenderer, BenchSpot } from '../world/mapRenderer';
@@ -7,11 +8,11 @@ import { CaptionLayout } from '../world/captions';
 import { campusEntranceAt } from '../world/campusArt';
 import { WorldViews, initialView, type Direction } from '../world/worldView';
 import { Character, Look } from '../world/character';
-import { preloadSprites, postprocessSprites, STUDENT_SHEETS } from '../world/sprites';
+import { preloadSprites, postprocessSprites, setPeopleCrisp, STUDENT_SHEETS } from '../world/sprites';
 import { Ambient } from '../world/ambient';
 import { openPause } from '../ui/pause';
 import {
-  MAP_W, MAP_H, collision, findBuilding, chessTables, fountain, arch, parkBounds, parkCenter, Building, pois,
+  MAP_W, MAP_H, collision, findBuilding, chessTables, fountain, arch, parkBounds, parkCenter, Building, pois, roads,
 } from '../world/mapData';
 import { Pt, centroid } from '../world/geometry';
 import { npcDefs, NpcDef, GameHooks, STUDENT_LOOKS, STUDENT_BARKS } from '../content/npcs';
@@ -165,7 +166,7 @@ export class WorldScene extends Phaser.Scene {
       && !collision.hitsCircle(spot.x, spot.y, PLAYER_RADIUS)) {
       start = [spot.x, spot.y];
     }
-    this.player = new Character(this, 'player', PLAYER_LOOK, start[0], start[1], undefined, { kind: 'sheet', key: 'student' });
+    this.player = new Character(this, 'player', PLAYER_LOOK, start[0], start[1], undefined, { kind: 'sheet', key: 'player_walk' });
     this.ambient = new Ambient(this);
     this.lost = new Collectibles(this);
     this.events.on('show-on-map', (label: string) => this.showOnMap(label));
@@ -640,6 +641,8 @@ export class WorldScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- loop
   update(_t: number, dms: number) {
+    // The player's sheet texel → screen pixel ratio decides whether people are drawn pixel-crisp.
+    setPeopleCrisp(this, this.player.sprite.scaleY * this.cameras.main.zoom >= 0.9);
     const dt = Math.min(dms / 1000, 0.05);
     if (!session.busy && !this.overview) {
       const ff = this.walk?.ff;
@@ -1416,6 +1419,48 @@ export class WorldScene extends Phaser.Scene {
   }
 
   doorOf(b: Building, d = 1.6) { return this.doorOutside(b, d); }
+
+  /** Put the player outside the building a class dash ran to (see CLASS_PLACES). */
+  arriveAtClass(place: string) {
+    const where = CLASS_PLACES[place];
+    if (!where) return;
+    let spot: Pt;
+    if ('building' in where) {
+      spot = this.doorOutside(findBuilding(where.building), 1.4);
+    } else {
+      // off the map: follow the street to where it leaves the map on that side, a few meters in
+      const m = 4;
+      const inside = ([x, y]: Pt) => x >= m && x <= MAP_W - m && y >= m && y <= MAP_H - m;
+      const score = ([x, y]: Pt) => (where.toward === 'east' ? x : -y);
+      // each candidate keeps the street's direction there, to step off the road onto the sidewalk
+      const points: { p: Pt; dir: Pt; w: number }[] = [];
+      for (const r of roads.filter((r) => r.name === where.street)) {
+        r.line.forEach((a, i) => {
+          const b = r.line[i + 1];
+          const dir: Pt = b ? [b[0] - a[0], b[1] - a[1]] : [a[0] - r.line[i - 1][0], a[1] - r.line[i - 1][1]];
+          if (inside(a)) points.push({ p: a, dir, w: r.w });
+          if (!b || inside(a) === inside(b)) return;
+          // walk the segment from its inside end until the next step would leave the map
+          const [from, to] = inside(a) ? [a, b] : [b, a];
+          const n = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]));
+          for (let s = n; s >= 0; s--) {
+            const p: Pt = [from[0] + ((to[0] - from[0]) * s) / n, from[1] + ((to[1] - from[1]) * s) / n];
+            if (inside(p)) { points.push({ p, dir, w: r.w }); break; }
+          }
+        });
+      }
+      if (!points.length) return;
+      const best = points.reduce((a, b) => (score(b.p) > score(a.p) ? b : a));
+      // the sidewalk on the park's side of the street
+      const l = Math.hypot(best.dir[0], best.dir[1]) || 1;
+      let nx = -best.dir[1] / l, ny = best.dir[0] / l;
+      if (nx * (parkCenter[0] - best.p[0]) + ny * (parkCenter[1] - best.p[1]) < 0) { nx = -nx; ny = -ny; }
+      spot = [best.p[0] + nx * (best.w / 2 + 1.5), best.p[1] + ny * (best.w / 2 + 1.5)];
+    }
+    this.teleportPlayer(this.freeSpotNear(spot, this.pathFree()));
+    this.input.keyboard?.resetKeys();
+    this.hud.stick.x = this.hud.stick.y = 0;
+  }
 
   get saveData() { return save; }
   get parkCenter() { return parkCenter; }
