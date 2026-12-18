@@ -5,6 +5,11 @@ import { arrival } from './arrival';
 import { aisle, loadPlate } from './suite';
 import { score, duration, announcement } from './sound';
 
+const inGame = window.parent !== window && new URLSearchParams(location.search).has('opening');
+function notifyGame(event: 'flight-ready' | 'flight-ended' | 'flight-error') {
+  if (inGame) window.parent.postMessage(event, location.origin);
+}
+
 const canvas=document.querySelector('canvas')!;
 const c=canvas.getContext('2d',{alpha:false})!;
 const sound=document.querySelector('button')!;
@@ -69,6 +74,7 @@ function tick(now:number) {
   draw(time);
   if(time<duration) frame=requestAnimationFrame(tick);
   else {
+    if (inGame) { notifyGame('flight-ended'); return; }
     caption.textContent='Tap to replay';
     sound.hidden=true;
     canvas.setAttribute('aria-label','Replay flight');
@@ -111,6 +117,7 @@ function activate() {
 }
 canvas.onclick=activate;
 window.addEventListener('keydown',e=>{
+  if (e.key === 'Escape' && inGame) notifyGame('flight-ended');
   if(e.target!==sound && !e.repeat && ['Space','Enter'].includes(e.code)) activate();
 });
 document.addEventListener('visibilitychange',()=>{
@@ -130,7 +137,9 @@ Promise.all([loadPlate('suite'),loadPlate('window'),loadPlate('queens',false)]).
   window.addEventListener('resize',resize);
   resize();
   play();
+  notifyGame('flight-ready');
 }).catch(()=>{
+  if (inGame) { notifyGame('flight-error'); return; }
   caption.textContent='Could not load the flight. Tap to retry.';
   canvas.onclick=()=>location.reload();
 });

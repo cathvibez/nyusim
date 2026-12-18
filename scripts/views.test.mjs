@@ -33,6 +33,8 @@ async function newPage(t, options = {}) {
 }
 
 async function ready(page, view) {
+  const skip = page.getByRole('button', { name: 'Skip opening' });
+  if (await skip.isVisible()) await skip.click();
   await page.locator('#loading.ready').waitFor({ state: 'attached' });
   await page.locator(`.view-switch[aria-busy=false] [data-view=${view}][aria-pressed=true]`).waitFor({ state: 'attached' });
   if (view === 'perspective') await page.waitForFunction(() =>
@@ -906,4 +908,51 @@ test('park soundtrack rotates, responds to phone credits and remembers mute', as
   assert.equal(await paused(), true);
   await page.getByRole('switch', { name: 'Park music' }).tap();
   await playing('george-street-shuffle');
+});
+
+test('homepage plays the flight once and hands off to the first day', async t => {
+  const page = await newPage(t);
+  await page.clock.install();
+  await page.goto(url);
+  const flight = page.frameLocator('#opening iframe');
+  await flight.getByRole('button', { name: 'Flight sound' }).waitFor();
+  assert.equal(await page.locator('#game canvas').count(), 0);
+  assert.equal(await page.locator('#loading').isVisible(), false);
+  await page.clock.runFor(100);
+  await page.clock.fastForward(33000);
+  assert.equal(await flight.locator('canvas').getAttribute('aria-label'), 'Waking up on descent');
+  await page.clock.fastForward(12200);
+  await page.locator('#opening').waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => localStorage.getItem('nyusim.flightSeen.v1')), '1');
+  await ready(page, 'classic');
+  await enter(page);
+  await page.reload();
+  assert.equal(await page.locator('#opening').count(), 0);
+  await ready(page, 'classic');
+  assert.equal(await page.locator('#game canvas').count(), 1);
+});
+
+test('touch skip and replay keep an existing park save', async t => {
+  const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true });
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('nyusim.save.v1')) localStorage.setItem('nyusim.save.v1',
+      JSON.stringify({ seenIntro: true, day: 3, mapV: 2, money: 23 }));
+  });
+  await page.goto(url);
+  const skip = page.getByRole('button', { name: 'Skip opening' });
+  await skip.tap();
+  await ready(page, 'classic');
+  const progress = () => page.evaluate(() => {
+    const save = JSON.parse(localStorage.getItem('nyusim.save.v1'));
+    return [save.day, save.money];
+  });
+  assert.deepEqual(await progress(), [3, 23]);
+  await page.goto(url + '?intro');
+  const flight = page.frameLocator('#opening iframe');
+  await flight.getByRole('button', { name: 'Flight sound' }).tap();
+  await page.keyboard.press('Escape');
+  await page.locator('#opening').waitFor({ state: 'detached' });
+  await ready(page, 'classic');
+  assert.equal(page.url(), url);
+  assert.deepEqual(await progress(), [3, 23]);
 });
