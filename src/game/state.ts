@@ -36,7 +36,8 @@ export interface SaveData {
   friendship: Record<string, number>;
   halalOrders: number;
   usualOrder?: string;
-  chess: { wins: number; losses: number; draws: number; beaten: string[] };
+  /** elo and rated are missing in older saves: chessRating.ts reads them with defaults. */
+  chess: { wins: number; losses: number; draws: number; beaten: string[]; elo?: number; rated?: number };
   race: { attendance?: Record<string, { day: number; grade: string; visits: number }>; best: Record<string, number>; runs: number; onTime: number };
   albert: { schedule?: string[]; bestScore: number; runs: number; bestSchedule: string[] };
   lunch: { runs: number; bestTips: number; served: number };
