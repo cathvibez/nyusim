@@ -693,3 +693,26 @@ test('reduced motion and a missing waterfront renderer still allow the assignmen
   await page.waitForFunction(() => window.__game.scene.isActive('world'));
   assert.equal(await page.locator('.river-walk, .bk-view').count(), 0);
 });
+
+test('W 4 St turnstiles, benches and columns are solid, and taps route through an aisle', async t => {
+  const page = await newPage(t);
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page);
+  await page.evaluate(() => window.__game.scene.keys.world.hooks.openSubway());
+  await page.locator('.sub-hud').waitFor();
+  await page.evaluate(() => { const s = window.__game.scene.keys.subway; s.unlockTurnstiles('turnstile', 'Paid'); s.walkTarget = null; });
+  const walk = async (x, y, key, ms = 1400) => {
+    await page.evaluate(([x, y]) => { const p = window.__game.scene.keys.subway.player; p.x = x; p.y = y; }, [x, y]);
+    await page.keyboard.down(key);
+    await page.waitForTimeout(ms);
+    await page.keyboard.up(key);
+    return page.evaluate(() => { const p = window.__game.scene.keys.subway.player; return { x: p.x, y: p.y }; });
+  };
+  assert.ok((await walk(12.5, 11.6, 'd')).x < 13.5, 'a turnstile cabinet stops the student');
+  assert.ok((await walk(12.5, 12.62, 'd')).x > 16, 'the aisle below it lets them through');
+  assert.ok((await walk(25.8, 15.5, 'w')).y > 13.6, 'a platform bench stops them');
+  assert.ok((await walk(17, 13.1, 'd')).x < 19.4, 'a column stops them');
+  await page.evaluate(() => { const s = window.__game.scene.keys.subway; s.player.x = 17; s.player.y = 11.6; s.walkTarget = { x: 9, y: 11.6 }; });
+  await page.waitForFunction(() => window.__game.scene.keys.subway.player.x < 10, null, { timeout: 8000 });
+});

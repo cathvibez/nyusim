@@ -24,6 +24,29 @@ const W = 46; // meters wide (552 px)
 const H = 26; // meters tall (312 px)
 const GATE_X = 14.5; // turnstile wall x in meters
 
+/** Solid footprints on the station floor, in meters: [minX, minY, maxX, maxY]. */
+type Box = [number, number, number, number];
+const PLAYER_R = 0.3;
+/** The turnstile line. The paid side is reached only through the aisles below each cabinet or the emergency gate. */
+const GATE_WALL: Box[] = [
+  [GATE_X - 0.25, 7.4, GATE_X + 0.25, 8.8], // fence
+  ...[9.4, 11.6, 13.8].map((y): Box => [GATE_X - 0.75, y - 0.75, GATE_X + 0.75, y + 0.58]), // cabinets
+  [GATE_X - 0.25, 15.2, GATE_X + 0.25, 16.5], // divider post and gate hinge
+  [GATE_X - 0.25, 18.2, GATE_X + 0.25, 18.9], // gate latch post
+];
+/** The middle of each way through the turnstile line, once it's open. */
+const GATE_AISLES = [10.42, 12.62, 14.79, 17.35];
+const STATION_PROPS: Box[] = [
+  [6.35, 17.1, 7.25, 17.9], // mezzanine trash can
+  ...[20, 30, 40].map((x): Box => [x - 0.4, 12.8, x + 0.4, 13.4]), // columns
+  [21.35, 13.15, 23.45, 13.9], // arrivals kiosk
+  ...[25.8, 35.4].map((x): Box => [x - 1.45, 12.75, x + 1.45, 13.45]), // benches
+  [31.6, 12.75, 32.4, 13.35], // platform trash can
+];
+const SOLIDS = [...GATE_WALL, ...STATION_PROPS];
+const blocked = (x: number, y: number) =>
+  SOLIDS.some(([x0, y0, x1, y1]) => x > x0 - PLAYER_R && x < x1 + PLAYER_R && y > y0 - PLAYER_R && y < y1 + PLAYER_R);
+
 const PLAYER_LOOK: Look = { skin: 0xf1c27d, hair: 0x3b2314, top: COLORS.violet, bottom: 0x2c3e50, extra: 'hoodie' };
 
 type TrainPhase = 'wait' | 'approach' | 'opening' | 'boarding' | 'closing' | 'depart';
@@ -418,7 +441,7 @@ export class SubwayScene extends Phaser.Scene {
 
   private hotspots: Hotspot[] = [];
   private nearest: Hotspot | null = null;
-  private walkTarget: { x: number; y: number; reach?: number; then?: () => void } | null = null;
+  private walkTarget: { x: number; y: number; reach?: number; then?: () => void; routed?: boolean } | null = null;
 
   private paid = false;
   private floorTried = false;
@@ -1314,6 +1337,20 @@ export class SubwayScene extends Phaser.Scene {
     if (this.clockEl) this.clockEl.textContent = fmtDayClock(session.clock);
   }
 
+  /** A tap across the turnstile line walks to the nearest open aisle, through it, then on. */
+  private routeThroughGate() {
+    const target = this.walkTarget!;
+    const from = Math.sign(this.player.x - GATE_X), to = Math.sign(target.x - GATE_X);
+    if (target.routed || !this.paid || from === to) return;
+    const mid = (this.player.y + target.y) / 2;
+    const aisle = GATE_AISLES.reduce((a, b) => (Math.abs(b - mid) < Math.abs(a - mid) ? b : a));
+    const rest = { ...target, routed: true };
+    this.walkTarget = {
+      x: GATE_X + from * 1.1, y: aisle, reach: 0.3, routed: true,
+      then: () => { this.walkTarget = { x: GATE_X - from * 1.1, y: aisle, reach: 0.3, routed: true, then: () => { this.walkTarget = rest; } }; },
+    };
+  }
+
   private updatePlayerMovement(dt: number) {
     let dx = this.stick.x;
     let dy = this.stick.y;
@@ -1325,6 +1362,7 @@ export class SubwayScene extends Phaser.Scene {
     const manual = Math.hypot(dx, dy) > 0.1;
     if (manual) this.walkTarget = null;
 
+    if (!manual && this.walkTarget) this.routeThroughGate();
     if (!manual && this.walkTarget) {
       const tx = this.walkTarget.x - this.player.x;
       const ty = this.walkTarget.y - this.player.y;
@@ -1364,23 +1402,11 @@ export class SubwayScene extends Phaser.Scene {
       nx = Phaser.Math.Clamp(nx, 2.5, maxX);
       ny = Phaser.Math.Clamp(ny, 8.1, 18.1);
 
-      // Gentle pushout around center pillars, benches, and kiosk so walking feels smooth
-      const obstacles: [number, number, number][] = [
-        [20, 13.1, 0.85], [22.4, 13.1, 1.0], [25.8, 13.1, 1.4],
-        [30, 13.1, 0.85], [32.0, 13.1, 0.8], [35.4, 13.1, 1.4], [40, 13.1, 0.85],
-      ];
-      for (const [ox, oy, r] of obstacles) {
-        const vx = nx - ox;
-        const vy = ny - oy;
-        const dist = Math.hypot(vx, vy);
-        if (dist < r && dist > 0.001) {
-          nx = ox + (vx / dist) * r;
-          ny = oy + (vy / dist) * r;
-        }
-      }
-
-      this.player.x = nx;
-      this.player.y = ny;
+      // Turnstiles, columns, benches, the kiosk and bins are solid. Move one axis at a
+      // time so the student slides along an edge instead of sticking to it.
+      const { y } = this.player;
+      if (!blocked(nx, y)) this.player.x = nx;
+      if (!blocked(this.player.x, ny)) this.player.y = ny;
       this.player.face(dx, dy);
       this.player.moving = true;
     } else {
