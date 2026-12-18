@@ -80,9 +80,11 @@ export interface Settings {
   reduceFlashing: boolean;
   /** Camera zoom multiplier relative to the screen-size default. */
   zoom: number;
+  /** Jazz Hands timing nudge in ms, on top of the measured audio delay. Positive if you hit late. */
+  rhythmOffset: number;
 }
 
-export const DEFAULT_SETTINGS: Settings = { view: 'classic', textSpeed: 'normal', nameTags: true, hints: true, reduceFlashing: false, zoom: 1 };
+export const DEFAULT_SETTINGS: Settings = { view: 'classic', textSpeed: 'normal', nameTags: true, hints: true, reduceFlashing: false, zoom: 1, rhythmOffset: 0 };
 
 const practice = import.meta.env.DEV && location.pathname.endsWith('/playtest.html');
 const storyPreview = import.meta.env.DEV && new URLSearchParams(location.search).has('story');
