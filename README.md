@@ -2,7 +2,7 @@
 
 [Play the published game](https://cathvibez.github.io/nyusim/) · [Run locally](#run-locally) · [Art gallery](docs/concepts/README.md) · [Documentation](docs/README.md)
 
-The [45-second opening flight](https://nyusim.vercel.app/?intro) plays once per browser on the homepage. Tap the picture for sound or use **Skip** to go straight to the game. Open `./?intro` to replay it before continuing your save. [Watch the standalone flight](flight.html) to replay it on its own.
+The [29-second opening flight](https://nyusim.vercel.app/?intro) plays once per browser on the homepage. Tap the picture for sound. The flight cannot be skipped. Reloading during playback restarts it from the beginning. Open `./?intro` to replay it before continuing your save. [Watch the standalone flight](flight.html) to replay it on its own.
 
 New students start in Classic. Follow the gold star or Phone → To-do through move-in, sleep at Goddard, then attend your first class at Silver to discover the Brooklyn photo trip. See the [playtest route](docs/world-progression.md). Existing saves keep free roam.
 

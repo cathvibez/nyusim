@@ -102,17 +102,3 @@
   border: 0;
   background: #000;
 }
-#skip-flight {
-  position: absolute;
-  top: max(10px, env(safe-area-inset-top));
-  right: max(10px, env(safe-area-inset-right));
-  min-height: 44px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 22px;
-  background: #2e2a3aa6;
-  color: #fff3da;
-  font: 600 14px system-ui, sans-serif;
-  cursor: pointer;
-}
-#skip-flight:is(:hover, :focus-visible) { background: #2e2a3a; }

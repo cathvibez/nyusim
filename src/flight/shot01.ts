@@ -69,7 +69,16 @@ function resize() {
   draw(time);
 }
 function tick(now:number) {
+  const previous = time;
   if(last) time=Math.min(duration,time+(now-last)/1000);
+  // On the homepage cut from the flyby to the descent announcement.
+  if (inGame && previous < 7 && time >= 7) {
+    time = Math.min(duration, time + 16.4);
+    if (audible && audio && time < duration) {
+      disconnect?.();
+      disconnect = score(audio, time, voice);
+    }
+  }
   last=now;
   draw(time);
   if(time<duration) frame=requestAnimationFrame(tick);
@@ -117,7 +126,6 @@ function activate() {
 }
 canvas.onclick=activate;
 window.addEventListener('keydown',e=>{
-  if (e.key === 'Escape' && inGame) notifyGame('flight-ended');
   if(e.target!==sound && !e.repeat && ['Space','Enter'].includes(e.code)) activate();
 });
 document.addEventListener('visibilitychange',()=>{

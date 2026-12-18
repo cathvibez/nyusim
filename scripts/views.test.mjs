@@ -18,8 +18,9 @@ after(async () => {
   await server?.close();
 });
 
-async function newPage(t, options = {}) {
+async function newPage(t, options = {}, playOpening = false) {
   const page = await browser.newPage(options);
+  if (!playOpening) await page.addInitScript(() => localStorage.setItem('nyusim.flightSeen.v1', '1'));
   const errors = [];
   page.setDefaultTimeout(15000);
   page.on('pageerror', e => errors.push(e.message));
@@ -33,8 +34,6 @@ async function newPage(t, options = {}) {
 }
 
 async function ready(page, view) {
-  const skip = page.getByRole('button', { name: 'Skip opening' });
-  if (await skip.isVisible()) await skip.click();
   await page.locator('#loading.ready').waitFor({ state: 'attached' });
   await page.locator(`.view-switch[aria-busy=false] [data-view=${view}][aria-pressed=true]`).waitFor({ state: 'attached' });
   if (view === 'perspective') await page.waitForFunction(() =>
@@ -911,7 +910,7 @@ test('park soundtrack rotates, responds to phone credits and remembers mute', as
 });
 
 test('homepage plays the flight once and hands off to the first day', async t => {
-  const page = await newPage(t);
+  const page = await newPage(t, {}, true);
   await page.clock.install();
   await page.goto(url);
   const flight = page.frameLocator('#opening iframe');
@@ -919,9 +918,14 @@ test('homepage plays the flight once and hands off to the first day', async t =>
   assert.equal(await page.locator('#game canvas').count(), 0);
   assert.equal(await page.locator('#loading').isVisible(), false);
   await page.clock.runFor(100);
-  await page.clock.fastForward(33000);
+  await page.clock.fastForward(14500);
   assert.equal(await flight.locator('canvas').getAttribute('aria-label'), 'Waking up on descent');
-  await page.clock.fastForward(12200);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => localStorage.getItem('nyusim.flightSeen.v1')), null);
+  await page.reload();
+  await flight.locator('canvas[aria-label="Above the clouds"]').waitFor();
+  await page.clock.runFor(100);
+  await page.clock.fastForward(30000);
   await page.locator('#opening').waitFor({ state: 'detached' });
   assert.equal(await page.evaluate(() => localStorage.getItem('nyusim.flightSeen.v1')), '1');
   await ready(page, 'classic');
@@ -932,15 +936,23 @@ test('homepage plays the flight once and hands off to the first day', async t =>
   assert.equal(await page.locator('#game canvas').count(), 1);
 });
 
-test('touch skip and replay keep an existing park save', async t => {
-  const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true });
+test('touch and Escape cannot skip the flight or change an existing save', async t => {
+  const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true }, true);
+  await page.clock.install();
   await page.addInitScript(() => {
     if (!localStorage.getItem('nyusim.save.v1')) localStorage.setItem('nyusim.save.v1',
       JSON.stringify({ seenIntro: true, day: 3, mapV: 2, money: 23 }));
   });
   await page.goto(url);
-  const skip = page.getByRole('button', { name: 'Skip opening' });
-  await skip.tap();
+  const flight = page.frameLocator('#opening iframe');
+  await flight.getByRole('button', { name: 'Flight sound' }).tap();
+  assert.equal(await page.locator('#skip-flight').count(), 0);
+  await page.keyboard.press('Escape');
+  await page.clock.runFor(100);
+  await page.clock.fastForward(10000);
+  await flight.locator('canvas[aria-label="Waking up on descent"]').waitFor();
+  await page.clock.fastForward(20000);
+  await page.locator('#opening').waitFor({ state: 'detached' });
   await ready(page, 'classic');
   const progress = () => page.evaluate(() => {
     const save = JSON.parse(localStorage.getItem('nyusim.save.v1'));
@@ -948,9 +960,9 @@ test('touch skip and replay keep an existing park save', async t => {
   });
   assert.deepEqual(await progress(), [3, 23]);
   await page.goto(url + '?intro');
-  const flight = page.frameLocator('#opening iframe');
   await flight.getByRole('button', { name: 'Flight sound' }).tap();
-  await page.keyboard.press('Escape');
+  await page.clock.runFor(100);
+  await page.clock.fastForward(30000);
   await page.locator('#opening').waitFor({ state: 'detached' });
   await ready(page, 'classic');
   assert.equal(page.url(), url);

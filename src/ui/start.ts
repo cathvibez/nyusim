@@ -3,7 +3,6 @@
 const seenKey = 'nyusim.flightSeen.v1';
 const params = new URLSearchParams(location.search);
 const opening = document.getElementById('opening')!;
-const skip = document.getElementById('skip-flight')!;
 
 function shouldPlay() {
   if (params.has('intro')) return true;
@@ -41,18 +40,13 @@ function playOpening() {
   }
 
   // A missing page, module or illustration must never block the game.
-  const startup = window.setTimeout(() => finish(false), 20000);
+  const startup = window.setTimeout(() => finish(false), 30000);
   window.addEventListener('message', event => {
     if (event.origin !== location.origin || event.source !== frame.contentWindow) return;
     if (event.data === 'flight-ready') clearTimeout(startup);
     if (event.data === 'flight-ended') finish(true);
     if (event.data === 'flight-error') finish(false);
   }, options);
-  window.addEventListener('keydown', event => {
-    if (event.key === 'Escape') finish(true);
-  }, options);
-  skip.addEventListener('click', () => finish(true), options);
-  skip.hidden = false;
   opening.prepend(frame);
   frame.focus();
 }
