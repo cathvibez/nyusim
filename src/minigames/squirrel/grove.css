@@ -1,0 +1,48 @@
+.modal-backdrop.whisper.grove {
+  padding: 0; overflow: hidden; background: #e6c994;
+  grid-template-columns: 100%; grid-template-rows: 100%;
+}
+.grove-park {
+  position: absolute; inset: 0; image-rendering: pixelated;
+  background:
+    var(--maple) left -12vmin bottom 62dvh / auto 59vmin no-repeat,
+    var(--oak) right -15vmin bottom 62dvh / auto 56vmin no-repeat,
+    var(--oak) left 29% bottom 67dvh / auto 22vmin no-repeat,
+    var(--maple) right 29% bottom 67dvh / auto 23vmin no-repeat,
+    linear-gradient(#86c7e5, #fff0c8 31%, #799954 31% 35%, #edce99 35% 39%, #a4bd61 39% 55%, #b6c773 55% 61%, #91aa56 61% 63%, #f2d49e 63% 87%, #c28b57 87%);
+}
+.grove-park img { position: absolute; bottom: 63%; left: 20%; height: 10vmin; }
+.grove-park img:nth-child(2) { left: 76%; height: 25vmin; }
+.grove-park img:nth-child(3) { left: 12%; height: 6vmin; bottom: 32%; }
+.grove-park img:nth-child(4) { left: 82%; height: 5vmin; bottom: 35%; transform: scaleX(-1); }
+.whisper.grove .modal-card {
+  position: relative; width: min(94%, 410px); max-height: 78dvh; top: 4%;
+  text-align: center; background: #fff1cd; padding: 16px;
+}
+.whisper.grove .modal-card.playing {
+  width: 100%; max-width: none; height: 100%; max-height: none; top: 0;
+  background: transparent; border: none; border-radius: 0; padding: 0; box-shadow: none; overflow: hidden;
+}
+.grove .sq-grove {
+  width: min(100%, 130dvh); height: 100%; margin: auto;
+  background: transparent; border: none; border-radius: 0;
+}
+.grove .sq-grove .sq-critter { width: clamp(64px, 20vmin, 170px); }
+.grove .sq-peanut img { width: clamp(40px, 10vmin, 88px); }
+.grove .sq-head, .grove .sq-msg {
+  position: absolute; z-index: 1; background: #fff1cd; border: 3px solid var(--ink);
+  border-radius: 14px; padding: 6px 12px; pointer-events: none;
+}
+.grove .sq-head { top: calc(10px + var(--safe-t)); left: 10px; flex-direction: column; }
+.grove .sq-msg { top: 56%; left: 50%; translate: -50% 0; width: max-content; max-width: 96%; min-height: 0; }
+.grove .playing .sq-dex { position: absolute; bottom: 1%; width: min(62dvh, 85vw, 360px); left: 50%; translate: -50%; margin: 0; pointer-events: none; }
+.grove .grove-bag { background: transparent; border: 0; padding: 0; }
+.grove-bag img { display: block; height: min(26dvh,180px); margin: auto; image-rendering: pixelated; }
+.grove-bag:hover img, .grove-bag:focus-visible img { transform: rotate(-6deg); }
+.grove-bag b { display: block; background: #355a43; color: white; border-radius: 12px; padding: 12px; margin: 8px; }
+.whisper.grove .modal-card:has(.grove-bag) {
+  background: transparent; border: none; box-shadow: none; top: 12%;
+}
+.grove:has(.grove-bag) h2 {
+  color: #fff8dd; text-shadow: 2px 2px var(--ink), -2px -2px var(--ink), 2px -2px var(--ink), -2px 2px var(--ink);
+}

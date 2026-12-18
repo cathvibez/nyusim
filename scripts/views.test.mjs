@@ -519,7 +519,7 @@ test('narrow screens keep Albert actions visible and free chess preserves the wa
   await page.evaluate(() => window.__game.scene.keys.world.hooks.openSquirrelWhisperer());
   await page.getByText(/Grab the peanuts/).tap();
   await page.locator('.sq-grove').waitFor();
-  const trees = await page.locator('.sq-grove').evaluate(e => getComputedStyle(e).backgroundImage);
+  const trees = await page.locator('.grove-park').evaluate(e => getComputedStyle(e).backgroundImage);
   assert.ok(trees.includes(new URL('sprites/tree_oak.png', url).href));
   await page.locator('.sq-peanut').tap();
   await page.waitForSelector('.sq-peanut[hidden]', { state: 'attached' });
