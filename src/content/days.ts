@@ -3,7 +3,7 @@
 import { COLLECTIBLES, foundCount } from './collectibles';
 import type { AutoKey } from '../game/reminders';
 import { firstSession } from '../game/schedule';
-import { save, fmtClock } from '../game/state';
+import { save, fmtClock, currentDay } from '../game/state';
 
 export interface DayTask {
   id: string;
@@ -72,3 +72,11 @@ export const TASKS: DayTask[] = [
   { id: 'squirrel', text: '🐿️ Meet a squirrel', check: 'squirrel' },
   { id: 'lookalike', text: '👀 Play Look-alike', check: 'lookalike' },
 ];
+
+export function bedtimeChoices(warning: string | null) {
+  return [
+    warning ? { text: 'I can barely keep my eyes open.', detail: `Redo Day ${currentDay()}` }
+      : { text: 'Yeah, I’m calling it.', detail: 'Sleep' },
+    'Not yet.',
+  ];
+}

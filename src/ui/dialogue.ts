@@ -24,7 +24,7 @@ function ensureBox() {
 const isAdvanceKey = (e: KeyboardEvent) => e.key === ' ' || e.key === 'Enter' || e.key.toLowerCase() === 'e';
 
 /** A choice, or one the player already finished: shown greyed with a ✓ and not selectable. */
-export type Choice = string | { text: string; done?: boolean };
+export type Choice = string | { text: string; detail?: string; done?: boolean };
 const choiceText = (c: Choice) => (typeof c === 'string' ? c : c.text);
 const choiceDone = (c: Choice) => typeof c !== 'string' && !!c.done;
 
@@ -68,12 +68,13 @@ export function say(speaker: Speaker, text: string, choices: Choice[] = []): Pro
       }
       choices.forEach((c, idx) => {
         const done = choiceDone(c);
+        const reply = el('span', { className: 'dlg-reply' }, [el('span', { text: choiceText(c) })]);
+        if (typeof c !== 'string' && c.detail) reply.append(el('small', { className: 'dlg-detail', text: c.detail }));
         choiceWrap.append(el('button', {
           className: `dlg-choice${done ? ' done' : ''}`,
-          text: choiceText(c),
           attrs: done ? { disabled: '', 'aria-label': `${choiceText(c)} (done)` } : { 'data-key': String(idx + 1) },
           onClick: (e) => { e.stopPropagation(); if (!done) pick(idx); },
-        }));
+        }, [reply]));
       });
     };
 

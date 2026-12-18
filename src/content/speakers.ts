@@ -14,6 +14,7 @@ export const SPEAKERS = {
   tourist: { name: 'Tourist Dad', color: '#e76f51', emoji: '📸', portrait: 'sprites/portrait_tourist_dad.png' },
   frosh: { name: 'Maya, first-year', color: '#8900e1', emoji: '🎒', portrait: 'sprites/portrait_maya.png' },
   you: { name: 'You', color: '#57068c', emoji: '🙂', portrait: 'sprites/portrait_student.png', compact: true },
+  order: { name: 'Your order', color: '#2d6a4f', emoji: '🧾', compact: true },
   dorm: { name: 'Goddard Hall front desk', color: '#57068c', emoji: '🛏️' },
   idDesk: { name: 'NYU ID desk', color: '#57068c', emoji: '🪪' },
   leader: { name: 'Jess (orientation leader)', color: '#8900e1', emoji: '💜', portrait: 'sprites/portrait_jess.png' },

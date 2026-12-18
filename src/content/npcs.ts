@@ -4,12 +4,12 @@ import { finishActivity, minutes } from '../game/activities';
 import type { Look, Art } from '../world/character';
 import type { Pt } from '../world/geometry';
 import { SPEAKERS } from './speakers';
-import { say, endTalk, Speaker } from '../ui/dialogue';
+import { say, endTalk, type Choice, Speaker } from '../ui/dialogue';
 import { save, session, addMoney, bumpFriend, persist, dailyStats } from '../game/state';
 import { toast } from '../ui/dom';
-import { assignment } from './days';
+import { assignment, bedtimeChoices } from './days';
 import { firstSession, attend } from '../game/schedule';
-import { fmtClock, currentDay } from '../game/state';
+import { fmtClock } from '../game/state';
 import { daysOn, goToSleep, sleepWarning, setStoryFlag, nextGoal, lunchRushLocked } from '../game/days';
 import { questStep } from '../game/pianoQuest';
 import { ContactId, wantsToOffer, declineOffer, saveNumber, hasNumber } from '../game/contacts';
@@ -71,7 +71,7 @@ async function guardTalk(h: GameHooks) {
   if (course) {
     const late = session.clock >= course.end;
     const choice = await say(s, `${course.title} · ${course.room}. ${late ? 'You can still catch the make-up session.' : 'Your first meeting starts at ' + fmtClock(course.start) + '.'}`, [
-      'Attend first class', 'Come back later',
+      { text: 'I’m here for class.', detail: 'Attend first class' }, 'I’ll come back later.',
     ]);
     if (choice === 0) {
       await say({ ...SPEAKERS.bobst, name: course.professor }, assignment);
@@ -87,7 +87,10 @@ async function guardTalk(h: GameHooks) {
     f < 3 ? 'You again. Tap it, let\'s see if it works today.' :
     f < 6 ? 'My favorite student. Go on, tap.' :
     'Don\'t even tap. I know your face. ...Okay, tap anyway, rules are rules.';
-  const c = await say(s, greet, ['Tap NYU ID', { text: 'Ask about the elevators', done: !!save.flags.stairsTip }, 'Just saying hi', 'Leave']);
+  const c = await say(s, greet, [
+    { text: 'Yep, here you go.', detail: 'Tap NYU ID' },
+    { text: 'Are the elevators always this slow?', done: !!save.flags.stairsTip }, 'Just wanted to say hi.', 'I’ll come back later.',
+  ]);
   if (c === 0) {
     const fails = Math.random() < Math.max(0.12, 0.45 - f * 0.06);
     if (fails) {
@@ -97,7 +100,10 @@ async function guardTalk(h: GameHooks) {
         'Card Center\'s at 7 Washington Place if it keeps doing that. Tell them Reggie sent you. They won\'t care, but tell them.',
         'Wipe it on your shirt. ...No, really, sometimes that works.',
       ]));
-      const c2 = await say(SPEAKERS.you, '', ['Try again (wipe on shirt)', 'Give up and use the NYU Mobile ID']);
+      const c2 = await say(SPEAKERS.you, 'Seriously?', [
+        { text: 'Hang on, let me try again.', detail: 'Wipe ID on shirt' },
+        { text: 'Can I use my phone?', detail: 'NYU Mobile ID' },
+      ]);
       await say(s, c2 === 0 ? '*green light* There you go. Shirt technology.' : 'Phone works. Welcome to the future. Go on up.');
       if (h.raceActive()) h.spendRaceTime(20);
     } else {
@@ -131,7 +137,7 @@ async function guardTalk(h: GameHooks) {
 async function offerNumber(id: ContactId, s: Speaker, line: string): Promise<boolean> {
   const f = save.friendship[id] ?? 0;
   if (!wantsToOffer(id, f)) return false;
-  const c = await say(s, line, ['📇 Save number', 'Maybe later']);
+  const c = await say(s, line, [{ text: 'Yeah, let’s swap numbers.', detail: 'Save contact' }, 'Maybe another time.']);
   if (c === 0) { saveNumber(id); return true; }
   declineOffer(id, f);
   return false;
@@ -144,12 +150,20 @@ const MENU: { id: string; label: string; price: number }[] = [
   { id: 'falafel', label: 'Falafel wrap', price: 7 },
 ];
 
+// Wallet details belong in player choices and receipts, never spoken lines.
+function walletAfter(price: number) {
+  return save.money >= price ? ` · $${(save.money - price).toFixed(2)} left` : '';
+}
+
 async function halalTalk(h: GameHooks) {
   const s = SPEAKERS.halal;
   if (h.raceActive()) {
-    const c = await say(s, 'You look late, my friend! Quick one? Line is short today... ish.', ['Grab a combo to go ($11, costs ~45 sec)', 'No time!']);
+    const c = await say(s, 'In a hurry, my friend? I’ve got a combo ready to go.', [
+      { text: 'I’ll take it to go, thanks!', detail: `$11 · ~45 sec${walletAfter(11)}` },
+      'Sorry, gotta run!',
+    ]);
     if (c === 0) {
-      if (save.money < 11) await say(s, 'Eleven dollars, my friend. Venmo is broken today. Next time!');
+      if (save.money < 11) await say(SPEAKERS.you, 'I’m short on cash. I’ll come back after class.');
       else { buy('combo', 11); h.spendRaceTime(45); await say(s, 'Go go go! White sauce is inside. Run!'); }
     }
     endTalk();
@@ -162,9 +176,12 @@ async function halalTalk(h: GameHooks) {
   }
   const staff = save.lunch.served >= 20;
   const menu = MENU.map(m => ({ ...m, price: staff ? (m.id === 'chicken' ? 0 : m.price - 2) : m.price }));
-  const opts = menu.map(m => `${m.label} ($${m.price})${staff ? ' · Staff' : ''}`);
-  opts.push('Just looking', 'Ask Sami about the park');
-  if (!lunchRushLocked()) opts.push('🥙 Need a hand? (Lunch Rush)');
+  const opts: Choice[] = menu.map(m => ({
+    text: m.id === 'falafel' ? 'Can I get a falafel wrap?' : `${m.label}, please.`,
+    detail: `$${m.price}${staff ? ' · Staff' : ''}`,
+  }));
+  opts.push('I’m still deciding, thanks.', 'So what’s new around the park?');
+  if (!lunchRushLocked()) opts.push({ text: 'Need a hand today?', detail: `Lunch Rush · ${minutes.shift} min` });
   const c = await say(s, opening, opts);
   if (c === MENU.length + 2) {
     await say(s, save.lunch.runs ? 'You came back! Good, good. Apron is on the hook.' : 'Actually... yes! My cousin is late again. You know the menu? You will learn fast.');
@@ -175,17 +192,19 @@ async function halalTalk(h: GameHooks) {
   if (c < MENU.length) {
     const item = menu[c];
     if (save.money < item.price) {
-      await say(s, `That's $${item.price}, and you have $${save.money.toFixed(0)}. Go win some chess money, then come back!`);
+      await say(SPEAKERS.you, `I’m $${(item.price - save.money).toFixed(2)} short. Maybe next time.`);
       endTalk();
       return;
     }
-    const sauce = await say(s, 'White sauce, hot sauce?', ['White sauce only', 'White AND hot sauce', 'Extra hot sauce. I can handle it.']);
-    const confirm = await say(s, `${item.label} · $${item.price.toFixed(2)} · ${minutes.meal} min. You’ll have $${(save.money - item.price).toFixed(2)} left.`, ['Pay and eat', 'Cancel']);
+    const sauce = await say(s, 'White sauce, hot sauce?', ['Just white, please.', 'A little of both.', 'Extra hot. I can take it.']);
+    const confirm = await say(SPEAKERS.order,
+      `${item.label} · $${item.price.toFixed(2)} · ${minutes.meal} min${walletAfter(item.price)} in your wallet`,
+      [item.price ? 'Pay and eat' : 'Eat for free', 'Cancel']);
     if (confirm !== 0) { endTalk(); return; }
     finishActivity('meal');
     buy(item.id, item.price);
     if (sauce === 2) {
-      await say(s, 'My friend... the red one is very, very spicy. You sure? ...Okay. I warned you.');
+      await say(s, 'Extra hot. Here, take a few more napkins. You’ll see why.');
       h.flashScreen(0xff2200);
       await say(SPEAKERS.you, '*sweating* ...I can see through time.');
       toast('🔥 Spicy rush: running lasts way longer', 'good');
@@ -193,7 +212,7 @@ async function halalTalk(h: GameHooks) {
       await say(s, pick([
         'Here you go. Extra napkins, you will need them.',
         'Enjoy! Don\'t feed the squirrels, they are already too confident.',
-        'For you, little extra rice. Don\'t tell anybody.',
+        item.id === 'falafel' ? 'I slipped an extra falafel in there. Between us, okay?' : 'A little extra rice for you. Don’t tell anybody.',
       ]));
       toast('🥙 Fueled up: run energy boosted', 'good');
     }
@@ -207,7 +226,7 @@ async function halalTalk(h: GameHooks) {
   if (daysOn() && c < MENU.length && nextGoal()?.id === 'albert') {
     await say(s, 'Registration’s open. Try the computer at Bobst before the good classes fill up!');
   }
-  if ((save.friendship.halal ?? 0) >= 3) await offerNumber('halal', s, 'You are a regular now. Take my number, I tell you when the line is short.');
+  if ((save.friendship.halal ?? 0) >= 3) await offerNumber('halal', s, 'Here, take my number. I’ll text you when the line dies down.');
   endTalk();
 }
 
@@ -222,6 +241,7 @@ function buy(id: string, price: number) {
 
 export const HUSTLERS = {
   teddy: {
+    shortOnCash: 'Five bucks to play, college. We can always play a practice game for free.',
     id: 'teddy', speaker: SPEAKERS.teddy, stake: 5, depth: 1, blunder: 0.3, myClock: 5 * 60, theirClock: 5 * 60,
     pitch: 'Five bucks, five minutes, no takebacks. I\'m the friendly one. Allegedly.',
     talk: {
@@ -235,6 +255,7 @@ export const HUSTLERS = {
     },
   },
   vee: {
+    shortOnCash: 'Ten at my table, sweetheart. Practice is free.',
     id: 'vee', speaker: SPEAKERS.vee, stake: 10, depth: 2, blunder: 0.08, myClock: 5 * 60, theirClock: 3 * 60,
     pitch: 'Ten dollars. You get five minutes, I take three. Time odds, baby. You\'re still not winning.',
     talk: {
@@ -248,6 +269,7 @@ export const HUSTLERS = {
     },
   },
   prof: {
+    shortOnCash: 'Twenty dollars for a match. For practice, just bring your best opening.',
     id: 'prof', speaker: SPEAKERS.prof, stake: 20, depth: 3, blunder: 0.0, myClock: 5 * 60, theirClock: 90,
     pitch: 'Twenty. You get five minutes. I need ninety seconds. I\'ve been at this table since before your parents met.',
     talk: {
@@ -267,12 +289,21 @@ function hustlerTalk(id: HustlerId) {
   return async (h: GameHooks) => {
     const H = HUSTLERS[id];
     if (h.raceActive()) {
-      await say(H.speaker, 'You\'re late for something. I can smell it. Come back after class.');
+      await say(H.speaker, 'Keep moving. I’ll still be here when you’ve got time to sit down.');
       endTalk();
       return;
     }
     const beat = save.chess.beaten.includes(id);
-    const c = await say(H.speaker, (beat ? 'Back for more? ' : '') + H.pitch, [`Play for $${H.stake} · ${minutes.chess} min${save.money >= H.stake ? ' · Lose → $' + (save.money - H.stake).toFixed(2) : ''}`, 'Who\'s the best here?', 'Not today', 'Practice free · 20 min', ...(save.chess.beaten.length >= 3 ? ['🏆 Park final · free · 20 min'] : [])]);
+    const risk = save.money >= H.stake ? `${walletAfter(H.stake)} if you lose` : '';
+    const choices: Choice[] = [
+      { text: 'All right, you’re on.', detail: `$${H.stake} · ${minutes.chess} min${risk}` },
+      'Who’s the best player here?', 'Maybe next time.',
+      { text: 'Can we play one for fun?', detail: `Free practice · ${minutes.chess} min` },
+    ];
+    if (save.chess.beaten.length >= 3) choices.push({
+      text: 'I’m ready for the final.', detail: `Park final · Free · ${minutes.chess} min`,
+    });
+    const c = await say(H.speaker, (beat ? 'Back for more? ' : '') + H.pitch, choices);
     if (c === 3 || c === 4) {
       endTalk();
       h.openChess(c === 4 ? 'prof' : id, c === 4 ? 'final' : 'practice');
@@ -280,7 +311,7 @@ function hustlerTalk(id: HustlerId) {
     }
     if (c === 0) {
       if (save.money < H.stake) {
-        await say(H.speaker, `You got $${save.money.toFixed(0)}? Come back with $${H.stake}. I don\'t play for IOUs.`);
+        await say(H.speaker, H.shortOnCash);
         endTalk();
         return;
       }
@@ -305,28 +336,37 @@ async function ariTalk(h: GameHooks) {
   if (h.raceActive()) { await say(s, 'You look busy. Go, go.'); endTalk(); return; }
   const c = await say(s, save.squirrel.heistWins
     ? `Okay so... it took my ${['AirPods','camera','iced coffee'][save.squirrel.heistWins % 3]}. Same squirrel. I think it’s personal now.`
-    : 'I put my AirPods down for ONE second to open a granola bar and a squirrel just... took them. Like a professional.', [`🐿️ I’ll get them back! (AirPod Heist · ${minutes.squirrels} min)`, 'That\'s rough, buddy']);
+    : 'I put my AirPods down for ONE second to open a granola bar and a squirrel just... took them. Like a professional.', [
+      { text: 'I see it! I’ll go after it.', detail: `AirPod Heist · ${minutes.squirrels} min` },
+      'Oh no. I’d help, but I’ve gotta go.',
+    ]);
   endTalk();
   if (c === 0) h.startHeist();
 }
 
 async function hazelTalk(h: GameHooks) {
   const s = SPEAKERS.hazel;
-  if (h.raceActive()) { await say(s, 'The squirrels will wait. Your professor won\'t.'); endTalk(); return; }
+  if (h.raceActive()) { await say(s, 'Slow down, you’ll scare them! Come back when you’ve got a minute.'); endTalk(); return; }
   const c = await say(s, save.squirrel.whisperRuns
-    ? `Back for more? The Dex is at ${save.squirrel.dex.length} of 6. The white one is still out there.`
-    : 'I\'ve fed the squirrels of this park for thirty-one years. They trust me. They don\'t trust you. Yet. Want to learn?', ['🥜 Teach me (Squirrel Whisperer)', { text: 'Are they... dangerous?', done: !!save.flags.askedHazel }, 'Maybe later']);
-  if (c === 1) { save.flags.askedHazel = true; persist(); await say(s, 'Only to AirPods. Ask Ari over there.'); endTalk(); return; }
+    ? 'Back for more? Hold still a second. See those little ears behind the bench?'
+    : 'I\'ve fed the squirrels of this park for thirty-one years. They trust me. They don\'t trust you. Yet. Want to learn?', [
+      { text: 'Okay, show me how.', detail: `Squirrel Whisperer · ${minutes.squirrels} min` },
+      { text: 'Do they bite?', done: !!save.flags.askedHazel }, 'Maybe later.',
+    ]);
+  if (c === 1) { save.flags.askedHazel = true; persist(); await say(s, 'Only if you’re a pair of AirPods. Ask Ari over there.'); endTalk(); return; }
   endTalk();
   if (c === 0) h.openSquirrelWhisperer();
 }
 
 async function hostTalk(h: GameHooks) {
   const s = SPEAKERS.host;
-  if (h.raceActive()) { await say(s, 'No time to judge, you\'re clearly late for something! Run!'); endTalk(); return; }
+  if (h.raceActive()) { await say(s, 'And there goes our judge! Give ’em a hand, folks!'); endTalk(); return; }
   const c = await say(s, save.lookalike.runs
     ? 'The judge returns! We\'ve got a fresh batch of look-alikes and the bookies are hungry.'
-    : 'Hey! You! You look like someone with TASTE. The Washington Square Look-Alike Contest needs a judge. Interested?', ['🎤 Judge the contest (bet on your calls)', { text: 'What is this?', done: !!save.flags.askedLookalike }, 'Pass']);
+    : 'Hey! You! You look like someone with TASTE. The Washington Square Look-Alike Contest needs a judge. Interested?', [
+      { text: 'Sure, I’ll judge.', detail: `Bet on your picks · ${minutes.judging} min` },
+      { text: 'How did this even start?', done: !!save.flags.askedLookalike }, 'I’ll sit this one out.',
+    ]);
   if (c === 1) {
     save.flags.askedLookalike = true;
     persist();
@@ -350,7 +390,9 @@ async function ivoryTalk(h: GameHooks) {
   }
   const c = await say(SPEAKERS.ivory, questStep() === 'class'
     ? 'Ah. Sent by the gentleman with the piano by the fountain? He sends me all his strays. MPAP-UE 1601 starts now. Coming?'
-    : 'MPAP-UE 1601, Keyboard for the Terrified. We have one seat left. We always have one seat left.', [`🎹 Take Piano 101 (${minutes.class} min)`, 'Not today']);
+    : 'MPAP-UE 1601, Keyboard for the Terrified. We have one seat left. We always have one seat left.', [
+      { text: 'Sure, where do I sit?', detail: `Piano 101 · ${minutes.class} min` }, 'I can’t stay today.',
+    ]);
   endTalk();
   if (c === 0) h.openPianoClass();
 }
@@ -359,25 +401,31 @@ async function pianoTalk(h: GameHooks) {
   const q = questStep();
   if (q === 'class') {
     await say(SPEAKERS.piano, pick([
-      '♪ You again. Did you go to Piano 101? Pless Hall, east side. I can see from here you didn\'t.',
+      '♪ Looking for Piano 101? Pless Hall, east side. Tell Ivory I sent you.',
       '♪ Steinhardt is that way. Gershwin is this way. Order matters.',
     ]));
   } else if (q === 'practice') {
-    await say(SPEAKERS.piano, '♪ Ivory signed off on you? Okay, okay. Pull up the setlist, tap Rhapsody, and let\'s practice.');
+    await say(SPEAKERS.piano, '♪ Got Ivory’s blessing? Pull up a seat. Let’s try Rhapsody.');
   }
   await say(SPEAKERS.piano, pick([
     '♪ ...Take requests? Sure. As long as it\'s Clair de Lune or the Interstellar theme. That\'s what everyone asks for anyway.',
     '♪ I rolled this piano here myself. Every day. Uphill both ways. There are no hills in Manhattan, but still.',
     '♪ Tips go in the jar. Feelings go in the music.',
   ]));
-  const c = await say(SPEAKERS.piano, 'Leave a dollar in the jar?', ['Tip $1', 'Just listening', '🎹 "Can I play something?" (Jazz Hands)']);
+  const c = await say(SPEAKERS.piano, 'Leave a dollar in the jar?', [
+    { text: 'That was lovely. Here you go.', detail: `Tip $1${walletAfter(1)}` },
+    'I’m just listening, thanks.',
+    { text: 'Mind if I play something?', detail: `Jazz Hands · ${minutes.piano} min` },
+  ]);
   if (c === 2) {
     await say(SPEAKERS.piano, save.piano.runs ? '♪ Back for more? Bench is warm.' : '♪ ...You know what? Yes. But no Clair de Lune. Pick a tune off my setlist.');
     endTalk();
     h.openJazzHands();
     return;
   }
-  if (c === 0 && save.money >= 1) {
+  if (c === 0 && save.money < 1) {
+    await say(SPEAKERS.you, 'I’m out of singles. Next time.');
+  } else if (c === 0) {
     addMoney(-1);
     bumpFriend('piano');
     await say(SPEAKERS.piano, '♪ For you, a little extra rubato.');
@@ -387,16 +435,21 @@ async function pianoTalk(h: GameHooks) {
 
 async function tiktokTalk(h: GameHooks) {
   const s = SPEAKERS.tiktok;
-  const q = pick([
-    'Hiii, quick question for my series! How much do you pay for tuition and what do you do?',
-    'Okay what\'s the most delulu thing you\'ve done at NYU? Go!',
-    'Rate your major from one to ten, but you can\'t say nine!',
-    'Quick! Name three buildings at NYU that are NOT Bobst!',
+  const [question, answer] = pick([
+    ['Hiii, quick question for my series! How much do you pay for tuition and what do you do?', 'Too much. Mostly I call financial aid.'],
+    ['Okay, what’s the most delulu thing you’ve done at NYU? Go!', 'I thought I’d cook every night.'],
+    ['Rate your major from one to ten, but you can’t say nine!', 'Eight. Ask me again after midterms.'],
+    ['Quick! Name three buildings at NYU that are NOT Bobst!', 'Silver, Kimmel, Goddard. Was that fast enough?'],
   ]);
-  const c = await say(s, q, ['Answer on camera', '"Sorry, I\'m late for class"', 'Pretend you\'re a tourist']);
+  const racing = h.raceActive();
+  const c = await say(s, question, [
+    { text: answer, detail: racing ? 'On camera · 40 sec' : 'On camera' },
+    'Sorry, I’m running late!',
+    { text: 'Oh, I’m just here to see the Arch.', detail: racing ? 'Bluff · 10 sec' : 'Bluff' },
+  ]);
   if (c === 0) {
     if (h.raceActive()) h.spendRaceTime(40);
-    const style = await say(s, 'We\'re live! Keep it real, or go big for the chat?', ['Keep it real', 'Go big 🎤']);
+    const style = await say(s, 'We\'re live! Keep it real, or go big for the chat?', ['Let’s keep it real.', 'Okay, let’s go big!']);
     const today = dailyStats();
     if (style === 0) {
       await say(s, 'Love that. Wholesome content. My mom\'s gonna share this one.');
@@ -429,9 +482,9 @@ async function touristTalk(h: GameHooks) {
     return;
   }
   const c = await say(s, 'Excuse me! Is this the park from "Friends"? We\'re looking for their apartment!', [
-    '"That\'s in the West Village, Bedford and Grove."',
-    '"Yep, they lived right in the arch."',
-    '"Sorry, late for class!"',
+    'You’re close! It’s over on Bedford and Grove.',
+    'See that arch? They lived upstairs.',
+    'Sorry, I’m late for class!',
   ]);
   if (c === 0) {
     await say(s, 'Wow, a real local! Kids, say thank you to the New Yorker!');
@@ -467,16 +520,16 @@ async function froshTalk(h: GameHooks) {
     return;
   }
   const c = await say(s, 'Hi, sorry—um, is "Silver" a building? My schedule says "SILV 207" and I\'ve been walking in circles for ten minutes.', [
-    '"East side of the park, big limestone one with the violet flags. Tap in with Officer Reggie."',
-    '"It\'s inside Bobst. Top floor."',
-    '"Follow me!"',
+    'Yeah, east side of the park. Look for the purple flags.',
+    'Top floor of Bobst. Can’t miss it.',
+    'See that building over there? That’s Silver.',
   ]);
   if (c === 1) {
     await say(s, 'Bobst? Oh okay, thank you!! ...wait, why are you laughing?');
     endTalk();
     return;
   }
-  await say(s, c === 0 ? 'East side, limestone, violet flags, Reggie. Got it! You\'re a lifesaver.' : 'Oh my gosh, thank you!');
+  await say(s, c === 0 ? 'East side, purple flags. Got it! You\'re a lifesaver.' : 'Oh my gosh, thank you!');
   save.flags.froshHelped = true;
   addMoney(3);
   bumpFriend('frosh');
@@ -504,7 +557,7 @@ async function dormTalk() {
     return;
   }
   const warn = sleepWarning();
-  const c = await say(warn ? SPEAKERS.you : SPEAKERS.dorm, warn ?? 'Your room. Your roommate is already asleep. Call it a day?', [warn ? `Sleep anyway (redo Day ${currentDay()})` : 'Sleep 💤', 'Not yet']);
+  const c = await say(SPEAKERS.you, warn ?? 'My roommate’s already asleep. Call it a day?', bedtimeChoices(warn));
   endTalk();
   if (c === 0) goToSleep();
 }
@@ -539,13 +592,13 @@ async function leaderTalk() {
 
 async function bobstTalk(h: GameHooks) {
   if (h.raceActive()) {
-    await say(SPEAKERS.bobst, 'This computer is reserved for students who are not currently late to class.');
+    await say(SPEAKERS.you, 'If I log into Albert now, I’ll miss class.');
     endTalk();
     return;
   }
   const c = await say(SPEAKERS.bobst, 'Welcome to Bobst. A public computer is open. It has a sticky keyboard and 9% of a semester\'s worth of crumbs.', [
-    'Log into Albert (course registration)',
-    'Never mind',
+    { text: 'I should get my classes sorted.', detail: 'Log into Albert' },
+    'I’ll come back later.',
   ]);
   endTalk();
   if (c === 0) h.openAlbert();
@@ -641,7 +694,7 @@ export function npcDefs(anchors: {
     {
       id: 'subway', name: 'W 4 St station', behavior: 'static', at: () => anchors.subway, speaker: SPEAKERS.bobst, verb: 'Enter',
       talk: async (h) => {
-        if (h.raceActive()) { await say(SPEAKERS.bobst, 'No time for the subway. You have a class to make.'); endTalk(); return; }
+        if (h.raceActive()) { await say(SPEAKERS.you, 'No time for the subway. I’ve got class!'); endTalk(); return; }
         if (save.flags.story && !save.flags.firstClass) {
           await say(SPEAKERS.you, 'My first class at Silver comes before my first trip to Brooklyn.');
           endTalk();

@@ -143,7 +143,7 @@ export class SquirrelHeist {
     bumpFriend('ari');
     persist();
     this.scene.flashScreen(0x2a9d8f);
-    await say(SPEAKERS.ari, `YOU GOT MY ${loot.toUpperCase()} BACK?! In ${time.toFixed(1)} seconds?! Here, $${reward}. And I'm never eating a granola bar near a tree again.`, ['No problem 😎']);
+    await say(SPEAKERS.ari, `YOU GOT MY ${loot.toUpperCase()} BACK?! In ${time.toFixed(1)} seconds?! Here, $${reward}. And I'm never eating a granola bar near a tree again.`, ['You’re welcome. I need to sit down.']);
     endTalk();
   }
 
@@ -151,7 +151,7 @@ export class SquirrelHeist {
     this.cleanup();
     finishActivity('squirrels');
     persist();
-    await say(SPEAKERS.ari, `It went up the tree. It has my ${this.loot}. I think it’s building a dorm room.`, ['Sorry, Ari...']);
+    await say(SPEAKERS.ari, `It went up the tree. It has my ${this.loot}. I think it’s building a dorm room.`, ['Sorry, Ari. I almost had it.']);
     endTalk();
   }
 }

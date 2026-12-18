@@ -347,7 +347,7 @@ test('bench waiting, dorm sleep and reloading share one day across views', async
   await page.getByText('Citi Bike', { exact: true }).tap();
   await page.locator('.hud-prompt').filter({ hasText: 'Enter Goddard Hall' }).waitFor();
   await page.locator('.action-btn').tap();
-  await page.getByText('Sleep 💤').tap();
+  await page.locator('.dlg-choice').filter({ hasText: 'Sleep' }).tap();
   await page.getByText('Sleep until 8 AM · Day 2').tap();
   await clock.filter({ hasText: /Day 2 · 8:0\d AM/ }).waitFor();
   await page.reload();
@@ -415,9 +415,13 @@ test('a meal charges once at confirmation and Redo Day restores the morning', as
     return [save.money, save.spot.clock];
   });
   const before = await walletAndTime();
-  await page.getByText(/Chicken over rice/).click();
-  await page.getByText(/White sauce only/).click();
+  const chicken = page.locator('.dlg-choice').filter({ hasText: 'Chicken over rice' });
+  assert.equal(await chicken.locator('.dlg-reply > span').textContent(), 'Chicken over rice, please.');
+  assert.equal(await chicken.locator('.dlg-detail').textContent(), '$9');
+  await chicken.click();
+  await page.getByText(/Just white, please/).click();
   await page.getByText(/15 min.*31.00 left/).waitFor();
+  assert.equal(await page.locator('.dialogue .dlg-name').textContent(), 'Your order');
   assert.deepEqual(await walletAndTime(), before);
   await page.getByText(/Pay and eat/).click();
   await page.locator('.dlg-next').waitFor();
@@ -655,7 +659,7 @@ test('the planner leads from the ID desk through enrollment and sunrise to the B
   await next();
   await visit('first lunch', "Sami's cart");
   await page.getByText(/Chicken over rice/).tap();
-  await page.getByText(/White sauce only/).tap();
+  await page.getByText(/Just white, please/).tap();
   await page.getByText(/Pay and eat/).tap();
   await next();
   await next();
@@ -677,7 +681,7 @@ test('the planner leads from the ID desk through enrollment and sunrise to the B
   await visit('Move into', 'Goddard Hall');
   await next();
   await action();
-  await page.getByText(/Sleep 💤/).tap();
+  await page.locator('.dlg-choice').filter({ hasText: 'Sleep' }).tap();
   await tap('Sleep until 8 AM · Day 2');
   // The dorm looks west across the Square, then hands back the normal north-facing camera.
   await page.waitForFunction(() => {
@@ -828,7 +832,7 @@ test('speaker cards stay consistent across conversations and mini-games on touch
   };
   const badge = await check('Sami');
   await page.setViewportSize({ width: 568, height: 320 });
-  await page.getByText('Just looking').tap();
+  await page.getByText('I’m still deciding, thanks.').tap();
   await page.locator('.dialogue').waitFor({ state: 'hidden' });
   await page.setViewportSize({ width: 360, height: 640 });
   for (const [hook, name] of [['openPianoClass', 'Prof. Ivory'], ['openLookalike', 'Contest Host'],

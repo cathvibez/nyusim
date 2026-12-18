@@ -6,7 +6,7 @@ import { showRecap } from '../ui/dayCycle';
 import { speechCard } from '../ui/speech';
 import { say, endTalk } from '../ui/dialogue';
 import { METRICS } from './reminders';
-import { TASKS, DayTask } from '../content/days';
+import { TASKS, DayTask, bedtimeChoices } from '../content/days';
 import { feature, featureMode } from './features';
 import { el, modal, toast } from '../ui/dom';
 
@@ -83,7 +83,7 @@ export async function askToEndDay() {
   if (!daysOn()) { endDay(true); return; }
   const warn = sleepWarning();
   if (warn) {
-    const c = await say(SPEAKERS.you, warn, [`Sleep anyway (redo Day ${currentDay()})`, 'Not yet']);
+    const c = await say(SPEAKERS.you, warn, bedtimeChoices(warn));
     endTalk();
     if (c !== 0) return;
   }

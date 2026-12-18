@@ -103,8 +103,10 @@
   overflow-wrap: anywhere;
 }
 .dlg-choice { display: flex; align-items: center; gap: 10px; text-align: left; }
-.dlg-choice::before {
-  content: attr(data-key);
+.dlg-reply { flex: 1; display: flex; align-items: center; flex-wrap: wrap; gap: 3px 10px; }
+.dlg-detail { margin-left: auto; color: var(--violet); font-size: 13px; font-weight: 500; }
+.dlg-choice.done::before {
+  content: '✓';
   flex: none;
   width: 24px;
   line-height: 24px;
@@ -121,14 +123,13 @@
   box-shadow: none;
   cursor: default;
 }
-.dlg-choice.done::before { content: '✓'; color: #206753; background: #d6eee2; }
+.dlg-choice.done::before { color: #206753; background: #d6eee2; }
 .dlg-choices .dlg-next { justify-self: end; padding-inline: 20px; }
 :is(.dlg-choices, .btn-row) button:focus-visible { outline: 3px solid #af73ef; outline-offset: 2px; }
 @media (hover: hover) {
   :is(.dlg-choices, .btn-row) button:enabled:hover { background: var(--violet-soft); border-color: var(--violet); }
 }
 :is(.dlg-choices, .btn-row) button:enabled:active { transform: translateY(2px); box-shadow: none; }
-#ui.touch .dlg-choice:not(.done)::before { content: '›'; font-size: 21px; }
 #ui:has(.dialogue:not(.hidden)) :is(.joy-base,.sprint-btn,.action-btn,.hud-prompt,.hud-keys,.hud-objective) { visibility: hidden; }
 .chess .speech-card, .drill-say-card {
   padding: 8px 10px;
