@@ -127,6 +127,22 @@ export class ThreeWorld implements ParkRenderer {
     this.camera.setViewOffset(width, height, 0, -height * (portrait ? 0.235 : 0.26), width, height);
   }
 
+  /** Move the shadow frustum only by whole shadow-map texels across the light's view.
+   *  Otherwise every re-centre (each game minute, every 25 cm walked) resamples the
+   *  shadow edges on a new grid and they crawl across the ground. */
+  private snapToShadowTexels(target: THREE.Vector3, toSun: THREE.Vector3, shadow: THREE.DirectionalLightShadow) {
+    const cam = shadow.camera;
+    const texel = (cam.right - cam.left) / shadow.mapSize.x;
+    const forward = this.snapForward.copy(toSun).normalize();
+    const right = this.snapRight.crossVectors(THREE.Object3D.DEFAULT_UP, forward).normalize();
+    const up = this.snapUp.crossVectors(forward, right);
+    const r = target.dot(right), u = target.dot(up);
+    target.addScaledVector(right, Math.round(r / texel) * texel - r).addScaledVector(up, Math.round(u / texel) * texel - u);
+  }
+  private snapForward = new THREE.Vector3();
+  private snapRight = new THREE.Vector3();
+  private snapUp = new THREE.Vector3();
+
   private lightPark(x: number, z: number) {
     // Only the scenery casts into the shadow map. Reuse it while standing
     // still, including while paused or talking to a character.
@@ -145,6 +161,7 @@ export class ThreeWorld implements ParkRenderer {
       sun.y *= 0.82;
       sun.setLength(92);
       sunLight.target.position.set(x, 0, z - 18);
+      this.snapToShadowTexels(sunLight.target.position, sun, sunLight.shadow);
       sun.add(sunLight.target.position);
       sunLight.intensity *= 1.65;
       sunLight.color.g *= 1 - 0.09 * day;
