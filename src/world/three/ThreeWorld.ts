@@ -154,8 +154,9 @@ export class ThreeWorld implements ParkRenderer {
       this.bounce.intensity = 0.42 + 0.65 * day;
       this.poolLight.intensity = 75 * this.night;
       stars.position.set(x, 0, z);
-      this.fog.color.lerp(sunLight.color, 0.58 * day);
-      this.scene.background = this.fog.color;
+      // Warm the distant haze a little, but leave the sky the time-of-day blue
+      // that setTimeOfDay painted. Lerping the sky toward the sun turned it beige.
+      this.fog.color.lerp(sunLight.color, 0.2 * day);
       this.element.style.setProperty('--sunlight', String(day));
       this.element.style.setProperty('--sun-x', (50 + (sun.x - x) * 0.35) + '%');
       this.lamps(this.night);
