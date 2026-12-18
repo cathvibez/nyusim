@@ -3,7 +3,7 @@
 
 /** Single-image sprites: key → file (without extension). */
 export const IMAGES = [
-  'npc_sami', 'npc_maya', 'npc_brayden', 'npc_piano_guy',
+  'npc_jess', 'npc_ivory', 'npc_sami', 'npc_maya', 'npc_brayden', 'npc_piano_guy',
   'npc_teddy', 'npc_vee', 'npc_professor', 'npc_reggie', 'npc_host', 'npc_ari', 'npc_hazel',
   'prop_bobst_computer', 'item_earbuds', 'item_camera', 'item_iced_coffee', 'fx_speed_puff', 'item_coin',
   'pin_halal', 'pin_chess', 'pin_fountain', 'pin_arch', 'pin_silver', 'pin_bobst', 'pin_kimmel',

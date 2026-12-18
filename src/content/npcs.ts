@@ -641,6 +641,7 @@ export function npcDefs(anchors: {
     },
     {
       id: 'ivory', name: 'Prof. Ivory', game: '🎓 Piano 101', behavior: 'static', at: () => anchors.pless, speaker: SPEAKERS.ivory, talk: ivoryTalk,
+      art: { kind: 'image', key: 'npc_ivory' },
       look: { skin: 0xc68642, hair: 0xd9d9d9, top: 0x6a4c93, bottom: 0x2e2a3a, hairStyle: 'long' },
       barks: ['Posture!', 'Curved fingers, people.', 'C is not a suggestion.'],
     },
@@ -715,6 +716,7 @@ export function npcDefs(anchors: {
   if (daysOn()) defs.push(
     {
       id: 'leader', name: 'Jess', behavior: 'static', at: () => anchors.leader, speaker: SPEAKERS.leader, talk: leaderTalk,
+      art: { kind: 'image', key: 'npc_jess' },
       look: { skin: 0x8d5524, hair: 0x2b1b12, top: 0x8900e1, bottom: 0x2c3e50, hairStyle: 'long' },
       barks: ['Welcome to NYU! 💜', 'New student? Come say hi!'],
     },
