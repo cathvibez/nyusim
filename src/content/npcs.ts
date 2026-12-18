@@ -108,7 +108,7 @@ async function guardTalk(h: GameHooks) {
     f < 3 ? 'You again. Tap it, let\'s see if it works today.' :
     f < 6 ? 'My favorite student. Go on, tap.' :
     'Don\'t even tap. I know your face. ...Okay, tap anyway, rules are rules.';
-  const c = await say(s, greet, ['Tap NYU ID', 'Ask about the elevators', 'Just saying hi', 'Leave']);
+  const c = await say(s, greet, ['Tap NYU ID', { text: 'Ask about the elevators', done: !!save.flags.stairsTip }, 'Just saying hi', 'Leave']);
   if (c === 0) {
     const fails = Math.random() < Math.max(0.12, 0.45 - f * 0.06);
     if (fails) {
@@ -336,8 +336,8 @@ async function hazelTalk(h: GameHooks) {
   if (h.raceActive()) { await say(s, 'The squirrels will wait. Your professor won\'t.'); endTalk(); return; }
   const c = await say(s, save.squirrel.whisperRuns
     ? `Back for more? The Dex is at ${save.squirrel.dex.length} of 6. The white one is still out there.`
-    : 'I\'ve fed the squirrels of this park for thirty-one years. They trust me. They don\'t trust you. Yet. Want to learn?', ['🥜 Teach me (Squirrel Whisperer)', 'Are they... dangerous?', 'Maybe later']);
-  if (c === 1) { await say(s, 'Only to AirPods. Ask Ari over there.'); endTalk(); return; }
+    : 'I\'ve fed the squirrels of this park for thirty-one years. They trust me. They don\'t trust you. Yet. Want to learn?', ['🥜 Teach me (Squirrel Whisperer)', { text: 'Are they... dangerous?', done: !!save.flags.askedHazel }, 'Maybe later']);
+  if (c === 1) { save.flags.askedHazel = true; persist(); await say(s, 'Only to AirPods. Ask Ari over there.'); endTalk(); return; }
   endTalk();
   if (c === 0) h.openSquirrelWhisperer();
 }
@@ -347,8 +347,10 @@ async function hostTalk(h: GameHooks) {
   if (h.raceActive()) { await say(s, 'No time to judge, you\'re clearly late for something! Run!'); endTalk(); return; }
   const c = await say(s, save.lookalike.runs
     ? 'The judge returns! We\'ve got a fresh batch of look-alikes and the bookies are hungry.'
-    : 'Hey! You! You look like someone with TASTE. The Washington Square Look-Alike Contest needs a judge. Interested?', ['🎤 Judge the contest (bet on your calls)', 'What is this?', 'Pass']);
+    : 'Hey! You! You look like someone with TASTE. The Washington Square Look-Alike Contest needs a judge. Interested?', ['🎤 Judge the contest (bet on your calls)', { text: 'What is this?', done: !!save.flags.askedLookalike }, 'Pass']);
   if (c === 1) {
+    save.flags.askedLookalike = true;
+    persist();
     await say(s, 'Started with one guy dressed as a certain curly-haired actor. Now it\'s every weekend. Crowds. Cops. A mustache category. It\'s culture.');
     endTalk();
     return;
@@ -429,6 +431,14 @@ async function tiktokTalk(h: GameHooks) {
 
 async function touristTalk(h: GameHooks) {
   const s = SPEAKERS.tourist;
+  // Once you've pointed them to the right street, the family moves on from the "Friends" question.
+  if ((save.friendship.tourist ?? 0) > 0 && !h.raceActive()) {
+    await say(s, pick(['Our favorite New Yorker! We found Bedford and Grove. The kids made me take forty pictures.', 'The local! Thanks again for the Friends tip. We\'re doing Little Italy next.']));
+    if (hasNumber('tourist')) await say(s, pick(['Check your texts, the list is in there! Pictures or it didn\'t happen!', 'Did you get the bridge shot yet? DUMBO! Washington Street!']));
+    else await offerNumber('tourist', s, 'Say, you know the city. Here\'s my number. I\'ll text you our sightseeing list. Five spots. I made a spreadsheet.');
+    endTalk();
+    return;
+  }
   const c = await say(s, 'Excuse me! Is this the park from "Friends"? We\'re looking for their apartment!', [
     '"That\'s in the West Village, Bedford and Grove."',
     '"Yep, they lived right in the arch."',
