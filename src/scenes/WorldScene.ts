@@ -8,14 +8,14 @@ import { CaptionLayout } from '../world/captions';
 import { campusEntranceAt } from '../world/campusArt';
 import { WorldViews, initialView, type Direction } from '../world/worldView';
 import { Character, Look } from '../world/character';
-import { preloadSprites, postprocessSprites, setPeopleCrisp, STUDENT_SHEETS } from '../world/sprites';
+import { preloadSprites, postprocessSprites, setPeopleCrisp } from '../world/sprites';
 import { Ambient } from '../world/ambient';
 import { openPause } from '../ui/pause';
 import {
   MAP_W, MAP_H, collision, findBuilding, chessTables, fountain, arch, parkBounds, parkCenter, Building, pois, roads,
 } from '../world/mapData';
 import { Pt, centroid } from '../world/geometry';
-import { npcDefs, NpcDef, GameHooks, STUDENT_LOOKS, STUDENT_BARKS } from '../content/npcs';
+import { npcDefs, NpcDef, GameHooks } from '../content/npcs';
 import { session, save, advanceMinutes, persist, emit, Settings } from '../game/state';
 import { chooseWait, waitOptions } from '../ui/dayCycle';
 import { Hud } from '../ui/hud';
@@ -157,7 +157,6 @@ export class WorldScene extends Phaser.Scene {
     this.spawnProps();
     this.spawnNpcs();
     this.markTreesCoveringNpcs();
-    this.spawnStudents(16);
 
     let start: Pt = [fountain[0] - 2, fountain[1] + 17];
     const spot = save.spot;
@@ -387,7 +386,7 @@ export class WorldScene extends Phaser.Scene {
    *  Skips the person being walked to, and anyone within 3 m of `except`. people = false: walls and objects only. */
   private pathFree(target?: Npc, people = true, except?: Pt) {
     const solid = !people ? [] : this.npcs
-      .filter((n) => n !== target && !(n.def.behavior === 'wander' && !n.temp))
+      .filter((n) => n !== target)
       .filter((n) => !except || Math.hypot(n.ch.x - except[0], n.ch.y - except[1]) > 3)
       .map((n) => ({ x: n.ch.x, y: n.ch.y, r: (n.def.behavior === 'tourist' ? 0.75 : 0.45) + PLAYER_RADIUS + 0.1 }));
     return (x: number, y: number) =>
@@ -600,30 +599,6 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  spawnStudents(n: number, near?: Pt, spread = 0) {
-    const out: Npc[] = [];
-    for (let i = 0; i < n; i++) {
-      let p: Pt = [0, 0];
-      for (let tries = 0; tries < 30; tries++) {
-        p = near
-          ? [near[0] + (Math.random() - 0.5) * spread, near[1] + (Math.random() - 0.5) * spread]
-          : [parkBounds.minX + 8 + Math.random() * (parkBounds.maxX - parkBounds.minX - 16), parkBounds.minY + 8 + Math.random() * (parkBounds.maxY - parkBounds.minY - 16)];
-        if (!collision.hitsCircle(p[0], p[1], 0.6)) break;
-      }
-      const look = STUDENT_LOOKS[Math.floor(Math.random() * STUDENT_LOOKS.length)];
-      const sheet = STUDENT_SHEETS[1 + Math.floor(Math.random() * (STUDENT_SHEETS.length - 1))];
-      const ch = new Character(this, sheet, look, p[0], p[1], undefined, { kind: 'sheet', key: sheet });
-      const def: NpcDef = {
-        id: `student${this.npcs.length}`, name: '', look, behavior: 'wander', at: () => p,
-        speaker: { name: 'Student', color: '#57068c' }, barks: STUDENT_BARKS, wanderRadius: near ? 15 : 60, speed: 1.4 + Math.random() * 0.9,
-      };
-      const npc: Npc = { def, ch, home: p, wait: Math.random() * 4, barkCd: 4 + Math.random() * 20, chaseCd: 0, temp: !!near };
-      this.npcs.push(npc);
-      out.push(npc);
-    }
-    return out;
-  }
-
   spawnTemp(def: NpcDef): Npc {
     const [x, y] = def.at();
     const ch = new Character(this, `npc_${def.id}`, def.look, x, y, def.name || undefined, def.art);
@@ -775,7 +750,6 @@ export class WorldScene extends Phaser.Scene {
   private blocked(x: number, y: number) {
     if (collision.hitsCircle(x, y, PLAYER_RADIUS)) return true;
     for (const n of this.npcs) {
-      if (n.def.behavior === 'wander' && !n.temp) continue; // ambient students let you squeeze by
       const r = n.def.behavior === 'tourist' ? 0.75 : 0.45;
       if ((n.ch.x - x) ** 2 + (n.ch.y - y) ** 2 < (r + PLAYER_RADIUS) ** 2) {
         // allow moving away from an overlapping NPC

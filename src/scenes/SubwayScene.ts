@@ -5,7 +5,6 @@
 import Phaser from 'phaser';
 import { S, WALK_SPEED, SPRINT_SPEED, COLORS } from '../config';
 import { Character, Look } from '../world/character';
-import { STUDENT_SHEETS } from '../world/sprites';
 import { ensureBenchTextures, BENCH_TEX_H } from '../world/benchArt';
 import { save, session, addMoney, persist, fmtDayClock, advanceMinutes, on } from '../game/state';
 import { FARE, sub, giveCard, cardShortLabel } from '../game/subway';
@@ -838,7 +837,7 @@ export class SubwayScene extends Phaser.Scene {
       12.0,
       16.8,
       'Swipe guy',
-      { kind: 'sheet', key: STUDENT_SHEETS[5] ?? 'student' },
+      { kind: 'image', key: 'npc_swipe' },
     );
     this.swipeGuy.face(-1, 0);
     this.swipeGuy.tag?.setFontSize('8.5px').setResolution(2);
@@ -859,31 +858,26 @@ export class SubwayScene extends Phaser.Scene {
       28.05,
       14.6,
       'Local',
-      { kind: 'sheet', key: STUDENT_SHEETS[1] ?? 'student' },
+      { kind: 'image', key: 'npc_local' },
     );
     this.localNpc.face(0, 1);
     this.localNpc.tag?.setFontSize('8.5px').setResolution(2);
 
-    // 3. Ambient waiting commuters reusing existing walk sheets
-    const commuters: { key: string; x: number; y: number; face: [number, number]; pace?: number }[] = [
-      { key: STUDENT_SHEETS[2] ?? 'student', x: 18.2, y: 16.5, face: [0, 1] },
-      { key: STUDENT_SHEETS[4] ?? 'student', x: 25.4, y: 10.2, face: [0, -1] },
-      { key: 'npc_tourist_dad_walk', x: 35.6, y: 15.6, face: [1, 0], pace: 1.6 },
-      { key: STUDENT_SHEETS[3] ?? 'student', x: 42.6, y: 11.4, face: [-1, 0] },
-    ];
-    commuters.forEach((c, idx) => {
-      const ch = new Character(this, `sub_amb_${idx}`, PLAYER_LOOK, c.x, c.y, undefined, { kind: 'sheet', key: c.key });
-      ch.face(c.face[0], c.face[1]);
-      this.ambientChars.push({ ch, homeX: c.x, homeY: c.y, phase: idx * 1.7, pace: c.pace });
-    });
+    // The map reader waits while her partner paces the platform.
+    const dad = new Character(this, 'sub_dad', PLAYER_LOOK, 35.6, 15.6, undefined, { kind: 'sheet', key: 'npc_tourist_dad_walk' });
+    const mom = new Character(this, 'sub_mom', PLAYER_LOOK, 42.6, 11.4, undefined, { kind: 'image', key: 'npc_tourist_mom' });
+    this.ambientChars.push(
+      { ch: dad, homeX: dad.x, homeY: dad.y, phase: 3.4, pace: 1.6 },
+      { ch: mom, homeX: mom.x, homeY: mom.y, phase: 0 },
+    );
 
     // Occasional Tourist Dad confusion line!
     this.time.addEvent({
       delay: 8500,
       loop: true,
       callback: () => {
-        if (this.paid && !this.modalOpen && !this.boarding && this.ambientChars[2]) {
-          this.sayCrisp(this.ambientChars[2].ch, 'Honey, is DUMBO uptown or downtown?', 2800);
+        if (this.paid && !this.modalOpen && !this.boarding) {
+          this.sayCrisp(dad, 'Honey, is DUMBO uptown or downtown?', 2800);
         }
       },
     });

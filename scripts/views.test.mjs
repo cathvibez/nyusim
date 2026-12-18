@@ -791,13 +791,17 @@ test('the player walks through eight frames per direction and rests on the same 
     return {
       frames, idle,
       playerWidth: player.sprite.frame.width,
-      studentWidth: world.textures.get('student_v1').get(0).width,
+      touristWidth: world.textures.get('npc_tourist_dad_walk').get(0).width,
+      copies: world.npcs.filter(n => /^(student|player_walk)/.test(n.ch.sprite.texture.key)).length,
+      recolors: world.textures.getTextureKeys().filter(key => key.startsWith('student_v')),
     };
   });
   assert.deepEqual(result.frames, Array.from({ length: 32 }, (_, i) => i));
   assert.deepEqual(result.idle, [0, 8, 16, 24]);
   assert.equal(result.playerWidth, 128);
-  assert.equal(result.studentWidth, 64);
+  assert.equal(result.touristWidth, 64);
+  assert.equal(result.copies, 0);
+  assert.deepEqual(result.recolors, []);
 });
 
 test('speaker cards stay consistent across conversations and mini-games on touch', async t => {

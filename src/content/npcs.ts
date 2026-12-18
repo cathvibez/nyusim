@@ -551,32 +551,6 @@ async function bobstTalk(h: GameHooks) {
   if (c === 0) h.openAlbert();
 }
 
-// ---------------------------------------------------------------- ambient students
-export const STUDENT_BARKS = [
-  'Albert crashed again.',
-  'Is Lipton open or is it a Weinstein day?',
-  'I have a 9:30 in Silver and I live in Brooklyn. Pray for me.',
-  'The Bobst stacks are a social experiment.',
-  'My shopping cart has 11 classes. I can take 4.',
-  'Did you see the guy with the cat on his head?',
-  'Who keeps scheduling 8ams?',
-  'Kimmel escalators are my cardio.',
-  'Wait, where\'s Gould Plaza again?',
-  'I\'m not lost, I\'m exploring.',
-  'Someone just asked me how much tuition is. On camera.',
-];
-
-export const STUDENT_LOOKS: Look[] = [
-  { skin: 0xf1c27d, hair: 0x2b1a10, top: 0x57068c, bottom: 0x2c3e50, extra: 'backpack' },
-  { skin: 0xe0ac69, hair: 0x111111, top: 0xffffff, bottom: 0x34495e, extra: 'backpack', hairStyle: 'long' },
-  { skin: 0x8d5524, hair: 0x111111, top: 0x2a9d8f, bottom: 0x222222, extra: 'bag', hairStyle: 'bun' },
-  { skin: 0xc68642, hair: 0x3b2314, top: 0xe9c46a, bottom: 0x264653, extra: 'glasses' },
-  { skin: 0xffdbac, hair: 0xd4a017, top: 0x8900e1, bottom: 0x1d3557, extra: 'beanie', hairStyle: 'long' },
-  { skin: 0x5c3a21, hair: 0x0b0b0b, top: 0x1d1d1d, bottom: 0x6c757d, extra: 'backpack' },
-  { skin: 0xf5d0b0, hair: 0x7b3f00, top: 0xb98ee0, bottom: 0x3a3a3a, extra: 'bag', hairStyle: 'long' },
-  { skin: 0xd8a47f, hair: 0x222222, top: 0xd62828, bottom: 0x003049, extra: 'glasses', hairStyle: 'short' },
-];
-
 // ---------------------------------------------------------------- definitions
 export function npcDefs(anchors: {
   silverGuard: Pt; halalCart: Pt; chess: Pt[]; piano: Pt; arch: Pt; kimmel: Pt; bobst: Pt; fountain: Pt; pless: Pt; subway: Pt; archPhoto: Pt; goddard: Pt; idDesk: Pt; leader: Pt;

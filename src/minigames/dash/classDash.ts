@@ -30,7 +30,7 @@ const GAME_PER_REAL = 3; // game seconds per real second (independent arcade tim
 const PX = 6; // pixels per unit on screen
 
 type ObKind = 'tourist' | 'tiktok' | 'pigeons' | 'bike' | 'steam' | 'coffee' | 'halal';
-interface Ob { kind: ObKind; d: number; lane: number; x?: number; vx?: number; hit?: boolean; t?: number }
+interface Ob { kind: ObKind; tourist?: 'dad' | 'mom'; d: number; lane: number; x?: number; vx?: number; hit?: boolean; t?: number }
 
 const SPRITES = {
   player: 'sprites/player_walk_2x.png',
@@ -41,8 +41,8 @@ const SPRITES = {
   plane: 'sprites/tree_london_plane.png',
   oak: 'sprites/tree_oak.png',
   maple: 'sprites/tree_autumn_maple.png',
-  student: 'sprites/student_walk.png',
-  camera: 'sprites/item_camera.png',
+  dad: 'sprites/npc_tourist_dad.png',
+  mom: 'sprites/npc_tourist_mom.png',
   bike: 'sprites/vehicle_citibike.png',
   puff: 'sprites/fx_speed_puff.png',
   cart: 'sprites/prop_halal_cart.png',
@@ -74,7 +74,7 @@ function buildCourse(): Ob[] {
     const blocked = [0, 1, 2].filter((l) => l !== free);
     if (kind === 'tourist') {
       // a tour group fills two lanes
-      for (const l of blocked) obs.push({ kind, d: d + rand(-1, 1), lane: l });
+      blocked.forEach((lane, i) => obs.push({ kind, tourist: i === 0 ? 'dad' : 'mom', d: d + rand(-1, 1), lane }));
     } else if (kind === 'bike') {
       const dir = Math.random() < 0.5 ? 1 : -1;
       obs.push({ kind, d, lane: 1, x: dir > 0 ? -0.8 : 2.8, vx: dir * rand(1.1, 1.6) });
@@ -164,7 +164,6 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
     card.querySelector('button')?.setAttribute('disabled', '');
     const img = await loadSprites();
     if (closed) return;
-    const tourists = [95, 150, 30, 200].map((h) => recolorHoodie(img.student, h));
     const course = buildCourse();
     let dist = 0, lane = 1, laneX = 1, stamina = 1, stumble = 0, boost = 0, animT = 0;
     let hits = 0;
@@ -342,10 +341,8 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
         if (gone) continue;
         const age = o.hit && o.t ? (now - o.t) / 400 : 0;
         if (o.kind === 'tourist') {
-          const a = tourists[Math.floor(o.d) % tourists.length], b = tourists[(Math.floor(o.d) + 1) % tourists.length];
-          drawStudent(c, a, x - 12, y, 0, Math.floor(now / 300) % 2 ? 0 : 2, 1.05);
-          drawStudent(c, b, x + 12, y + 4, 0, 0, 1.05);
-          drawImg(img.camera, x, y - 52, 0.55);
+          const tourist = img[o.tourist ?? 'dad'];
+          drawImg(tourist, x, y, 68 / tourist.height);
         } else if (o.kind === 'tiktok') {
           drawImg(img.brayden, x, y + 4, 1.0);
           c.font = '18px system-ui';
@@ -573,36 +570,8 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
   intro();
 }
 
-/** Copy of the walk sheet with the purple hoodie shifted to another hue (so tourists don't look like you). */
-function recolorHoodie(sheet: HTMLImageElement, hue: number): HTMLCanvasElement {
-  const cv = document.createElement('canvas');
-  cv.width = sheet.width || 1;
-  cv.height = sheet.height || 1;
-  const c = cv.getContext('2d', { willReadFrequently: true })!;
-  if (!sheet.width) return cv;
-  c.drawImage(sheet, 0, 0);
-  const im = c.getImageData(0, 0, cv.width, cv.height);
-  const d = im.data;
-  for (let i = 0; i < d.length; i += 4) {
-    if (!d[i + 3]) continue;
-    const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
-    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dl = mx - mn;
-    if (dl < 0.08) continue;
-    const sat = l > 0.5 ? dl / (2 - mx - mn) : dl / (mx + mn);
-    let h = mx === r ? ((g - b) / dl) % 6 : mx === g ? (b - r) / dl + 2 : (r - g) / dl + 4;
-    h = (h * 60 + 360) % 360;
-    if (h < 250 || h > 315 || sat < 0.28) continue;
-    // HSL -> RGB with the new hue
-    const C = (1 - Math.abs(2 * l - 1)) * sat, X = C * (1 - Math.abs(((hue / 60) % 2) - 1)), m = l - C / 2;
-    const [rr, gg, bb] = hue < 60 ? [C, X, 0] : hue < 120 ? [X, C, 0] : hue < 180 ? [0, C, X] : hue < 240 ? [0, X, C] : hue < 300 ? [X, 0, C] : [C, 0, X];
-    d[i] = (rr + m) * 255; d[i + 1] = (gg + m) * 255; d[i + 2] = (bb + m) * 255;
-  }
-  c.putImageData(im, 0, 0);
-  return cv;
-}
-
 /** Draws one frame of the walk sheet (row: 0 south, 3 north), anchored at the feet. */
-function drawStudent(c: CanvasRenderingContext2D, sheet: HTMLImageElement | HTMLCanvasElement, x: number, y: number, row: number, col: number, scale: number) {
+function drawStudent(c: CanvasRenderingContext2D, sheet: HTMLImageElement, x: number, y: number, row: number, col: number, scale: number) {
   if (!sheet.width) return;
   const f = sheet.height / 4, s = 64 * scale;
   c.drawImage(sheet, col * f, row * f, f, f, x - s / 2, y - s * 0.953, s, s);

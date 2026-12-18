@@ -18,17 +18,6 @@ export const WALK_FRAME = 64;
 export const DIR_ROW = { south: 0, west: 1, east: 2, north: 3 } as const;
 export type Dir = keyof typeof DIR_ROW;
 
-/** Hoodie recolors for ambient students (degrees of hue rotation applied to the violet hoodie). */
-const STUDENT_VARIANTS: { key: string; hue: number; sat?: number; light?: number }[] = [
-  { key: 'student_v1', hue: 180 }, // teal
-  { key: 'student_v2', hue: 95 }, // red
-  { key: 'student_v3', hue: -130 }, // green
-  { key: 'student_v4', hue: 140 }, // orange-ish
-  { key: 'student_v5', hue: 0, sat: 0, light: 0.35 }, // charcoal
-  { key: 'student_v6', hue: -50 }, // blue
-];
-export const STUDENT_SHEETS = ['student', ...STUDENT_VARIANTS.map((v) => v.key)];
-
 export function preloadSprites(scene: Phaser.Scene) {
   for (const [key, file] of Object.entries(SHEETS)) {
     const size = key === 'player_walk' ? 128 : WALK_FRAME;
@@ -40,11 +29,10 @@ export function preloadSprites(scene: Phaser.Scene) {
 export function postprocessSprites(scene: Phaser.Scene) {
   for (const k of NEAREST) scene.textures.get(k).setFilter(Phaser.Textures.FilterMode.NEAREST);
   scrubLampBanner(scene);
-  makeStudentVariants(scene);
 }
 
 /** People and the tourist dad's walk: drawn close to 1:1 in Classic, so smoothing them only blurs. */
-const PEOPLE = [...Object.keys(SHEETS), ...IMAGES.filter((k) => k.startsWith('npc_')), ...STUDENT_VARIANTS.map((v) => v.key)];
+const PEOPLE = [...Object.keys(SHEETS), ...IMAGES.filter((k) => k.startsWith('npc_'))];
 let peopleCrisp: boolean | undefined;
 
 /** Nearest-pixel people while they show at about their own size or bigger. Zoomed far out,
@@ -89,49 +77,4 @@ function scrubLampBanner(scene: Phaser.Scene) {
   scene.textures.remove('prop_nyu_lamppost');
   scene.textures.addCanvas('prop_nyu_lamppost', c);
   scene.textures.get('prop_nyu_lamppost').setFilter(Phaser.Textures.FilterMode.NEAREST);
-}
-
-function makeStudentVariants(scene: Phaser.Scene) {
-  const src = scene.textures.get('student').getSourceImage() as HTMLImageElement;
-  for (const v of STUDENT_VARIANTS) {
-    const c = document.createElement('canvas');
-    c.width = src.width;
-    c.height = src.height;
-    const ctx = c.getContext('2d', { willReadFrequently: true })!;
-    ctx.drawImage(src, 0, 0);
-    const img = ctx.getImageData(0, 0, c.width, c.height);
-    const d = img.data;
-    for (let i = 0; i < d.length; i += 4) {
-      if (d[i + 3] < 10) continue;
-      const [h, s, l] = rgbToHsl(d[i], d[i + 1], d[i + 2]);
-      if (s > 0.28 && h > 250 && h < 310) {
-        const [r, g, b] = hslToRgb((h + v.hue + 360) % 360, v.sat ?? s, v.light !== undefined ? Math.min(0.9, l * (v.light / 0.35) * 0.9) : l);
-        d[i] = r; d[i + 1] = g; d[i + 2] = b;
-      }
-    }
-    ctx.putImageData(img, 0, 0);
-    const tex = scene.textures.addCanvas(v.key, c)!;
-    const cols = Math.floor(c.width / WALK_FRAME), rows = Math.floor(c.height / WALK_FRAME);
-    for (let r = 0; r < rows; r++)
-      for (let col = 0; col < cols; col++) tex.add(r * cols + col, 0, col * WALK_FRAME, r * WALK_FRAME, WALK_FRAME, WALK_FRAME);
-  }
-}
-
-function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
-  r /= 255; g /= 255; b /= 255;
-  const max = Math.max(r, g, b), min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  if (max === min) return [0, 0, l];
-  const d = max - min;
-  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-  let h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  h *= 60;
-  return [h, s, l];
-}
-
-function hslToRgb(h: number, s: number, l: number): [number, number, number] {
-  const k = (n: number) => (n + h / 30) % 12;
-  const a = s * Math.min(l, 1 - l);
-  const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-  return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
 }

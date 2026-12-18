@@ -2,7 +2,7 @@
 // tunnel/bridge views, live LED stop map, swaying straps, PA announcements, and station arrival.
 import Phaser from 'phaser';
 import { LINE_BY_ID, RouteOutcome } from '../minigames/subway/subwayData';
-import { STUDENT_SHEETS, DIR_ROW } from '../world/sprites';
+import { DIR_ROW } from '../world/sprites';
 import { save } from '../game/state';
 import { el, uiRoot } from '../ui/dom';
 import { bullet } from '../minigames/subway/subway';
@@ -342,16 +342,15 @@ export class SubwayCutscene extends Phaser.Scene {
       this.carGroup.add(sh);
     };
 
-    // Fellow riders using existing STUDENT_VARIANTS & tourist dad sprites!
-    const sideRiders: { key: string; x: number; y: number; frame: number; scale: number }[] = [
-      { key: STUDENT_SHEETS[1] ?? 'student', x: 96, y: 316, frame: DIR_ROW.south * 4, scale: 1.55 },
-      { key: STUDENT_SHEETS[3] ?? 'student', x: 196, y: 318, frame: DIR_ROW.south * 4, scale: 1.55 },
-      { key: 'npc_tourist_dad_walk', x: 534, y: 318, frame: DIR_ROW.south * 4, scale: 1.55 },
-      { key: STUDENT_SHEETS[5] ?? 'student', x: 626, y: 316, frame: DIR_ROW.south * 4, scale: 1.55 },
+    const sideRiders = [
+      { key: 'npc_local', x: 146, y: 316 },
+      { key: 'npc_tourist_dad', x: 534, y: 318 },
+      { key: 'npc_tourist_mom', x: 626, y: 316 },
     ];
     sideRiders.forEach((r, idx) => {
       addShadow(r.x, r.y + 4, 38);
-      const spr = this.add.sprite(r.x, r.y, r.key, r.frame).setOrigin(0.5, 0.95).setScale(r.scale);
+      const spr = this.add.sprite(r.x, r.y, r.key).setOrigin(0.5, 1);
+      spr.setScale(86 / spr.height);
       this.carGroup.add(spr);
       this.commuters.push({ spr, baseY: r.y, phase: idx * 1.4 });
     });
