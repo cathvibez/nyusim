@@ -5,7 +5,7 @@ import { addCage } from './street';
 import { paving, handball } from '../paving';
 import type { Pt } from '../geometry';
 import * as THREE from 'three';
-import { MAP_W, MAP_H, areas, roads, paths, lamps, trees, tables, buildings, archPiers, fountainBasin } from '../mapData';
+import { MAP_W, MAP_H, areas, roads, paths, lamps, trees, chessTables, buildings, archPiers, fountainBasin } from '../mapData';
 import { boundsOf, type Bounds, type Poly } from '../geometry';
 import { hash } from '../mapRenderer';
 
@@ -209,7 +209,7 @@ function addSurface(scene: THREE.Scene, cx: number, cz: number, width: number, h
       dot(x + Math.cos(a) * r, z + Math.sin(a) * r, 0.19, 0.12, i % 3 ? '#dfa044' : '#c06c30');
     }
   }
-  for (const [x, z] of tables) dot(x, z, 1.27, 0.66, '#45323938');
+  for (const [x, z] of chessTables) dot(x, z, 1.27, 0.66, '#45323938');
   for (const [x, z] of lamps) dot(x, z, 0.5, 0.5, '#47324a44');
 
   if (inset) {

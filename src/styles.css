@@ -193,6 +193,14 @@ button.danger { background: var(--red); color: #fff; border: none; border-radius
 .sq.cap { box-shadow: inset 0 0 0 4px rgba(230, 57, 70, .85); }
 .sq.check { background: radial-gradient(circle, #ff4d4d 20%, transparent 75%) !important; }
 .chess-status { text-align: center; font-family: var(--font); margin-top: 8px; min-height: 1.3em; }
+.chess-elo { font-size: 14px; color: #6b6478; margin-top: 2px; }
+.chess-elo.up { color: var(--green); }
+.chess-elo.down { color: #c0392b; }
+.chess-badge { display: inline-flex; align-items: center; gap: 10px; margin-top: 8px; padding: 6px 14px 6px 8px; border: 3px solid var(--ink); border-radius: 16px; background: #fff3c4; box-shadow: 0 3px 0 var(--ink); text-align: left; animation: chess-badge-pop .45s cubic-bezier(.3,1.6,.5,1); }
+.chess-badge-icon { font-size: 30px; line-height: 1; }
+.chess-badge small { display: block; font-size: 11px; color: #6b6478; text-transform: uppercase; letter-spacing: .05em; }
+@keyframes chess-badge-pop { from { transform: scale(.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .chess-badge { animation: none; } }
 
 /* ---------------- Albert (parody) */
 .albert .modal-card { width: min(1080px, 100%); max-width: 100%; height: min(760px, calc(100vh - 20px)); height: min(760px, calc(100dvh - 20px)); padding: 0; background: #f4f1ea; border-radius: 14px; display: flex; flex-direction: column; font-family: var(--body); overflow: hidden; }

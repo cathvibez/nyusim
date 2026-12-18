@@ -11,7 +11,7 @@ import { classicFacade, classicRoof, classicRoofRise } from './classicBuildings'
 import { campusName, facesWest } from './campusArt';
 import { northBrick, TWO_FIFTH, WING_BRICK, WING_HEIGHT } from './northSide';
 import {
-  collision, MAP_W, MAP_H, areas, roads, paths, buildings, trees, benches, lamps, tables, Building, fountain, fountainArt,
+  collision, MAP_W, MAP_H, areas, roads, paths, buildings, trees, benches, lamps, chessTables, Building, fountain, fountainArt,
 } from './mapData';
 import { ensureBenchTextures, BENCH_TEX_H, BENCH_TEX_E, BENCH_TEX_W } from './benchArt';
 
@@ -305,7 +305,7 @@ export class MapRenderer {
     }
 
     // chess table & lamp ground shadows (benches are now depth-sorted sit-able sprites in placeProps)
-    for (const [x, y] of tables) g.fillStyle(0x000000, 0.12).fillEllipse(x * S, y * S + 2, 40, 12);
+    for (const [x, y] of chessTables) g.fillStyle(0x000000, 0.12).fillEllipse(x * S, y * S + 2, 40, 12);
     for (const [x, y] of lamps) g.fillStyle(0x000000, 0.15).fillEllipse(x * S + 2, y * S + 1, 12, 5);
 
     // building + tree shadows (cast toward the north-east)
@@ -694,7 +694,7 @@ export class MapRenderer {
   private placeProps() {
     ensureBenchTextures(this.scene);
     for (const [x, y] of lamps) this.scene.add.image(x * S, y * S + 2, 'prop_nyu_lamppost').setOrigin(0.5, 1).setScale(0.95).setDepth(y * S);
-    for (const [x, y] of tables) this.props.push(this.scene.add.image(x * S, y * S + 6, 'prop_chess_table_set').setOrigin(0.5, 1).setScale(0.62).setDepth(y * S));
+    for (const [x, y] of chessTables) this.props.push(this.scene.add.image(x * S, y * S + 6, 'prop_chess_table_set').setOrigin(0.5, 1).setScale(0.62).setDepth(y * S));
     this.placeBenches();
   }
 
@@ -703,7 +703,7 @@ export class MapRenderer {
     const kept: Pt[] = [];
     for (const [x, y] of benches) {
       if (collision.hitsCircle(x, y, 0.6)) continue;
-      if (tables.some(([tx, ty]) => Math.hypot(tx - x, ty - y) < 2.6)) continue;
+      if (chessTables.some(([tx, ty]) => Math.hypot(tx - x, ty - y) < 2.6)) continue;
       if (kept.some(([kx, ky]) => Math.hypot(kx - x, ky - y) < 4.2)) continue;
       kept.push([x, y]);
     }
