@@ -78,6 +78,7 @@ export interface Settings {
   textSpeed: 'slow' | 'normal' | 'instant';
   nameTags: boolean;
   hints: boolean;
+  music: boolean;
   reduceFlashing: boolean;
   /** Camera zoom multiplier relative to the screen-size default. */
   zoom: number;
@@ -85,7 +86,7 @@ export interface Settings {
   rhythmOffset: number;
 }
 
-export const DEFAULT_SETTINGS: Settings = { view: 'classic', textSpeed: 'normal', nameTags: true, hints: true, reduceFlashing: false, zoom: 1, rhythmOffset: 0 };
+export const DEFAULT_SETTINGS: Settings = { view: 'classic', textSpeed: 'normal', nameTags: true, hints: true, music: true, reduceFlashing: false, zoom: 1, rhythmOffset: 0 };
 
 const practice = import.meta.env.DEV && location.pathname.endsWith('/playtest.html');
 const storyPreview = import.meta.env.DEV && new URLSearchParams(location.search).has('story');

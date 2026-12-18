@@ -96,3 +96,5 @@ Fan-made and unofficial. NYU Sim is unaffiliated with New York University. All c
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL).
 - [Pixel art](public/sprites/) generated with Nano Banana. See the [sprite prompts](docs/sprite-prompts.md).
 - *Rhapsody in Blue* performed by the Paul Whiteman Concert Orchestra with George Gershwin, 1924. Recording from the Library of Congress National Jukebox.
+
+- Park music by Kevin MacLeod ([George Street Shuffle](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300035), [Bossa Antigua](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700069)) and Jason Shaw ([Sideways Samba and Standard Jazz Bars](https://audionautix.com/free-music/JAZZ)). All four recordings are unchanged and licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Open **Phone → Credits** to choose a track or turn park music off.

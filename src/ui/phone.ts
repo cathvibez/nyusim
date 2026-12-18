@@ -1,3 +1,5 @@
+import { parkTracks } from '../content/parkMusic';
+import type { ParkMusic } from '../game/parkMusic';
 import { confirmAction } from './speech';
 import { myElo, earnedBadges } from '../game/chessRating';
 import { TASKS } from '../content/days';
@@ -12,6 +14,7 @@ import { daysOn, nextGoal, isDone, todoLeft, setStoryFlag } from '../game/days';
 import { reminders, addReminder, toggleReminder, deleteReminder, clearDone, overdueCount, isOverdue, dueLabel, SUGGESTIONS, type AutoKey } from '../game/reminders';
 
 export interface PhoneApps {
+  music: ParkMusic;
   albert(): void;
   race(): void;
   map(pin?: string): void;
@@ -26,6 +29,7 @@ export function openPhone(apps: PhoneApps) {
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { e.preventDefault(); e.stopPropagation(); close(); }
   };
   const { backdrop, card, close } = modal('phone', () => {
+    apps.music.onChange = undefined;
     session.busy = false;
     window.removeEventListener('keydown', onKey, true);
   });
@@ -38,6 +42,7 @@ export function openPhone(apps: PhoneApps) {
   card.append(el('div', { className: 'phone-notch' }), screen);
 
   const home = () => {
+    apps.music.onChange = undefined;
     screen.innerHTML = '';
     screen.append(
       el('div', { className: 'phone-status', html: `<span>${fmtDayClock(session.clock)}</span><span>NYU-WiFi ▂▄▆ · $${save.money.toFixed(0)}</span>` }),
@@ -75,6 +80,7 @@ export function openPhone(apps: PhoneApps) {
     app('📊', 'Stats', '#f4a261', stats);
     app('❓', 'How to play', '#457b9d', help);
     app('⚙️', 'Settings', '#6c757d', settings);
+    app('💿', 'Credits', '#dc795b', credits);
     screen.append(grid);
   };
 
@@ -270,9 +276,54 @@ export function openPhone(apps: PhoneApps) {
     ` }));
   };
 
+  const musicSwitch = () => {
+    const button = el('button', { className: 'phone-music', attrs: { role: 'switch', 'aria-label': 'Park music' } });
+    const paint = () => {
+      button.textContent = save.settings.music ? 'Park music on' : 'Park music off';
+      button.setAttribute('aria-checked', String(save.settings.music));
+    };
+    button.onclick = () => { apps.music.enable(!save.settings.music); paint(); };
+    paint();
+    return { button, paint };
+  };
+
+  const credits = () => {
+    const body = el('div', { className: 'phone-body credits' });
+    const link = (text: string, href: string) => el('a', { text, attrs: { href, target: '_blank', rel: 'noopener noreferrer' } });
+    const { button: toggle, paint: paintToggle } = musicSwitch();
+    body.append(el('div', { className: 'record-sleeve' }, [
+      el('b', { text: 'Washington Square' }), toggle,
+    ]));
+    const tracks = parkTracks.map(({ title, artist, source }, index) => {
+      const play = el('button', { text: title, onClick: () => {
+        apps.music.select(index);
+        if (!save.settings.music) { apps.music.enable(true); paintToggle(); }
+      } });
+      body.append(el('div', { className: 'credit-track' }, [play, link(artist, source)]));
+      return play;
+    });
+    const paint = () => tracks.forEach((button, i) => {
+      button.setAttribute('aria-pressed', String(apps.music.playing === i));
+    });
+    apps.music.onChange = paint;
+    paint();
+    body.append(
+      el('p', {}, ['All four recordings are used unchanged under ', link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'), '.']),
+      el('h4', { text: 'At the piano' }),
+      el('p', { text: 'Rhapsody in Blue · George Gershwin and the Paul Whiteman Concert Orchestra, 1924. Library of Congress National Jukebox.' }),
+      el('h4', { text: 'Map & artwork' }),
+      link('© OpenStreetMap contributors (ODbL)', 'https://www.openstreetmap.org/copyright'),
+      el('p', { text: 'Pixel art generated with Nano Banana.' }),
+      el('p', { text: 'Fan-made and unaffiliated with NYU.' }),
+    );
+    page('Credits', body);
+    screen.scrollTop = 0;
+  };
+
   const settings = () => {
     const body = el('div', { className: 'phone-body' });
     body.append(
+      musicSwitch().button,
       el('p', { text: 'Progress is saved in this browser automatically.' }),
       el('button', { className: 'danger', text: 'Reset save data', onClick: async () => { if (await confirmAction('Reset save data', 'Erase all progress? This reloads the game.', 'Erase progress')) resetSave(); } }),
     );

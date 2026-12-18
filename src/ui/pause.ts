@@ -150,7 +150,7 @@ export function openPause(cb: PauseCallbacks) {
       return wrap;
     };
 
-    const toggle = (key: 'nameTags' | 'hints' | 'reduceFlashing') => {
+    const toggle = (key: 'music' | 'nameTags' | 'hints' | 'reduceFlashing') => {
       const b = el('button', { className: 'switch', attrs: { role: 'switch' } });
       const paint = () => { b.classList.toggle('on', s[key]); b.setAttribute('aria-checked', String(s[key])); b.textContent = s[key] ? 'On' : 'Off'; };
       b.addEventListener('click', () => { s[key] = !s[key]; paint(); changed(); });
@@ -169,6 +169,7 @@ export function openPause(cb: PauseCallbacks) {
     return [
       header('Settings'),
       row('Text speed', 'How fast dialogue types out', segmented('textSpeed', [['slow', 'Slow'], ['normal', 'Normal'], ['instant', 'Instant']])),
+      row('Park music', 'Play the Washington Square soundtrack', toggle('music')),
       row('Name tags', 'Labels above NPCs', toggle('nameTags')),
       row('Control hints', 'Show the controls reminder in the corner', toggle('hints')),
       row('Reduce flashing', 'Softer screen flashes (late, caught, etc.)', toggle('reduceFlashing')),

@@ -66,6 +66,7 @@ function intro() {
   const { card, close } = modal('intro', () => {
     session.busy = false;
     save.seenIntro = true;
+    (game.scene.getScene('world') as WorldScene).music.start();
     persist();
   });
   card.append(

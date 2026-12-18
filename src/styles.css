@@ -1325,3 +1325,17 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
 
 :is(.hud-prompt, .sub-hud-prompt):is(:hover,:focus-visible) { background: var(--violet-2); outline: 2px solid var(--cream); }
 :is(.hud-prompt, .sub-hud-prompt):active { translate: 0 2px; box-shadow: none; }
+
+/* Phone credits — a record sleeve and its track listing. */
+.phone-music { background: #eee2ff; color: #391b4c; border: 2px solid #2e2a3a; border-radius: 18px; padding: 7px 13px; font: bold 14px var(--font); }
+.phone-music[aria-checked=true] { background: #98edcd; }
+.record-sleeve { position: relative; overflow: hidden; background: #ffba76; color: #2e2a3a; padding: 12px; border: 2px solid #2e2a3a; border-radius: 12px; }
+.record-sleeve b { display: block; max-width: 60%; margin-bottom: 6px; font: bold 22px/1 var(--font); }
+.record-sleeve::after { content: ''; position: absolute; width: 122px; height: 122px; top: 6px; right: -30px; border-radius: 50%; background: radial-gradient(circle, #2e2a3a 3px, #ec7764 4px 20px, transparent 21px), repeating-radial-gradient(circle, #2e2a3a 0 5px, #453b53 6px 7px); }
+.credits a { color: #ffdaab; text-underline-offset: 3px; }
+.credit-track { padding: 6px 0; border-bottom: 1px solid #ffffff36; }
+.credit-track button { display: block; width: 100%; color: white; background: transparent; border: none; padding: 0; text-align: left; font: 600 16px/1.65 var(--font); }
+.credit-track button::before { content: '▶'; display: inline-block; width: 26px; color: #d8b8fa; font-size: 12px; }
+.credit-track button[aria-pressed=true]::before { content: '♫'; color: #98edcd; }
+.credit-track button[aria-pressed=true] { color: #98edcd; }
+.credit-track a { margin-left: 26px; }

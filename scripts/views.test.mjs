@@ -874,3 +874,36 @@ test('opening flight plays independently in portrait and landscape without chang
   await page.getByRole('button', { name: 'Flight sound' }).waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('nyusim.save.v1')), null);
 });
+
+test('park soundtrack rotates, responds to phone credits and remembers mute', async t => {
+  const page = await newPage(t, { viewport: { width: 375, height: 740 }, isMobile: true, hasTouch: true });
+  await page.goto(url);
+  await ready(page, 'classic');
+  await enter(page);
+  const playing = file => page.waitForFunction(name => {
+    const audio = window.__game.scene.keys.world.music.audio;
+    return audio.currentSrc.endsWith(name + '.mp3') && !audio.paused && audio.currentTime > 0;
+  }, file);
+  await playing('george-street-shuffle');
+  await page.evaluate(() => {
+    const audio = window.__game.scene.keys.world.music.audio;
+    audio.currentTime = audio.duration - 0.2;
+  });
+  await playing('bossa-antigua');
+  await page.locator('.phone-btn').tap();
+  await page.getByText('Credits', { exact: true }).tap();
+  await page.getByText('Sideways Samba', { exact: true }).tap();
+  await playing('sideways-samba');
+  await page.getByText('Standard Jazz Bars', { exact: true }).tap();
+  await playing('standard-jazz-bars');
+  await page.getByRole('switch', { name: 'Park music' }).tap();
+  const paused = () => page.evaluate(() => window.__game.scene.keys.world.music.audio.paused);
+  assert.equal(await paused(), true);
+  await page.reload();
+  await ready(page, 'classic');
+  await page.keyboard.press('p');
+  await page.getByText('Settings', { exact: true }).tap();
+  assert.equal(await paused(), true);
+  await page.getByRole('switch', { name: 'Park music' }).tap();
+  await playing('george-street-shuffle');
+});

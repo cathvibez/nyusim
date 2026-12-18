@@ -19,6 +19,7 @@ import { npcDefs, NpcDef, GameHooks } from '../content/npcs';
 import { session, save, advanceMinutes, persist, emit, Settings } from '../game/state';
 import { chooseWait, waitOptions } from '../ui/dayCycle';
 import { Hud } from '../ui/hud';
+import { ParkMusic } from '../game/parkMusic';
 import { openPhone } from '../ui/phone';
 import { checkReminders } from '../game/reminders';
 import { checkContactTexts, spotsRevealed } from '../game/contacts';
@@ -110,6 +111,7 @@ export class WorldScene extends Phaser.Scene {
   private views!: WorldViews;
   windowView = false;
   private firstFrame = true;
+  music!: ParkMusic;
   private modalOpen = false;
   hooks!: GameHooks;
 
@@ -131,6 +133,14 @@ export class WorldScene extends Phaser.Scene {
   }
 
   create() {
+    this.music = new ParkMusic();
+    const suspend = () => this.music.suspend(true);
+    const resume = () => this.music.suspend(false);
+    this.events.on('pause', suspend).on('sleep', suspend).on('resume', resume).on('wake', resume);
+    this.events.once('shutdown', () => {
+      this.events.off('pause', suspend).off('sleep', suspend).off('resume', resume).off('wake', resume);
+      this.music.destroy();
+    });
     postprocessSprites(this);
     this.map = new MapRenderer(this);
     this.map.build();
@@ -1333,6 +1343,7 @@ export class WorldScene extends Phaser.Scene {
   private phone() {
     if (session.busy || this.overview) return;
     openPhone({
+      music: this.music,
       albert: () => this.hooks.openAlbert(),
       race: () => this.hooks.startRace(),
       map: pin => pin ? this.showOnMap(pin) : this.toggleOverview(),
@@ -1343,8 +1354,10 @@ export class WorldScene extends Phaser.Scene {
     session.busy = true;
     this.hud.setVisible(false);
     this.modalOpen = true;
+    this.music.suspend(true);
     open(() => {
       this.modalOpen = false;
+      this.music.suspend(false);
       session.busy = false;
       this.hud.setVisible(true);
       persist();
