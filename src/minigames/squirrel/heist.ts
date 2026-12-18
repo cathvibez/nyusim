@@ -22,6 +22,9 @@ export class SquirrelHeist {
   private target: Pt = [0, 0];
   private pause = 0;
   private t = 0;
+  private bait?: Phaser.GameObjects.Image;
+  private usedBait = false;
+  private still = 0;
   private img?: Phaser.GameObjects.Image;
   private pods?: Phaser.GameObjects.Image;
   private dust?: Phaser.GameObjects.Image;
@@ -42,6 +45,7 @@ export class SquirrelHeist {
   }
 
   forEachSprite(draw: (image: Phaser.GameObjects.Image, x: number, z: number, lift: number) => void) {
+    if (this.bait) draw(this.bait, this.bait.x / S, this.bait.y / S, 0);
     if (this.dust?.visible) draw(this.dust, this.dust.x/S, this.dust.y/S, 0);
     for (const image of [this.img, this.pods, this.glint]) {
       if (image) draw(image, this.x, this.y, this.y - image.y / S);
@@ -52,6 +56,8 @@ export class SquirrelHeist {
     if (this.active) return;
     this.active = true;
     this.t = 0;
+    this.still = 0;
+    this.usedBait = false;
     this.x = from[0] + 2;
     this.y = from[1] + 1;
     this.pause = 0.6;
@@ -83,6 +89,17 @@ export class SquirrelHeist {
     if (dist < CATCH_R) { void this.win(); return; }
     if (this.t >= LIMIT) { void this.lose(); return; }
 
+    // Holding still offers one alternative to sprinting. The lure stays where
+    // it landed, so the player can also intercept the return path.
+    const canLure = !this.usedBait && this.t >= 3 && dist <= 14;
+    this.still = canLure && !p.moving ? this.still + dt : 0;
+    if (this.still >= 1.2) {
+      this.usedBait = true;
+      this.target = [p.x, p.y];
+      this.bait = this.scene.add.image(p.x * S, p.y * S, 'item_peanut')
+        .setOrigin(.5, 1).setDisplaySize(26, 26).setDepth(p.y * S + 1);
+      this.pause = 0;
+    }
     if (this.pause > 0) {
       this.pause -= dt;
       // spooked early if you get close while it's catching its breath
@@ -90,8 +107,10 @@ export class SquirrelHeist {
     } else {
       const dx = this.target[0] - this.x, dy = this.target[1] - this.y;
       const d = Math.hypot(dx, dy);
-      const speed = dist < 7 ? 11 : 8.5; // walking (7.5) won't cut it; sprint (15) will
+      const speed = this.bait ? 6 : dist < 7 ? 11 : 8.5; // walking (7.5) won't cut it; sprint (15) will
       if (d < 0.6) {
+        this.bait?.destroy();
+        this.bait = undefined;
         this.dust?.setPosition(this.x*S, this.y*S).setDepth(this.y*S-1);
         this.pause = 0.7 + Math.random() * 0.8; // pauses at the tree: your chance
         this.pickTarget();
@@ -109,7 +128,9 @@ export class SquirrelHeist {
     this.dust?.setVisible(this.pause > .25 && this.t > .65).setScale(.33 + this.pause * .25);
     this.glint?.setPosition(this.x*S+10, this.y*S-48-hop).setDepth(this.y*S+2).setScale(save.settings.reduceFlashing ? .14 : .15 + .09 * Math.sin(this.t*7));
     const distance = Math.hypot(this.target[0]-this.x,this.target[1]-this.y);
-    const hint = this.pause > 0 ? 'Stopped! Catch it!' : distance < 6 ? 'Slowing at the tree…' : 'Sprint toward the arrow';
+    const hint = this.bait ? 'Coming back for the peanut!' :
+      canLure ? (this.still > 0 ? '🥜 Hold still… ' + Math.floor(this.still / 1.2 * 100) + '%' : '🥜 Stop to lure it back') :
+      this.pause > 0 ? 'Stopped! Catch it!' : distance < 6 ? 'Slowing at the tree…' : 'Sprint toward the arrow';
     const left = Math.max(0, LIMIT - this.t);
     this.scene.hud.setObjective(
       `<div class="obj-title">🐿️ AirPod Heist</div><div>${this.loot} · ${hint}</div><div class="obj-time">${Math.ceil(left)}s · ${Math.round(dist)}m away</div>`,
@@ -123,6 +144,8 @@ export class SquirrelHeist {
 
   private cleanup() {
     this.active = false;
+    this.bait?.destroy();
+    this.bait = undefined;
     this.dust?.destroy(); this.glint?.destroy();
     this.dust = this.glint = undefined;
     this.img?.destroy();
