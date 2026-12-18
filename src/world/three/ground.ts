@@ -213,21 +213,24 @@ function addSurface(scene: THREE.Scene, cx: number, cz: number, width: number, h
   for (const [x, z] of lamps) dot(x, z, 0.5, 0.5, '#47324a44');
 
   if (inset) {
-    for (let i = 0; i < 36000; i++) {
+    // Grit on the plaza stone. Keep each fleck at least two texels wide: finer
+    // flecks than the texture can hold sparkle as the camera moves.
+    const texel = width / resolution;
+    for (let i = 0; i < 12000; i++) {
       const x = cx + (rand() - 0.5) * width, z = cz + (rand() - 0.5) * height;
-      g.fillStyle = i % 2 ? '#483a3917' : '#fff7cf45';
-      g.fillRect(x, z, 0.04 + rand() * 0.1, 0.05);
+      g.fillStyle = i % 2 ? '#483a3912' : '#fff7cf2e';
+      g.fillRect(x, z, texel * (2 + rand() * 1.5), texel * 2);
     }
   }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
   const geometry = stairs ? streetGeometry(stairs) : new THREE.PlaneGeometry(width, height);
-  const ground = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({
-    map, polygonOffset: inset, polygonOffsetUnits: -2,
-  }));
+  const ground = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ map }));
   ground.rotation.x = -Math.PI / 2;
-  ground.position.set(cx, 0, cz);
+  // Lift the plaza inset clear of the street plane under it. A depth offset alone
+  // let the two fight at the shallow angles toward the Arch.
+  ground.position.set(cx, inset ? 0.015 : 0, cz);
   ground.receiveShadow = true;
   scene.add(ground);
 }
