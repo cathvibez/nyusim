@@ -1,5 +1,6 @@
 // Mini-game 3: blitz chess against a Washington Square Park hustler, for money, with time odds.
 import { finishActivity, minutes, bedtime } from '../../game/activities';
+import { HUSTLER_ELO, BADGES, rateGame, type Badge } from '../../game/chessRating';
 import { Chess, Square } from 'chess.js';
 import { HUSTLERS, HustlerId } from '../../content/npcs';
 import { save, addMoney, persist } from '../../game/state';
@@ -50,7 +51,7 @@ export function openChess(id: HustlerId | string, onDone: () => void, mode?: 'pr
       if (H.speaker.portrait) p.append(el('img', { className: 'portrait-img', attrs: { src: H.speaker.portrait, alt: H.speaker.name } }));
       return p;
     })(),
-    el('div', {}, [el('div', { className: 'dlg-name', text: H.speaker.name }), el('div', { className: 'fine', text: `${label} · you have white` })]),
+    el('div', {}, [el('div', { className: 'dlg-name', text: H.speaker.name }), el('div', { className: 'fine', text: `${label} · you have white` + (mode === 'practice' ? '' : ` · rated ${HUSTLER_ELO[H.id]}`) })]),
   ]);
   const theirClock = el('div', { className: 'clock' });
   const myClock = el('div', { className: 'clock mine' });
@@ -180,6 +181,10 @@ export function openChess(id: HustlerId | string, onDone: () => void, mode?: 'pr
     thinking = false;
     const won = kind === 'win' || kind === 'flag-them';
     const lost = kind === 'lose' || kind === 'resign' || kind === 'flag-me';
+    const rating = mode === 'practice' ? null : rateGame(HUSTLER_ELO[H.id], won ? 1 : lost ? 0 : 0.5);
+    let badge: Badge | null = null;
+    if (won && mode === 'final' && !save.flags.parkChampion) badge = BADGES.final;
+    if (won && !mode && !save.chess.beaten.includes(H.id)) badge = BADGES[H.id];
     if (mode) {
       if (mode === 'final' && won) save.flags.parkChampion = true;
       bubble.textContent = mode === 'final' && won ? '🏆 Washington Square Park Champion!' : 'Good game. No money changes hands.';
@@ -203,6 +208,17 @@ export function openChess(id: HustlerId | string, onDone: () => void, mode?: 'pr
       'flag-me': 'Your flag fell. Lost on time', 'flag-them': 'Their flag fell! Won on time',
     }[kind];
     status.innerHTML = `<b>${reason}${mode ? '' : won ? ` +$${stake}` : lost ? ` −$${stake}` : ''}</b>`;
+    if (rating) {
+      const sign = rating.delta > 0 ? '+' : rating.delta < 0 ? '−' : '±';
+      const trend = rating.delta > 0 ? ' up' : rating.delta < 0 ? ' down' : '';
+      status.append(el('div', { className: `chess-elo${trend}`, text: `Elo ${rating.before} → ${rating.after} (${sign}${Math.abs(rating.delta)})` }));
+    }
+    if (badge) {
+      status.append(el('div', { className: 'chess-badge', attrs: { role: 'status' } }, [
+        el('span', { className: 'chess-badge-icon', text: badge.icon }),
+        el('span', { html: `<small>New badge</small><b>${badge.name}</b>` }),
+      ]));
+    }
     resignBtn.classList.add('hidden');
     leaveBtn.classList.remove('hidden');
     rematchBtn.textContent = stake ? `Rematch $${stake} · Lose → $${(save.money - stake).toFixed(2)}` : `Play again · ${minutes.chess} min`;
