@@ -91,7 +91,7 @@ export class SquirrelHeist {
 
     // Holding still offers one alternative to sprinting. The lure stays where
     // it landed, so the player can also intercept the return path.
-    const canLure = !this.usedBait && this.t >= 3 && dist <= 14;
+    const canLure = !this.usedBait && this.t >= 3 && (dist <= 14 || this.still > 0);
     this.still = canLure && !p.moving ? this.still + dt : 0;
     if (this.still >= 1.2) {
       this.usedBait = true;
