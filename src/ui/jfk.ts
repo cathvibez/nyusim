@@ -90,8 +90,11 @@ export async function arrive(root: HTMLElement, leave: () => void) {
       terminal(canvas, phase==='car', phase==='belts' ? Math.max(180,Math.round(360*root.clientWidth/root.clientHeight)) : undefined);
       return;
     }
-    canvas.width = clamp(Math.round(360*root.clientWidth/root.clientHeight),180,900);
-    canvas.height = 360;
+    const scale=phase==='landing'?2:1;
+    canvas.width = clamp(Math.round(360*root.clientWidth/root.clientHeight),180,900)*scale;
+    canvas.height = 360*scale;
+    ctx.scale(scale,scale);
+    if (phase==='landing') ctx.imageSmoothingQuality='high';
     // Smooth cinematic scaling only. The interactive park sprites stay crisp.
     ctx.imageSmoothingEnabled=phase==='landing';
     canvas.style.imageRendering=phase==='landing'?'auto':'pixelated';
@@ -105,8 +108,10 @@ export async function arrive(root: HTMLElement, leave: () => void) {
 
   function hall() {
     phase='walk'; sound.hidden=false;
-    ctx.imageSmoothingEnabled=false;
-    canvas.style.imageRendering='pixelated';
+    if (canvas.height!==360) {
+      resize();
+      art.walk(ctx,reduced?0:t,x,y,row,0,scroll);
+    }
     keys.clear();
     actions.replaceChildren();
     sign.hidden=false;

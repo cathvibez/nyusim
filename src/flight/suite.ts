@@ -1,5 +1,5 @@
 import { layer } from './sky';
-import { pixels, gold, ink, ivory } from './pixels';
+import { shapes, gold, ink, ivory } from './pixels';
 
 // The artwork has solid cyan panes. Key at source resolution before scaling so
 // thin rims don't pick up a cyan fringe as the camera moves.
@@ -18,6 +18,15 @@ export async function loadPlate(name: string, windows = true) {
     }
     c.putImageData(rgba,0,0);
   }
+  // The PNGs contain stepped edges even at native size. Offset the sampling
+  // grid by half a texel and back once, after keying, to filter those edges
+  // in premultiplied alpha without shifting the artwork or its overlays.
+  const half=layer(image.width+1,image.height+1);
+  half.imageSmoothingQuality='low';
+  half.drawImage(c.canvas,.5,.5);
+  c.globalCompositeOperation='copy';
+  c.imageSmoothingQuality='low';
+  c.drawImage(half.canvas,-.5,-.5);
   return c.canvas;
 }
 
@@ -89,7 +98,7 @@ export function wake(c:CanvasRenderingContext2D,t:number) {
 }
 
 export function belt(c: CanvasRenderingContext2D, lit:boolean) {
-  const {round,rect,poly}=pixels(c);
+  const {round,rect,poly}=shapes(c);
   const lamp=lit ? '#ffcc64' : '#87676a';
   if(lit) round('#ffba4b55',754,10,164,74,22);
   round(ink,762,15,148,64,14);
@@ -112,7 +121,7 @@ export function aisle(c:CanvasRenderingContext2D,t:number) {
   c.save();
   c.translate((.8+(t-28.1)*2.15)*w,0);
   c.scale(w/640,h/360);
-  const {poly,rect}=pixels(c);
+  const {poly,rect}=shapes(c);
   poly('#241b34',-540,0,212,0,155,182,241,360,-548,360);
   poly('#30213e',-515,0,-223,0,-310,210,-294,360,-490,360);
   poly('#493350',-475,0,-452,0,-337,190,-321,273);

@@ -1,4 +1,4 @@
-import { ink, ivory, gold, pixels } from './pixels';
+import { ink, ivory, gold, pixels, shapes } from './pixels';
 import { layer } from './sky';
 import { aircraft } from './aircraft';
 import { ease } from './suite';
@@ -12,7 +12,7 @@ export async function airportArt() {
       await image.decode();
       return image;
     }));
-  const plane = aircraft();
+  const plane = aircraft(2);
   const bag = suitcase('#57a6a1','#326578',false);
   const hall = layer(900,360);
   terminal(hall.canvas,false,900);
@@ -67,8 +67,8 @@ export async function airportArt() {
   hall.fillText('↘  Baggage claim',689,118);
 
   function person(c:CanvasRenderingContext2D, image:HTMLImageElement,x:number,y:number,h:number,row=0,step=0) {
-    const {round}=pixels(c);
-    x=Math.round(x); y=Math.round(y);
+    const {round}=c.imageSmoothingEnabled ? shapes(c) : pixels(c);
+    if(!c.imageSmoothingEnabled) { x=Math.round(x); y=Math.round(y); }
     round('#3a274b50',x-Math.floor(h*.17),y-4,Math.round(h*.48),6,3);
     if(image===player || image===tourist) {
       c.drawImage(image,step*128,row*128,128,128,x-h/2,y-h+2,h,h);
@@ -79,8 +79,8 @@ export async function airportArt() {
   }
 
   function touchdown(c:CanvasRenderingContext2D,t:number) {
-    const {width:w,height:h}=c.canvas;
-    const {rect,round,poly}=pixels(c);
+    const h=360, w=h*c.canvas.width/c.canvas.height;
+    const {rect,round,poly}=shapes(c);
     const m=Math.floor(w/2);
     if(t<5.5) {
       const windowView=t>=3.3;
@@ -88,7 +88,7 @@ export async function airportArt() {
       gradient.addColorStop(0,'#8778bb'); gradient.addColorStop(.65,'#ffb596'); gradient.addColorStop(1,ivory);
       c.fillStyle=gradient; c.fillRect(0,0,w,h);
       round('#fff4b8',m-95,93,56,56,28);
-      for(let x=-Math.round(t*24)%180;x<w;x+=180) {
+      for(let x=-(t*24)%180;x<w;x+=180) {
         rect('#ae8493',x,159,168,40);
         rect('#755f79',x,165,168,21);
         for(let i=0;i<16;i++) rect('#f8bb90',x+3+i*10,168,8,14);
@@ -98,12 +98,12 @@ export async function airportArt() {
       }
       rect('#a39880',0,199,w,161);
       rect('#645c71',0,218,w,142);
-      for(let x=-Math.round(t*185)%140;x<w;x+=140) {
+      for(let x=-(t*185)%140;x<w;x+=140) {
         rect(ivory,x,261,90,6);
         rect('#f8c078',x+15,316,107,4);
       }
       if(windowView) {
-        for(let x=-Math.round(t*69)%270;x<w;x+=270) {
+        for(let x=-(t*69)%270;x<w;x+=270) {
           c.drawImage(plane,x,146,123,58);
           rect(ink,x+104,192,39,14); rect('#fce8bb',x+106,193,35,9);
           rect('#507485',x+131,194,9,6);
@@ -115,7 +115,7 @@ export async function airportArt() {
         c.strokeStyle='#deb18e'; c.lineWidth=10; c.stroke();
         return;
       }
-      const x=Math.round(m-127+18*t),y=Math.round(84+41*ease(t/1.9));
+      const x=m-127+18*t,y=84+41*ease(t/1.9);
       round('#44364d80',x+7,224,206,8,4);
       for(const dx of [85,165]) {
         rect(ink,x+dx,y+72,3,25);
@@ -125,7 +125,7 @@ export async function airportArt() {
       if(t>1.9) {
         const u=t-1.9;
         c.globalAlpha=Math.max(0,1-u);
-        for(let i=0;i<8;i++) round(ivory,Math.round(x+72-u*(60+i*14)),Math.round(217-u*(i%3)*13),23,13,6);
+        for(let i=0;i<8;i++) round(ivory,x+72-u*(60+i*14),217-u*(i%3)*13,23,13,6);
         c.globalAlpha=1;
       }
       return;
@@ -135,7 +135,7 @@ export async function airportArt() {
     rect('#eac3a2',0,0,w,h);
     rect('#57415c',0,0,w,44);
     rect('#8e7380',0,202,w,158);
-    const offset=Math.round(bridge?(t-8.2)*60:move*62);
+    const offset=bridge?(t-8.2)*60:move*62;
     for(let x=-offset%95;x<w;x+=95) {
       rect('#735675',x,46,4,156);
       round('#503650',x+13,69,67,107,bridge?3:24);
@@ -156,10 +156,10 @@ export async function airportArt() {
       person(c,attendant,m+62,244,94);
     }
     const px=bridge?m-16:m-90+move*96;
-    const size=bridge?Math.round(100-32*ease((t-8.2)/2.7)):100;
+    const size=bridge?100-32*ease((t-8.2)/2.7):100;
     person(c,player,px,263,size,2,Math.floor(t*10)%8);
-    round(ink,Math.round(px-20),264-Math.round(size*.42),23,15,3);
-    round('#b06c49',Math.round(px-18),265-Math.round(size*.42),19,12,2);
+    round(ink,px-20,264-size*.42,23,15,3);
+    round('#b06c49',px-18,265-size*.42,19,12,2);
     if(bridge) {
       c.fillStyle='rgba(255,240,198,'+ease((t-10.3)/.7)+')'; c.fillRect(0,0,w,h);
     }

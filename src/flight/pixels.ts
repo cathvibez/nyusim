@@ -32,3 +32,22 @@ export function pixels(c: CanvasRenderingContext2D) {
   }
   return { rect, round, poly };
 }
+
+// Cinematics use native paths so curves and diagonals retain partial coverage.
+export function shapes(c: CanvasRenderingContext2D) {
+  const { rect } = pixels(c);
+  function round(color: string, x: number, y: number, w: number, h: number, radius: number) {
+    c.beginPath();
+    c.roundRect(x,y,w,h,radius);
+    c.fillStyle = color;
+    c.fill();
+  }
+  function poly(color: string, ...points: number[]) {
+    c.beginPath();
+    c.moveTo(points[0], points[1]);
+    for (let i=2; i<points.length; i+=2) c.lineTo(points[i], points[i+1]);
+    c.fillStyle = color;
+    c.fill();
+  }
+  return { rect, round, poly };
+}

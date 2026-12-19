@@ -1,21 +1,15 @@
-import { pixels } from './pixels';
+import { shapes } from './pixels';
 
 // Cache the antialiased aircraft separately from the pixel-art scenery.
-export function aircraft() {
+export function aircraft(scale=1) {
   const sprite = document.createElement('canvas');
-  sprite.width = 240;
-  sprite.height = 112;
+  sprite.width = 240*scale;
+  sprite.height = 112*scale;
   const c = sprite.getContext('2d')!;
+  c.scale(scale,scale);
   const ink = '#2e2a3a', gold = '#ffd79d', white = '#fff3cc', violet = '#583580';
   const metal = '#b9aec7', shade = '#756987', silver = '#e6ced0';
-  const { rect } = pixels(c);
-  function poly(color: string, ...points: number[]) {
-    c.beginPath();
-    c.moveTo(points[0], points[1]);
-    for (let i=2; i<points.length; i+=2) c.lineTo(points[i], points[i+1]);
-    c.fillStyle = color;
-    c.fill();
-  }
+  const { rect, poly } = shapes(c);
   // Far wing, stabilizer and fin.
   poly(ink,104,47,60,16,57,9,62,10,71,15,155,45);
   poly(metal,106,46,62,17,60,12,70,16,150,45);

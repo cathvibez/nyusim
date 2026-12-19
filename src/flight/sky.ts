@@ -1,27 +1,25 @@
 // Draw the light and cloud banks once. Only the camera offsets change in flight.
-export function layer(w:number, h:number) {
+export function layer(w:number, h:number, scale=1) {
   const canvas = document.createElement('canvas');
-  canvas.width = Math.ceil(w);
-  canvas.height = Math.ceil(h);
-  return canvas.getContext('2d')!;
+  canvas.width = Math.ceil(w*scale);
+  canvas.height = Math.ceil(h*scale);
+  const c=canvas.getContext('2d')!;
+  c.scale(scale,scale);
+  c.imageSmoothingQuality='high';
+  return c;
 }
 function random(seed:number) {
   return () => ((seed = Math.imul(seed,1664525)+1013904223 >>> 0)/4294967296);
 }
-const dawn = ['#384875','#7175ac','#b09ac9','#e2adc1','#f8baa1','#ffd79d','#fff3cc'];
-export function sky(w:number,h:number,horizon:number, sunX = w*.24) {
-  const c = layer(w+30,h);
+const dawn = ['#384875','#7175ac','#b09ac9','#e2adc1','#f8baa1','#ffd79d'];
+export function sky(w:number,h:number,horizon:number, sunX = w*.24, scale=1) {
+  const c = layer(w+30,h,scale);
   const rand = random(256);
   const sx=Math.round(sunX), sy=horizon-65;
-  // Short color steps, broken up with tiny wind streaks.
-  const colors = dawn.map(hex => [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)));
-  for(let y=0;y<h;y++) {
-    const f=Math.min(4.99,Math.floor(36*y/horizon)*5/36);
-    const i=Math.floor(f);
-    const rgb=colors[i].map((a,k)=>Math.round(a+(colors[i+1][k]-a)*(f-i)));
-    c.fillStyle='rgb('+rgb.join(',')+')';
-    c.fillRect(0,y,w+30,1);
-  }
+  const gradient=c.createLinearGradient(0,0,0,horizon);
+  dawn.forEach((color,i)=>gradient.addColorStop(i/(dawn.length-1),color));
+  c.fillStyle=gradient;
+  c.fillRect(0,0,w+30,h);
   for(let i=0;i<52;i++) {
     const x=Math.floor(rand()*w), y=Math.floor((.12+rand()*.86)*horizon);
     c.fillStyle=i%2 ? '#ffdac43a' : '#ffe5c921';
@@ -29,10 +27,9 @@ export function sky(w:number,h:number,horizon:number, sunX = w*.24) {
   }
   for (const radius of [132,105,84,65,51,39,28,20]) {
     c.fillStyle=radius===20?'#fff9d9':'#ffe59824';
-    for(let y=-radius;y<=radius;y++){
-      const width=Math.floor(Math.sqrt(radius*radius-y*y));
-      c.fillRect(sx-width,sy+y,2*width+1,1);
-    }
+    c.beginPath();
+    c.arc(sx,sy,radius,0,Math.PI*2);
+    c.fill();
   }
   for(let i=0;i<18;i++) {
     c.fillStyle=i%2?'#fff2c5bb':'#ffcf9955';
@@ -41,9 +38,9 @@ export function sky(w:number,h:number,horizon:number, sunX = w*.24) {
   return c.canvas;
 }
 
-function cloudBank(w:number,h:number,size:number,seed:number,colors:string[],single=false) {
+function cloudBank(w:number,h:number,size:number,seed:number,colors:string[],scale:number,single=false) {
   w=Math.ceil(w);
-  const c=layer(w,h);
+  const c=layer(w,h,scale);
   const rand=random(seed);
   // Build continuous banks out of overlapping lobes. Shade the whole
   // silhouette so adjacent sunlit caps share a single shadow beneath.
@@ -84,20 +81,26 @@ function cloudBank(w:number,h:number,size:number,seed:number,colors:string[],sin
       }
     }
     const sample=(x:number)=>edge[Math.min(w-1,Math.max(0,Math.round(x)))];
-    for(let x=0;x<w;x++){
-      if(single && edge[x]>=h) continue;
-      const crest=sample(x);
-      const ripple=Math.sin(x*.18)*.025+Math.sin(x*.056)*.045;
-      let from=Math.round(crest);
-      for(let i=0;i<colors.length;i++){
-        const f=[.04,.23,.53,.97,1.42][i];
+    // Paint each contour down to the base so filtered edges never expose seams.
+    const contour=edge.slice();
+    const depths=[.04,.23,.53,.97];
+    for(let i=0;i<colors.length;i++){
+      c.beginPath();
+      c.moveTo(0,h);
+      const end=contour[w-1];
+      for(let x=0;x<w;x++){
+        c.lineTo(x,contour[x]);
+        if(i===colors.length-1) continue;
+        const f=depths[i];
+        const ripple=Math.sin(x*.18)*.025+Math.sin(x*.056)*.045;
         const shade=sample(x-size*f*.59);
         const depth=size*(f*(.78+.24*Math.sin(x*.022+seed))+ripple);
-        const to=i===colors.length-1?h:Math.max(from,Math.round(.42*crest+.58*shade+depth));
-        c.fillStyle=colors[i];
-        c.fillRect(x,from,1,to-from);
-        from=to;
+        contour[x]=Math.max(contour[x],.42*edge[x]+.58*shade+depth);
       }
+      c.lineTo(w,end);
+      c.lineTo(w,h);
+      c.fillStyle=colors[i];
+      c.fill();
     }
     for(let i=0;i<w*.12;i++) {
       const x=Math.floor(rand()*w);
@@ -107,7 +110,7 @@ function cloudBank(w:number,h:number,size:number,seed:number,colors:string[],sin
     }
   }
   if(single) {
-    // Dissolve the thin lower and lateral wisps in discrete opacity bands.
+    // Dissolve the thin lower and lateral wisps continuously.
     c.globalCompositeOperation='destination-in';
     const mask=layer(w,h);
     for(let y=0;y<135;y++) {
@@ -115,7 +118,7 @@ function cloudBank(w:number,h:number,size:number,seed:number,colors:string[],sin
         const depth=1-y/128+.04*Math.sin(x*.11)+.03*Math.sin(x*.035);
         const opacity=Math.min(1,depth*2.35,x/56,(w-1-x)/64);
         if(opacity<=0) continue;
-        mask.globalAlpha=Math.floor(opacity*9)/9;
+        mask.globalAlpha=opacity;
         mask.fillRect(x,y,1,1);
       }
     }
@@ -123,9 +126,9 @@ function cloudBank(w:number,h:number,size:number,seed:number,colors:string[],sin
   }
   return c.canvas;
 }
-export function atmosphere(w:number,h:number, sunX?: number) {
+export function atmosphere(w:number,h:number, sunX?: number, scale=1) {
   const horizon=Math.round(h*.56);
-  const base=sky(w,h,horizon,sunX);
+  const base=sky(w,h,horizon,sunX,scale);
   const sheets=[
     {y:horizon-8,size:13,speed:3,colors:['#fff3cc','#ffd79d','#f8baa1','#e2adc1']},
     {y:horizon+5,size:29,speed:7,colors:['#fff3cc','#ffdda9','#f8baa1','#e2adc1','#c3a0c4']},
@@ -133,18 +136,18 @@ export function atmosphere(w:number,h:number, sunX?: number) {
     {y:horizon+58,size:84,speed:31,colors:['#ffdda9','#ffb69f','#e2adc1','#b09ac9','#8879ad']},
     {y:horizon+112,size:120,speed:56,colors:['#ffd79d','#e2adc1','#b09ac9','#8879ad','#7175ac']},
   ].map(({y,size,speed,colors},i)=>({
-    y,speed,canvas:cloudBank(w+speed*12,h-y,size,i+44,colors),
+    y,speed,canvas:cloudBank(w+speed*12,h-y,size,i+44,colors,scale),
   }));
-  const mist=cloudBank(400,148,114,457,['#fff3cc','#ffd79d','#f8baa1','#e2adc1','#b09ac9'],true);
+  const mist=cloudBank(400,148,114,457,['#fff3cc','#ffd79d','#f8baa1','#e2adc1','#b09ac9'],scale,true);
   return {
     draw(c:CanvasRenderingContext2D,t:number) {
-      c.drawImage(base,-Math.round(1.4*t),0);
-      for(const bank of sheets) c.drawImage(bank.canvas,-Math.round(bank.speed*t),bank.y);
+      c.drawImage(base,-1.4*t,0,w+30,h);
+      for(const bank of sheets) c.drawImage(bank.canvas,-bank.speed*t,bank.y,bank.canvas.width/scale,h-bank.y);
     },
     pass(c:CanvasRenderingContext2D,t:number) {
-      const x=Math.round(w*.43-200-(t-8.3)*Math.max(133,w*.28));
+      const x=w*.43-200-(t-8.3)*Math.max(133,w*.28);
       c.globalAlpha=.92;
-      c.drawImage(mist,x,Math.round(h*.48-26));
+      c.drawImage(mist,x,h*.48-26,400,148);
       c.globalAlpha=1;
     },
   };

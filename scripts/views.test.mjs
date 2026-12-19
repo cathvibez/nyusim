@@ -853,7 +853,7 @@ test('opening flight plays independently in portrait and landscape without chang
   await page.getByRole('button', { name: 'Flight sound' }).tap();
   await page.locator('button[aria-pressed=true]').waitFor();
   await page.clock.runFor(4100);
-  assert.equal(await movie.evaluate(c => c.width),360);
+  assert.equal(await movie.evaluate(c => c.width),720);
   await page.setViewportSize({width: 1280, height: 720});
   await page.clock.runFor(8500);
   assert.match(await movie.getAttribute('aria-label'), /first class/);
@@ -871,7 +871,7 @@ test('opening flight plays independently in portrait and landscape without chang
   assert.match(await movie.getAttribute('aria-label'), /New York/);
   await page.clock.runFor(5200);
   await page.locator('canvas[aria-label="Replay flight"]').waitFor();
-  assert.equal(await movie.evaluate(c => c.width),640);
+  assert.equal(await movie.evaluate(c => c.width),1280);
   await movie.tap();
   await page.getByRole('button', { name: 'Flight sound' }).waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('nyusim.save.v1')), null);
@@ -928,8 +928,12 @@ test('homepage plays the flight once and hands off to the first day', async t =>
   await page.clock.runFor(100);
   await page.clock.fastForward(30000);
   const tap = name => page.getByRole('button', { name }).click();
+  const terminal = page.locator('canvas.terminal');
   await page.locator('canvas[aria-label="Landing at JFK"]').waitFor();
+  const rendering = () => terminal.evaluate(c => [c.height, c.getContext('2d').imageSmoothingEnabled]);
+  assert.deepEqual(await rendering(), [720, true]);
   await page.clock.runFor(11300);
+  assert.deepEqual(await rendering(), [360, false]);
   await tap(/Have you landed/);
   await tap(/Just landed/);
   await page.getByText(/finally go to sleep/).waitFor();
