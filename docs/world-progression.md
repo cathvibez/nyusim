@@ -9,7 +9,7 @@ This outline records the first four stages recalled by the author. Stages 5–7 
 3. **Days 2–9.** Orientation Week opens up into park life. Her family's wealth lets her explore with virtually unlimited resources.
 4. **The news from home.** Her family tells her the family business is in trouble.
 
-Preview the ride with `./?jfk=driver` or the dream with `./?night`. Both previews leave the park save alone. During a regular story, choose an object and then decide where to keep the print. Phone → Polaroids shows the picture without counting it toward the NYC photo challenge. The broader Orientation Week and family business storylines are still planned.
+Preview the ride with `./?jfk=driver` or the dream with `./?night`. Both previews leave the park save alone. During a regular story, choose an object and then decide where to keep the print. Phone → Polaroids shows the picture without counting it toward the NYC photo challenge. The concert and the family call continue below.
 
 ## Playable route in PR #19
 
@@ -83,3 +83,23 @@ All four are listed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.
 - Preserve existing saves and unlocked destinations. Keep previously available views accessible. Share one simulation, clock, wallet and route across views. Respect pass validity and paid trip confirmation.
 - Skip or shorten reveals for reduced motion. Offer the same story beats with stills in Classic if WebGL or video fails. Reloading after a reveal should restore control without replaying it.
 - Playtest both paths. At the dorm window, can players tell where they are going tomorrow? At the waterfront, do they remember who the picture is for?
+
+## Welcome Week and the call home
+
+After the first class, June’s rehearsal appears in Phone → To-do alongside the Brooklyn assignment. Days 3–9 show the day’s optional invitation on the gold star. Walk or bike to the marked spot. Choose Later to keep exploring. Tap the star again nearby to return. Sleeping skips any remaining invitation for that day.
+
+| Day | Place | What carries forward |
+| --- | --- | --- |
+| 2 | Fountain piano | Join June onstage or work behind the scenes. |
+| 3 | Arch | Pick the echo under the Arch or the fountain for the show. |
+| 4 | Piano | Play and save a four-note phrase. |
+| 5 | Chess corner | Listen to two tempos and set the pulse. |
+| 6 | Bobst | Make a poster for a small ensemble or an open jam. |
+| 7 | Sami’s cart | Invite Maya on percussion or rehearse with June. |
+| 8 | Goddard | Share a live link or promise a recording. |
+| 9 | Chosen venue | Hear the arrangement and play along. |
+| 10 | Phone | Hear about the family business. The existing balance stays in the wallet. |
+
+The concert notebook lives in Phone → To-do. On Day 10, close the incoming call to postpone it or answer and choose a response. Phone → Call home brings back a missed call. The first birthday photograph and the melody return during the conversation.
+
+For isolated playtests, append `?week=4`, `?week=9` or `?week=10` to the game URL. Days 2–10 each start with their own sample history and save progress in the current tab. Stay on one URL and use Pause → Start Day to carry personal choices forward.

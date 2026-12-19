@@ -5,6 +5,7 @@ const params = new URLSearchParams(location.search);
 const opening = document.getElementById('opening')!;
 
 function shouldPlay() {
+  if (/^(?:[2-9]|10)$/.test(params.get('week')??'')) return false;
   if (params.has('intro')) return true;
   if (['free', 'view', 'dayretry', 'story'].some(key => params.has(key))) return false;
   try { return localStorage.getItem(seenKey) !== '1'; }

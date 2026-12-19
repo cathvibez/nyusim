@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { after, before, test } from 'node:test';
+import { chromium } from 'playwright';
+import { preview } from 'vite';
+
+let server, browser;
+before(async()=>{
+  server=await preview({base:'/nyusim/',preview:{host:'127.0.0.1',port:0,open:false}});
+  browser=await chromium.launch({channel:existsSync(chromium.executablePath())?undefined:'chrome'});
+});
+after(async()=>{await browser?.close();await server?.close();});
+
+async function play(t,day,width=390,height=844){
+  const page=await browser.newPage({viewport:{width,height},hasTouch:true});
+  const errors=[];
+  page.setDefaultTimeout(12000);
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{
+    if(!localStorage.getItem('nyusim.save.v1'))localStorage.setItem('nyusim.save.v1','{"money":77,"day":6}');
+  });
+  t.after(async()=>{
+    assert.equal(await page.evaluate(()=>localStorage.getItem('nyusim.save.v1')),'{"money":77,"day":6}');
+    await page.close();assert.deepEqual(errors,[]);
+  });
+  await page.goto(server.resolvedUrls.local[0]+'?week='+day);
+  await page.locator('#loading.ready').waitFor({state:'attached'});
+  return page;
+}
+const button=(p,name)=>p.getByRole('button',{name,exact:typeof name==='string'});
+const data=p=>p.evaluate(()=>window.__game.scene.keys.world.saveData);
+async function sleep(p,day){
+  await p.locator('.pause-btn').tap();
+  await p.getByText('Start Day '+day,{exact:false}).tap();
+  await p.getByText('Sleep until 8 AM · Day '+day).tap();
+  await p.waitForFunction(d=>window.__game.scene.keys.world.saveData.day===d,day);
+}
+async function travel(p,pin){
+  await p.locator('.story-chip').tap();
+  await p.locator('.wm-pin[aria-label="'+pin+'"]').tap();
+  await p.getByText('Citi Bike',{exact:true}).tap();
+}
+test('write a melody, sleep, choose a tempo and keep both on reload',async t=>{
+  const p=await play(t,4);
+  await button(p,'Later').tap();
+  await p.locator('.story-chip').tap();
+  await button(p,'Play A').tap();await button(p,'Start again').tap();
+  for(const key of ['E','D','G','C'])await button(p,'Play '+key).tap();
+  await button(p,'Keep the melody').tap();
+  await button(p,'Back to the Square').tap();
+  await sleep(p,5);
+  await travel(p,'Chess corner');
+  await button(p,'Slow and easy').tap();
+  await button(p,'Back to the Square').tap();
+  await p.reload();await p.locator('#loading.ready').waitFor({state:'attached'});
+  const {week}=await data(p);
+  assert.deepEqual(week.tune,[2,1,3,0]);assert.equal(week.choices[5],1);
+});
+test('play the concert, postpone the call, then call back and keep the wallet intact',async t=>{
+  const p=await play(t,9,844,390);
+  await button(p,'Play the concert').tap();await button(p,'Play G').tap();
+  await button(p,'Back to the Square').tap();
+  await sleep(p,10);
+  await button(p,'Close phone').tap();
+  await p.locator('.phone-btn').tap();
+  await button(p,/Call home/).tap();
+  await button(p,'Answer').tap();
+  await p.locator('.call-photo').waitFor();
+  await button(p,/What happened/).tap();
+  await button(p,/How long/).tap();
+  await button(p,'End call').tap();
+  await p.reload();await p.locator('#loading.ready').waitFor({state:'attached'});
+  const {week,money}=await data(p);
+  assert.equal(week.call,'plan');assert.equal(money,20040);
+  assert.equal(await p.locator('.home-ringing').count(),0);
+});
+
+test('a whole week carries a custom arrangement from first rehearsal to the Arch',async t=>{
+  const p=await play(t,2,1100,740);
+  const choose=async label=>{
+    await button(p,label).click();
+    await button(p,'Back to the Square').click();
+  };
+  await choose('Help behind the scenes');
+  await sleep(p,3);
+  await travel(p,'Arch · Look-alikes');
+  await choose('Under the Arch');
+  await sleep(p,4);
+  await travel(p,'Fountain · Piano');
+  for(const key of ['G','A','E','C'])await button(p,'Play '+key).click();
+  await choose('Keep the melody');
+  await sleep(p,5);
+  await travel(p,'Chess corner');
+  await choose('Quick and bright');
+  await sleep(p,6);
+  await travel(p,'Bobst');
+  await choose('Open jam');
+  await sleep(p,7);
+  await travel(p,"Sami's cart");
+  await choose('Invite Maya to play');
+  await sleep(p,8);
+  await choose('Promise a recording');
+  await sleep(p,9);
+  await travel(p,'Arch · Look-alikes');
+  await p.locator('.show-arch').waitFor();
+  assert.equal(await p.locator('.show-guest').count(),2);
+  assert.deepEqual(await p.locator('.show-score b').allTextContents(),['G','A','E','C']);
+  await choose('Play the concert');
+  await sleep(p,10);
+  await button(p,'Answer').click();
+  await p.getByText(/playing your song/).waitFor();
+  await button(p,/What happened/).click();
+  await button(p,'Should I come home?').click();
+  await button(p,'End call').click();
+  assert.equal((await data(p)).week.call,'stay');
+});

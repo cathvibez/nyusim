@@ -72,7 +72,7 @@ export const spotsRevealed = () => hasNumber('tourist');
 export const spotKnown = (id: string) => spotsRevealed() || hasPhoto(id);
 
 const WELCOME: Record<ContactId, () => string> = {
-  june: () => 'June from JFK here! The cello made it home too 🎻',
+  june: () => 'June here! The cello made it to campus too 🎻',
   tourist: () => `Hi!! It's the dad from the park. Our list:\n${PHOTO_SPOTS.map((p, i) => `${i + 1}. ${p.title}`).join('\n')}\nPictures or it didn't happen! 📸`,
   frosh: () => 'it\'s maya!! I found Silver. now I can\'t find the exit 😭',
   halal: () => 'Sami here. Text before you come, I save you the good rice.',
@@ -83,8 +83,8 @@ const WELCOME: Record<ContactId, () => string> = {
 // Each fires once ever, only when nothing else is unread, so it never piles up.
 const HINTS: { id: string; from: ContactId; when: () => boolean; text: string }[] = [
   {
-    id: 'june_rehearsal', from: 'june', when: () => (save.day ?? 1) >= 2,
-    text: 'Open rehearsal tonight. Want to meet in the Square and walk over together?',
+    id: 'june_rehearsal', from: 'june', when: () => save.day === 2 && save.week?.choices[2]===undefined,
+    text: 'Open rehearsal today. Meet me by the piano at the fountain after class?',
   },
   {
     id: 'sami_lunch', from: 'halal', text: 'Line is short right now. Come before the 12:30 rush 🥙',

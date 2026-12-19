@@ -1,3 +1,4 @@
+import { weekGoal } from '../content/orientation';
 import { SPEAKERS } from '../content/speakers';
 // New stories follow the orientation tasks. Existing free-roam saves retain optional sleep.
 import { save, session, persist, emit, on, currentDay, redoDay, advanceToNextDay, snapshotDayStart, dailyStats } from './state';
@@ -21,12 +22,14 @@ export const unfinishedToday = () => mustDos(currentDay()).filter((t) => !isDone
 export function nextGoal(): DayTask | undefined {
   if (!daysOn()) return;
   const day = currentDay();
+  const invitation=weekGoal();
+  if(day>2 && invitation)return invitation;
   const goal = TASKS.find(t => t.day && t.day <= day && !isDone(t));
   if (!goal && day === 1) return {
     id: 'sleep', text: 'Sleep at Goddard Hall', pin: 'Goddard Hall',
     where: 'Your room · sleep until morning', check: () => currentDay() > 1,
   };
-  return goal;
+  return goal??invitation;
 }
 export const todoLeft = () => nextGoal() ? 1 : 0;
 
