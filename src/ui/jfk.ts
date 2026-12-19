@@ -1,3 +1,7 @@
+import { carousel, checkedBag } from '../flight/carousel';
+import { loadTrolley, type AirportProgress } from './trolley';
+import { luggageArt } from '../flight/luggage';
+import { porterFee } from '../game/trolley';
 import { bags, thoughts } from '../content/jfk';
 import { airportArt } from '../flight/concourse';
 import { suitcase, terminal, townCar } from '../flight/terminal';
@@ -11,19 +15,25 @@ export async function arrive(root: HTMLElement, leave: () => void) {
   const options = { signal: events.signal };
   const keys = new Set<string>();
   const preview = new URLSearchParams(location.search).has('jfk');
+  const scene = new URLSearchParams(location.search).get('jfk');
+  const wallet=preview?40:(await import('../game/state')).save.money;
+  const state:AirportProgress = {met:false,helped:false,porter:false,hooked:false,stack:[]};
+  let resumeStage = '';
   const key = 'nyusim.jfk.v1';
   const collected = new Set<number>();
   let replied = false, resumed = false, resumeClaim = false;
   if (!preview) try {
     const progress = JSON.parse(sessionStorage.getItem(key) || 'null');
     resumed = !!progress;
+    resumeStage = progress?.phase;
+    if (progress?.state) Object.assign(state,progress.state);
     resumeClaim = !!progress?.claim;
     replied = !!progress?.replied;
     for (const i of progress?.bags ?? []) if (bags[i]?.ours) collected.add(i);
   } catch { /* Session storage is optional. */ }
   function checkpoint() {
     if (!preview) try {
-      sessionStorage.setItem(key, JSON.stringify({ replied, bags: [...collected], claim: phase === 'claim' }));
+      sessionStorage.setItem(key, JSON.stringify({ replied, bags: [...collected], phase, state }));
     } catch { /* Continue without checkpoints. */ }
   }
   root.className = 'jfk';
@@ -68,7 +78,7 @@ export async function arrive(root: HTMLElement, leave: () => void) {
     }
   }
 
-  let phase: 'landing' | 'walk' | 'chat' | 'stairs' | 'belts' | 'claim' | 'car' = 'landing';
+  let phase: 'landing' | 'walk' | 'chat' | 'stairs' | 'belts' | 'claim' | 'packing' | 'car' = 'landing';
   let x=108, y=254, row=0, scroll=0, t=0, last=0, frame=0;
   let target: [number,number] | undefined;
   let interact = '';
@@ -86,8 +96,8 @@ export async function arrive(root: HTMLElement, leave: () => void) {
   let interval = 0;
   const clamp = (v:number,min:number,max:number) => Math.max(min,Math.min(max,v));
   function resize() {
-    if (phase==='claim' || phase==='car' || phase==='belts') {
-      terminal(canvas, phase==='car', phase==='belts' ? Math.max(180,Math.round(360*root.clientWidth/root.clientHeight)) : undefined);
+    if (phase==='claim' || phase==='car' || phase==='belts' || phase==='packing') {
+      terminal(canvas, phase==='car', phase!=='car' ? Math.max(180,Math.round(360*root.clientWidth/root.clientHeight)) : undefined);
       return;
     }
     const scale=phase==='landing'?2:1;
@@ -162,8 +172,18 @@ export async function arrive(root: HTMLElement, leave: () => void) {
     else target=[clamp(px,35,700),clamp(py,218,322)];
   },options);
   window.addEventListener('keydown',e=>{
-    if(phase!=='walk') return;
     const k=e.key.toLowerCase();
+    if(phase==='belts' && actions.querySelector('.student[inert]')) return;
+    if(phase==='belts' && !e.repeat && k==='e') {
+      actions.querySelector<HTMLButtonElement>('.student')?.click(); return;
+    }
+    if(phase==='belts' && ['arrowleft','arrowright','arrowdown','arrowup','w','a','s','d'].includes(k)) {
+      e.preventDefault();
+      walkHall(hallX+(['a','arrowleft'].includes(k)?-4:['d','arrowright'].includes(k)?4:0),
+        hallY+(['w','arrowup'].includes(k)?-4:['s','arrowdown'].includes(k)?4:0));
+      return;
+    }
+    if(phase!=='walk') return;
     if(['arrowleft','arrowright','arrowdown','arrowup','w','a','s','d'].includes(k)) {
       e.preventDefault(); keys.add(k); target=undefined; interact=''; message();
     } else if (k==='e' && !e.repeat) {
@@ -216,26 +236,101 @@ export async function arrive(root: HTMLElement, leave: () => void) {
     frame=requestAnimationFrame(tick);
   }
 
+  let hallX=43, hallY=86;
+  function walkHall(px:number,py:number) {
+    const hero=actions.querySelector<HTMLElement>('.traveler')!;
+    hallX=clamp(px,6,94); hallY=clamp(py,48,97);
+    hero.style.left=hallX+'%';hero.style.top=hallY+'%';
+  }
   function chooseBelt() {
+    clearInterval(interval);
+    keys.clear();
+    canvas.style.imageRendering='pixelated';
     phase='belts';
     resize();
     canvas.setAttribute('aria-label','Baggage hall · three carousels');
     sign.hidden=false;
     sign.querySelector('span')!.textContent='Your flight   ·   Carousel 04';
-    actions.innerHTML='<div class="carousels"></div>';
+    checkpoint();
+    actions.innerHTML=`
+      <div class="concourse">
+        <div class="kiosks">
+          <button class="coffee">Coffee<img src="./sprites/item_iced_coffee.png" alt=""></button>
+          <button class="shop">Duty Free<i></i></button>
+          <button class="service">Baggage service<img src="./sprites/npc_reggie.png" alt=""><i></i></button>
+        </div>
+        <div class="carousels"></div>
+        <div class="traveler"></div>
+        <button class="student" aria-label="NYU student with coffees">
+          <span>NYU · ?</span><img src="./sprites/npc_jess.png" alt="">
+          <i></i><i></i>
+        </button>
+        <div class="responses"></div>
+      </div>`;
+    const room=actions.querySelector<HTMLElement>('.concourse')!;
+    const responses=room.querySelector<HTMLElement>('.responses')!;
+    const student=room.querySelector<HTMLButtonElement>('.student')!;
+    walkHall(hallX,hallY);
+    function dismiss() { responses.replaceChildren();message(); }
+    room.onclick=e=>{
+      if(e.target!==room) return;
+      dismiss();walkHall(e.offsetX/room.clientWidth*100,e.offsetY/room.clientHeight*100);
+    };
+    function found() {
+      room.classList.add('found');
+      student.querySelector('span')!.textContent='June';
+      student.setAttribute('aria-label','June · NYU');
+    }
+    if(state.met) found();
+    student.onclick=()=>{
+      dismiss();walkHall(67,89);
+      if(state.met) { message('June','You’re on 04 too? I’ll be right here.');return; }
+      message('NYU student','Could you hold one of these? They’re asking for the number on the back.');
+      button(responses,'Take a coffee',()=>{
+        dismiss();room.classList.add('holding');
+        room.querySelectorAll<HTMLElement>('.kiosks,.carousels,.student').forEach(b=>b.inert=true);
+        room.onclick=null;
+        message('Student','“Seven, four, one…” The clerk points behind the counter. A cello case, lying flat.');
+        button(responses,'There it is!',()=>{
+          dismiss();found();
+          message('Student','Oh, thank God. I’ve got an audition on Thursday.');
+          button(responses,'You go to NYU?',()=>{
+            dismiss();message('June','Starting today. You too?');
+            button(responses,'Exchange numbers',()=>{
+              state.met=true;chooseBelt();
+              message('You','June · NYU saved. I hand her coffee back.');
+            });
+          });
+        });
+      });
+      button(responses,'Keep walking',()=>{dismiss();walkHall(45,83);});
+    };
+    const hints=['The barista slides two iced coffees across the counter.','Mom would have bought another suitcase here.','Oversized luggage? Check behind the counter.'];
+    room.querySelectorAll<HTMLButtonElement>('.kiosks button').forEach((b,i)=>{
+      b.onclick=()=>{ dismiss();walkHall(18+i*32,51);message(b.textContent!,hints[i]); };
+    });
+    const tracks:ReturnType<typeof carousel>[]=[];
     const belts=actions.querySelector<HTMLElement>('.carousels')!;
     for(const number of ['03','04','05']) {
-      const choice=button(belts,number,()=>{
+      const choice=button(belts,'',()=>{
+        dismiss(); walkHall(50+(Number(number)-4)*29,76);
         if(number==='04') claim();
         else message('You','That’s a different flight. I need carousel 04.');
       });
       choice.setAttribute('aria-label','Carousel '+number);
-      choice.append(suitcase(number==='04'?'#dbb689':'#748ba9','#514662',false));
+      const track=carousel(number);
+      tracks.push(track);
+      choice.append(track.canvas);
     }
-    message('You','Which one is mine?');
+    const start=performance.now();
+    if(!reduced) interval=window.setInterval(()=>{
+      if(!document.hidden) for(const track of tracks) track.draw((performance.now()-start)/1000);
+    },65);
+    message();
   }
 
   function claim() {
+    clearInterval(interval);
     phase='claim'; checkpoint();
     keys.clear();
     resize();
@@ -243,9 +338,12 @@ export async function arrive(root: HTMLElement, leave: () => void) {
     sign.hidden=false;
     sign.querySelector('span')!.textContent='Baggage claim   ·   04';
     actions.innerHTML='<div class="belt"></div><div class="pickup"></div><div class="trolley" aria-label="Luggage trolley"></div>';
+    const track=carousel('04',true);
+    actions.querySelector('.belt')!.append(track.canvas);
+    button(actions,'‹ Hall',chooseBelt,'to-hall');
     const pickup=actions.querySelector<HTMLElement>('.pickup')!;
     const cart=actions.querySelector<HTMLElement>('.trolley')!;
-    let offset=0;
+    let offset=0, steps=0;
     function pack(i:number) {
       const b=bags[i];
       cart.append(suitcase(b.color,b.trim,true));
@@ -256,9 +354,18 @@ export async function arrive(root: HTMLElement, leave: () => void) {
       clearInterval(interval);
       pickup.replaceChildren();
       actions.querySelector('.more')?.remove();
-      const photo=button(actions,'Pick up the photograph',curb,'snapshot');
-      photo.focus({preventScroll:true});
-      message('You','Okay. I think that’s everything. Wait… what fell out?');
+      const pile=document.createElement('div');
+      pile.className='extras';
+      for(const id of [3,4,5,6]) pile.append(luggageArt(id));
+      cart.after(pile);
+      const next=button(actions,'Pack trolley →',packing,'pack-now');
+      next.focus({preventScroll:true});
+      if(!state.met) message('You','My mom said I should pack light.');
+      else {
+        message('June','Wait… are you moving here permanently?');
+        next.textContent='Reply →';
+        next.onclick=()=>{message('You','My mom said I should pack light.');next.textContent='Pack trolley →';next.onclick=packing;};
+      }
     }
     function display() {
       pickup.replaceChildren();
@@ -276,17 +383,24 @@ export async function arrive(root: HTMLElement, leave: () => void) {
         });
         item.setAttribute('aria-label',b.name+(b.ours?' with red ribbon':''));
         item.style.setProperty('--size',String(b.size));
-        item.append(suitcase(b.color,b.trim,b.ours));
+        item.append(checkedBag(b.color,b.trim,b.ours,i===2));
       }
     }
     function advance() {
       if(collected.size===3) return;
-      offset=(offset+1)%bags.length;
+      steps++;
+      offset=steps%bags.length;
       display();
       if(!reduced) {
         const stride=pickup.clientWidth/3;
         pickup.animate([{transform:'translateX(calc(-50% + '+stride+'px))'},{transform:'translateX(-50%)'}],{duration:500,easing:'ease-out'});
-        actions.querySelector('.belt')!.animate([{backgroundPosition:stride+'px 0'},{backgroundPosition:'0 0'}],{duration:500,easing:'ease-out'});
+        const start=performance.now();
+        function roll(now:number) {
+          const progress=clamp((now-start)/500,0,1);
+          track.draw((steps-(1-progress)**2)*2.4);
+          if(progress<1 && phase==='claim') requestAnimationFrame(roll);
+        }
+        requestAnimationFrame(roll);
       }
     }
     if(collected.size===3) return finish();
@@ -298,7 +412,14 @@ export async function arrive(root: HTMLElement, leave: () => void) {
     },3600);
   }
 
+  function packing() {
+    phase='packing';sign.hidden=true;message();resize();
+    canvas.setAttribute('aria-label','Baggage hall · trolley bay');
+    loadTrolley(actions,state,wallet,checkpoint,curb,chooseBelt,chime);
+  }
+
   function curb() {
+    sign.hidden=false;
     phase='car';
     root.classList.add('curb');
     resize();
@@ -306,20 +427,39 @@ export async function arrive(root: HTMLElement, leave: () => void) {
     sign.querySelector('span')!.textContent='Arrivals   ↗   Passenger pickup';
     message('Mom','Dad sent a car. Call us when you get to Washington Square, okay?');
     actions.innerHTML='<div class="pickup"></div>';
-    const car=button(actions.querySelector('.pickup')!,'',()=>{
+    const car=button(actions.querySelector('.pickup')!,'',async ()=>{
+      if(scene==='claim' || scene==='trolley') { location.reload();return; }
       car.disabled=true;
       observer.disconnect(); events.abort(); cancelAnimationFrame(frame);
       void audio?.close();
-      if(!preview) try { sessionStorage.removeItem(key); } catch { /* optional */ }
+      if(!preview) {
+        if(state.porter) {
+          const {addMoney,save,persist}=await import('../game/state');
+          addMoney(-porterFee);
+          if(save.dayStart) save.dayStart.money=save.money;
+          persist();
+        }
+        if(state.met) (await import('../game/contacts')).saveNumber('june');
+        try { sessionStorage.removeItem(key); } catch { /* optional */ }
+      }
       root.classList.add('depart');
       window.setTimeout(leave,reduced?0:700);
     });
     car.setAttribute('aria-label','Ride to Washington Square');
     const label=document.createElement('span'); label.textContent='Washington Square →';
     car.append(townCar(),label);
+    if(scene==='claim' || scene==='trolley') {
+      label.textContent='Replay playtest ↻';
+      car.setAttribute('aria-label',label.textContent);
+    }
     car.focus({preventScroll:true});
   }
-  if(resumeClaim) claim();
+  if(scene==='trolley' || resumeStage==='packing') {
+    bags.forEach((bag,i)=>{if(bag.ours) collected.add(i);});
+    packing();
+  }
+  else if(scene==='claim' || resumeStage==='belts') chooseBelt();
+  else if(resumeClaim || resumeStage==='claim') claim();
   else {
     if(reduced || resumed) hall();
     frame=requestAnimationFrame(tick);

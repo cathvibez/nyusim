@@ -4,12 +4,12 @@
 
 This outline records the first four stages recalled by the author. Stages 5–7 are still open here. The existing playable route below predates this outline.
 
-1. **Arrival.** A wealthy international student flies first class to New York and lands at JFK. At JFK she replies to her family, follows the signs to carousel 04 and collects three bags with red ribbons. A family photo falls out. Her father has arranged a car to Washington Square. Preview the scene with `./?jfk`.
-2. **Day 1 at NYU.** That night she dreams of her 抓周 (zhuā zhōu). Her whole family is there, asking what she wants to be when she grows up. As a baby, she reaches for an object. The player makes the choice.
+1. **Arrival.** A wealthy international student flies first class to New York and lands at JFK. At JFK she replies to her family, follows the signs to carousel 04 and collects three bags with red ribbons. She can help June find her cello, then balance seven bags on a trolley, ask June for a hand or hire a porter. Her father has arranged a car to Washington Square. Preview the scene with `./?jfk`.
+2. **Day 1 at NYU.** That night she finds the family photograph in the cream trunk and dreams of her 抓周 (zhuā zhōu). Her whole family is there, asking what she wants to be when she grows up. As a baby, she reaches for an object. The player makes the choice.
 3. **Days 2–9.** Orientation Week opens up into park life. Her family's wealth lets her explore with virtually unlimited resources.
 4. **The news from home.** Her family tells her the family business is in trouble.
 
-Only the airport sequence is added in this pass. The photograph is a teaser. The keepsake decision is still to come. The dream, later days and change in finances are future work.
+Only the airport sequence is added in this pass. The photograph and keepsake decision belong to her first night at NYU. The dream, later days and change in finances are future work.
 
 ## Playable route in PR #19
 

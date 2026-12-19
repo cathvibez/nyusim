@@ -63,7 +63,7 @@ export interface SaveData {
   /** One bounded, player-framed JPEG. Older albums keep the illustrated postcard. */
   brooklynPhoto?: { day: number; minute: number; jpeg: string };
   /** Phone contacts: saved numbers, their texts, offers and one-off hints. */
-  contacts?: { saved: Record<string, number>; texts: { from: 'tourist' | 'frosh' | 'halal' | 'guard'; text: string; at: number; read?: boolean }[]; offered: Record<string, number>; hinted: Record<string, boolean> };
+  contacts?: { saved: Record<string, number>; texts: { from: 'tourist' | 'frosh' | 'halal' | 'guard' | 'june'; text: string; at: number; read?: boolean }[]; offered: Record<string, number>; hinted: Record<string, boolean> };
   settings: Settings;
   /** Where the player was standing and what time it was, so a reload resumes in place. */
   spot?: { x: number; y: number; clock: number };

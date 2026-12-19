@@ -955,7 +955,12 @@ test('homepage plays the flight once and hands off to the first day', async t =>
   await tap(/Next bags/);
   await tap(/Pink suitcase/);
   assert.equal(await page.locator('.trolley canvas').count(), 3);
-  await tap(/Pick up the photograph/);
+  await tap(/Pack trolley/);
+  for(const col of [5,1,1,3]) await page.getByRole('button',{name:'Column '+col}).press('Enter');
+  await tap('Hang handbag');
+  for(const col of [5,1]) await page.getByRole('button',{name:'Column '+col}).press('Enter');
+  await tap(/Push trolley/);
+  await page.clock.fastForward(1900);
   await page.getByRole('button', { name: 'Ride to Washington Square' }).click();
   await page.clock.fastForward(800);
   await page.locator('#opening').waitFor({ state: 'detached' });
@@ -1020,7 +1025,9 @@ test('JFK preview supports touch and preserves an existing day', async t => {
   await page.getByText(/Definitely not mine/).waitFor();
   await tap(/Next bags/);
   await tap(/Pink suitcase/);
-  await tap(/Pick up the photograph/);
+  await tap(/Pack trolley/);
+  await tap('Hire a porter');
+  await tap(/Pay \$10/);
   await page.getByRole('button', { name: 'Ride to Washington Square' }).tap();
   await ready(page, 'classic');
   assert.equal(page.url(), url);
@@ -1057,4 +1064,79 @@ test('phone workshop shares one shell across home, contacts and JFK without touc
   await family.getByText('Reopen phone').click();
   await family.getByText(/Honey, have you landed/).waitFor();
   assert.equal(await page.evaluate(()=>localStorage.getItem('nyusim.save.v1')),null);
+});
+
+test('baggage hall lets you leave, meet June and get help without changing your save', async t => {
+  const page=await newPage(t,{viewport:{width:390,height:844},hasTouch:true,reducedMotion:'reduce'});
+  await page.goto(url+'?jfk=claim');
+  const tap=name=>page.getByRole('button',{name}).tap();
+  await tap('Carousel 04');
+  await tap(/Silver suitcase/);
+  await tap(/‹ Hall/);
+  await tap(/NYU student/);
+  await tap('Keep walking');
+  await tap(/NYU student/);
+  for(const name of ['Take a coffee','There it is','You go to NYU','Exchange numbers','Carousel 04']) await tap(name);
+  assert.equal(await page.locator('.trolley canvas').count(),1);
+  for(const name of ['Cream trunk','Next bags','Next bags','Pink suitcase','Reply','Pack trolley','Ask the student']) await tap(name);
+  await page.getByText(/My turn to hold/).waitFor();
+  await tap('Hand her the bag');
+  await tap('Hire a porter');
+  await tap('Keep packing');
+  assert.equal(await page.locator('.floor button').count(),6);
+  for(const col of [5,1,1,3]) await page.getByRole('button',{name:'Column '+col}).tap({position:{x:18,y:16}});
+  await tap('Hang handbag');
+  await page.getByRole('button',{name:'Column 1'}).tap({position:{x:18,y:16}});
+  await tap('Push trolley');
+  await page.getByRole('button',{name:/Replay playtest/}).waitFor();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('nyusim.save.v1')),null);
+});
+
+test('trolley drops only the loose case and allows a second push', async t => {
+  const page=await newPage(t,{viewport:{width:844,height:390}});
+  await page.goto(url+'?jfk=trolley');
+  const button=name=>page.getByRole('button',{name});
+  const place=col=>button('Column '+col).press('Enter');
+  await button('Fragile gift').dragTo(button('Column 1'));
+  await place(1);
+  await place(3);
+  await place(3);
+  await place(5);
+  await button('Hang handbag').click();
+  await button('Ask the student').click();
+  await button('Hand her the bag').click();
+  await button('Push trolley').click();
+  await page.getByText(/Silver suitcase slipped/).waitFor();
+  assert.equal(await page.locator('.floor button').count(),1);
+  await button('Fragile gift').click();
+  await button('Take off').click();
+  await place(1);
+  await place(3);
+  await button('Push trolley').click();
+  await button(/Replay playtest/).waitFor();
+});
+
+test('confirmed porter and June carry into the park exactly once', async t => {
+  const page=await newPage(t,{reducedMotion:'reduce'},true);
+  await page.addInitScript(()=>{
+    if(!localStorage.getItem('nyusim.flightSeen.v1')) {
+      localStorage.setItem('nyusim.flightSeen.v1','landed');
+      sessionStorage.setItem('nyusim.jfk.v1',JSON.stringify({phase:'packing',bags:[0,2,4],replied:true}));
+    }
+  });
+  await page.goto(url);
+  const click=name=>page.getByRole('button',{name}).click();
+  await click('Ask the student');
+  await click('Hand her the bag');
+  await click('Hire a porter');
+  await page.getByText(/Wallet \$40.00 → \$30.00/).waitFor();
+  await click(/Pay \$10/);
+  await click('Ride to Washington Square');
+  await ready(page,'classic');
+  await page.reload();
+  await ready(page,'classic');
+  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('nyusim.save.v1')));
+  assert.equal(saved.money,30);
+  assert.equal(saved.dayStart.money,30);
+  assert.ok('june' in saved.contacts.saved);
 });
