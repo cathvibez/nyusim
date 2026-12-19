@@ -926,6 +926,33 @@ test('homepage plays the flight once and hands off to the first day', async t =>
   await flight.locator('canvas[aria-label="Above the clouds"]').waitFor();
   await page.clock.runFor(100);
   await page.clock.fastForward(30000);
+  const tap = name => page.getByRole('button', { name }).click();
+  await page.locator('canvas[aria-label="Landing at JFK"]').waitFor();
+  await page.clock.runFor(11300);
+  await tap(/Have you landed/);
+  await tap(/Just landed/);
+  await page.getByText(/finally go to sleep/).waitFor();
+  await tap(/Collect my luggage/);
+  await page.keyboard.down('ArrowRight');
+  await page.clock.runFor(6600);
+  await page.keyboard.up('ArrowRight');
+  await tap('Carousel 03');
+  await page.getByText(/different flight/).waitFor();
+  await tap('Carousel 04');
+  await tap('Green suitcase');
+  await page.getByText(/Definitely not mine/).waitFor();
+  await tap(/Silver suitcase/);
+  assert.equal(await page.locator('#game canvas').count(), 0);
+  await page.reload();
+  await page.locator('.trolley canvas').waitFor();
+  await tap(/Cream trunk/);
+  await tap(/Next bags/);
+  await tap(/Next bags/);
+  await tap(/Pink suitcase/);
+  assert.equal(await page.locator('.trolley canvas').count(), 3);
+  await tap(/Pick up the photograph/);
+  await page.getByRole('button', { name: 'Ride to Washington Square' }).click();
+  await page.clock.fastForward(800);
   await page.locator('#opening').waitFor({ state: 'detached' });
   assert.equal(await page.evaluate(() => localStorage.getItem('nyusim.flightSeen.v1')), '1');
   await ready(page, 'classic');
@@ -967,4 +994,62 @@ test('touch and Escape cannot skip the flight or change an existing save', async
   await ready(page, 'classic');
   assert.equal(page.url(), url);
   assert.deepEqual(await progress(), [3, 23]);
+});
+
+test('JFK preview supports touch and preserves an existing day', async t => {
+  const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' });
+  await page.addInitScript(() => localStorage.setItem('nyusim.save.v1',
+    JSON.stringify({ seenIntro: true, day: 4, mapV: 2, money: 29 })));
+  await page.goto(url + '?jfk');
+  const tap = name => page.getByRole('button', { name }).tap();
+  await tap(/Have you landed/);
+  await tap(/so tired/);
+  await page.getByText(/Sleep in the car/).waitFor();
+  await tap(/Collect my luggage/);
+  await tap(/Baggage claim/);
+  await tap('Carousel 04');
+  await tap(/Cream trunk/);
+  await tap(/Silver suitcase/);
+  await tap(/Next bags/);
+  await tap(/Blue suitcase/);
+  await page.getByText(/Definitely not mine/).waitFor();
+  await tap(/Next bags/);
+  await tap(/Pink suitcase/);
+  await tap(/Pick up the photograph/);
+  await page.getByRole('button', { name: 'Ride to Washington Square' }).tap();
+  await ready(page, 'classic');
+  assert.equal(page.url(), url);
+  assert.deepEqual(await page.evaluate(() => {
+    const { day, money } = JSON.parse(localStorage.getItem('nyusim.save.v1'));
+    return [day, money];
+  }), [4, 29]);
+});
+
+test('phone workshop shares one shell across home, contacts and JFK without touching saves', async t => {
+  const page = await newPage(t, {viewport:{width:1320,height:900}});
+  await page.goto(url + 'phone.html');
+  const panels = ['Park · Home', 'Park · Maya', 'JFK · Family'].map(title => page.frameLocator('iframe[title="'+title+'"]'));
+  const family = panels[2];
+  await panels[1].getByText(/two coffees/).waitFor();
+  for (const size of ['390,680','320,568','390,844','844,390']) {
+    await page.locator('select').selectOption(size);
+    const [width,height] = size.split(',').map(Number);
+    for (const panel of panels) {
+      await panel.locator('.phone-card').waitFor();
+      const metrics = await panel.locator('.phone-card').evaluate(card => {
+        const screen=card.querySelector('.phone-screen'), close=card.querySelector('.phone-x');
+        return [card.offsetWidth,card.offsetHeight,close.offsetWidth,close.offsetHeight,screen.scrollWidth-screen.clientWidth];
+      });
+      assert.deepEqual(metrics, [Math.min(width-20,340),Math.min(height-20,640),44,44,0]);
+    }
+  }
+  await page.locator('iframe').last().scrollIntoViewIfNeeded();
+  await family.locator('.phone-replies button').last().scrollIntoViewIfNeeded();
+  await family.getByRole('button',{name:/so pretty/}).click();
+  await family.getByText(/through your eyes/).waitFor();
+  await family.getByRole('button',{name:'Close phone'}).click();
+  await family.locator('.phone-card').waitFor({state:'detached'});
+  await family.getByText('Reopen phone').click();
+  await family.getByText(/Honey, have you landed/).waitFor();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('nyusim.save.v1')),null);
 });

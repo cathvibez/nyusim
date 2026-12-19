@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>NYU Sim · Phone workshop</title>
+  <link rel="icon" href="data:,">
+  <style>
+    * { box-sizing:border-box }
+    body { margin:0; color:#292039; background:#f5efe3; font:15px system-ui,sans-serif; }
+    main { max-width:1350px; padding:24px; margin:auto }
+    main header, main nav { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px }
+    h1 { margin:0; font-size:26px; letter-spacing:-.04em }
+    main p { margin:6px 0 18px; color:#655972 }
+    main select, main button, #reopen { border:1px solid #b2a5bd; border-radius:12px; padding:10px; font:inherit; color:inherit; background:white; cursor:pointer }
+    nav button { background:#502277; color:white; border-color:#502277 }
+    main section { display:flex; flex-wrap:wrap; justify-content:center; gap:18px }
+    article { max-width:100%; overflow:auto }
+    h2 { margin:0 0 8px; font-size:16px }
+    iframe { display:block; border:none; border-radius:16px; background:#d0c4da }
+    #reopen { position:absolute; inset:0; margin:auto; width:max-content; height:46px }
+    body.fixture { background:#cab9d4; }
+    body.fixture > main { display:none }
+    body:not(.fixture) > :is(#reopen,#ui) { display:none }
+    @media(max-width:480px) { main { padding:10px } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>NYU Sim · Phone workshop</h1>
+      <nav>
+        <label>Viewport <select id="size">
+          <option value="390,680">390 × 680</option>
+          <option value="320,568">320 × 568</option>
+          <option value="390,844">390 × 844</option>
+          <option value="844,390">844 × 390</option>
+        </select></label>
+        <button id="reset">Reset previews</button>
+      </nav>
+    </header>
+    <p>Try a reply, open an app or close and reopen the phone. Sample data stays in this preview.</p>
+    <section></section>
+  </main>
+  <button id="reopen">Reopen phone</button>
+  <div id="ui"></div>
+  <script type="module" src="/src/phonePreview.ts"></script>
+</body>
+</html>

@@ -2,13 +2,19 @@
 
 [Play the published game](https://cathvibez.github.io/nyusim/) · [Run locally](#run-locally) · [Art gallery](docs/concepts/README.md) · [Documentation](docs/README.md)
 
-The [29-second opening flight](https://nyusim.vercel.app/?intro) plays once per browser on the homepage. Tap the picture for sound. The flight cannot be skipped. Reloading during playback restarts it from the beginning. Open `./?intro` to replay it before continuing your save. [Watch the standalone flight](flight.html) to replay it on its own.
+The [29-second opening flight](https://nyusim.vercel.app/?intro) plays once per browser on the homepage. Tap the picture for sound. The flight cannot be skipped. Reloading during playback restarts it from the beginning. On a fresh save, watch touchdown, reply to your family, then walk or tap through JFK to carousel 04. Collect the three bags with red ribbons and pick up the photograph before getting in the car. Reloading in the same tab keeps your completed airport steps. Open `./?jfk` to try the arrival directly. Open `./?intro` to replay it before continuing your save. [Watch the standalone flight](flight.html) to replay it on its own.
 
 New students start in Classic. Follow the gold star or Phone → To-do through move-in, sleep at Goddard, then attend your first class at Silver to discover the Brooklyn photo trip. See the [playtest route](docs/world-progression.md). Existing saves keep free roam.
 
 It's orientation week. You're standing by the Washington Square Park fountain with $40 in your pocket. Run to class, work a lunch shift at Sami's cart, or risk five bucks against Teddy at the chess tables.
 
 ![The playable 2.5D view from the fountain toward Washington Square Arch](docs/concepts/game-2.5d.jpg)
+
+## Phone workshop
+
+Open [the phone workshop](./phone.html) to try Home, Maya’s conversation and the JFK family chat side by side. Change the viewport to check narrow or landscape layouts. Reset previews starts all three over. The workshop uses disposable sample data and leaves the game save untouched.
+
+New phone screens should use `openHandset` in [handset.ts](src/ui/handset.ts). Conversations share `phoneThread` and `bubble`. Add new preview cases to [phonePreview.ts](src/phonePreview.ts) and check the phone workshop test in `npm test`.
 
 ## Explore the Square
 

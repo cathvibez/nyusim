@@ -1,5 +1,16 @@
 # How the world opens up
 
+## Seven-stage story arc · working outline
+
+This outline records the first four stages recalled by the author. Stages 5–7 are still open here. The existing playable route below predates this outline.
+
+1. **Arrival.** A wealthy international student flies first class to New York and lands at JFK. At JFK she replies to her family, follows the signs to carousel 04 and collects three bags with red ribbons. A family photo falls out. Her father has arranged a car to Washington Square. Preview the scene with `./?jfk`.
+2. **Day 1 at NYU.** That night she dreams of her 抓周 (zhuā zhōu). Her whole family is there, asking what she wants to be when she grows up. As a baby, she reaches for an object. The player makes the choice.
+3. **Days 2–9.** Orientation Week opens up into park life. Her family's wealth lets her explore with virtually unlimited resources.
+4. **The news from home.** Her family tells her the family business is in trouble.
+
+Only the airport sequence is added in this pass. The photograph is a teaser. The keepsake decision is still to come. The dream, later days and change in finances are future work.
+
 ## Playable route in PR #19
 
 Start a fresh game or open [the isolated story preview](http://localhost:5182/?story) with the dev server on port 5182. The preview uses a tab-local save. Existing normal saves keep free roam. The gold star and Phone → To-do both open the current map destination. Discovered side quests are optional.

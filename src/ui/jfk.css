@@ -1,0 +1,127 @@
+#opening.jfk {
+  z-index: 5;
+  font: 600 clamp(14px, 2.1vh, 21px)/1.35 system-ui, sans-serif;
+  color: #2e2a3a;
+  background: #2e2a3a;
+  overflow: hidden;
+  isolation: isolate;
+}
+.jfk canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.jfk .terminal { position: absolute; inset: 0; z-index: -1; }
+.airport-sign, .arrival-note, .pickup, .belt { position: absolute; left: 50%; transform: translateX(-50%); }
+.airport-sign {
+  top: max(7%, env(safe-area-inset-top));
+  display: flex; align-items: center; white-space: nowrap;
+  font-size: min(3.45vw, 2.6vh);
+  color: #fff4d8; background: #28243c;
+  border: .2em solid #171629; box-shadow: 0 .28em #544663;
+  padding-right: 1em;
+}
+.airport-sign strong { font: 900 1.55em system-ui; background: #ffce72; color: #292139; padding: .26em .55em; margin-right: .7em; }
+.airport-sign::before, .airport-sign::after { content: ''; position: absolute; bottom: 100%; height: 10vh; width: .28em; background: #28243c; left: 9%; }
+.airport-sign::after { left: 91%; }
+.belt { top: 61.7%; height: 9.4%; width: 100%; background: repeating-linear-gradient(108deg,#393449 0 3px,#837989 3px 5px,#554f65 5px 32px);  }
+.pickup { bottom: 31%; display: flex; justify-content: space-between; align-items: end; width: min(94%, 92vh); }
+.pickup button { position: relative; width: min(30%, 19vh); padding: 0; border: 0; background: transparent; cursor: pointer; touch-action: manipulation; transition: transform .18s; }
+.pickup button canvas { height: auto; }
+.pickup button:focus-visible { outline: 3px dashed #fff8cc; outline-offset: 3px; }
+.pickup button:hover { transform: translateY(-4px); }
+.pickup button:active { transform: translateY(-9px); }
+.arrival-note {
+  bottom: max(3%, env(safe-area-inset-bottom)); width: min(88%, 26em);
+  box-sizing: border-box; background: #fff6df; border: 3px solid #30263e;
+  box-shadow: 0 4px #30263e, inset 0 -4px #efcfb6;
+  padding: .72em 1em .95em; border-radius: 1.2em;
+}
+.arrival-note strong { display: block; color: #793588; margin-bottom: .15em; }
+.curb .belt { display: none; }
+.curb .pickup { justify-content: center; bottom: 28%; }
+.curb button { width: min(100%, 70vh); }
+.curb button span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; background: #ffdb86; padding: .35em .9em; color: #2e2a3a; border: 2px solid; border-radius: 2em; font: 700 clamp(13px,2vh,18px) system-ui; }
+.depart button { transform: translateX(110vw) !important; transition: transform .7s ease-in; }
+@media (max-height: 560px) {
+  .arrival-note { width: 94%; max-width: 660px; font-size: clamp(11px,3.35vh,15px); padding: .55em .9em; }
+  .arrival-note strong { display: inline; margin-right: .6em; }
+  .arrival-note div { display: inline; }
+}
+
+.jfk [hidden] { display:none; }
+.jfk .terminal { touch-action:none; }
+.jfk .airport-sign { pointer-events:none; }
+.jfk .arrival-note { pointer-events:none; }
+.jfk .actions > button {
+  cursor:pointer; font:inherit; color:#30263e; border:2px solid #30263e;
+  border-radius:18px; padding:.6em .95em; background:#ffdc87; box-shadow:0 3px #30263e;
+  touch-action:manipulation;
+}
+.jfk .actions > button { position:absolute; right:4%; top:max(4%, env(safe-area-inset-top)); }
+.jfk .actions > .notification, .jfk .actions > .direction {
+  top:auto; bottom:max(3%,env(safe-area-inset-bottom)); right:50%; transform:translateX(50%);
+  width:max-content; max-width:94%; background:#fff6df;
+}
+.jfk .actions > .direction { background:#ffdc87; }
+.jfk .actions > .advance { font-size:.8em; background:#fff6dfde; }
+.jfk .actions > .more { top:40%; font-size:.85em; }
+.jfk button:focus-visible { outline:3px solid #fff; outline-offset:3px; }
+.jfk:not(.curb) .pickup { width:min(96%, 94vh); }
+.jfk:not(.curb) .pickup > * { flex:1; display:grid; justify-items:center; }
+.jfk:not(.curb) .pickup canvas { width:calc(100% * var(--size)); }
+.jfk:not(.curb) .arrival-note { width:min(55%,26em); right:3%; left:auto; transform:none; }
+.jfk .arrival-note { font-size:clamp(12px,2.1vh,18px); }
+.jfk:not(.curb) .actions:not(:has(.trolley)) + .arrival-note { bottom:14%; width:min(90%,26em); left:50%; transform:translateX(-50%); }
+.jfk .trolley {
+  position:absolute; display:flex; align-items:end; justify-content:center;
+  left:6%; bottom:7%; width:min(29vw,30vh); height:12%; border-bottom:7px solid #413953;
+  border-left:5px solid #413953; box-shadow:inset 0 -3px #ffdc96;
+  background:linear-gradient(transparent 68%,#75638166 68%);
+}
+.jfk .trolley::before,.jfk .trolley::after { content:''; position:absolute; bottom:-17px; width:9px; height:9px; background:#898398; border-radius:50%; border:3px solid #30263e; left:6%; }
+.jfk .trolley::after { left:auto; right:6%; }
+.jfk .trolley canvas { width:35%; height:auto; animation:pop-in .35s ease-out; }
+@keyframes pop-in { from {transform:translateY(-65%)} 65% {transform:translateY(2%)} 85% {transform:translateY(-9%)} }
+.jfk .actions > .snapshot {
+  top:51%; left:50%; right:auto; transform:translateX(-50%) rotate(-6deg);
+  box-sizing:border-box; border-radius:2px; background:#fff9e3; padding:5px;
+  font-size:clamp(11px,1.6vh,16px); width:max-content; animation:drop-photo .65s ease-out;
+}
+.snapshot::before { display:block; content:''; height:10vh; background:url('/sprites/npc_tourist_mom.png') 30% 0 / auto 135% no-repeat,url('/sprites/npc_tourist_dad.png') 74% 0 / auto 135% no-repeat,#d8a18b; image-rendering:pixelated; }
+@keyframes drop-photo { from { transform:translate(-125%, -60%) rotate(25deg); opacity:0; } }
+@media(max-height:520px) {
+  .jfk .actions > .more { top:35%; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .jfk *, .jfk .trolley canvas, .jfk .actions > .snapshot { animation:none; transition:none; }
+}
+.jfk .airport-sound {
+  position:absolute; top:1.5%; left:2%; border:1px solid #ffefcc;
+  color:#fff6df; background:#30263ee6; border-radius:16px;
+  padding:7px 10px; font:600 12px system-ui; cursor:pointer;
+}
+.jfk .carousels {
+  position:absolute; inset:51% 2% auto; display:flex; gap:2%; justify-content:center;
+}
+.jfk .carousels button {
+  position:relative; width:min(31%,38vh); padding:0; height:14vh; min-height:48px;
+  font:800 clamp(18px,4vh,38px) system-ui; color:#ffdf8b;
+  border:4px solid #30263e; border-radius:50%;
+  background:radial-gradient(ellipse closest-side,#30263e 58%,#9f909c 60% 63%,transparent 64%),
+    repeating-conic-gradient(#554f65 0 6deg,#30263e 6deg 8deg);
+  box-shadow:0 5px #eadfcc,0 12px #625772,0 16px #392d49,0 21px #30263e44;
+  cursor:pointer;
+}
+.jfk .carousels canvas {
+  position:absolute; top:-32%; left:1%; width:24%; height:auto; animation:circulate 5s ease-in-out infinite alternate;
+}
+@keyframes circulate { to { left:75%; } }
+.jfk .carousels button:nth-child(2) canvas { animation-delay:-3s; }
+.jfk .carousels button:nth-child(3) canvas { animation-delay:-1.5s; }
+.jfk .trolley::before { box-shadow:none; }
+.jfk .trolley { border-radius:0 0 6px 6px; background:linear-gradient(transparent 62%,#67547655 62% 66%,transparent 66% 79%,#67547655 79% 83%,transparent 83%); }
+.jfk .trolley canvas { max-height:14vh; object-fit:contain; object-position:bottom; }
+@media(max-aspect-ratio:1/1) {
+  .jfk .actions > .advance { top:auto; bottom:3%; }
+  .jfk .airport-sign { top:8%; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .jfk .carousels canvas { animation:none; }
+}
