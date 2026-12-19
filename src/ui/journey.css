@@ -1,0 +1,88 @@
+.jfk .ride {position:absolute;inset:0;overflow:clip;isolation:isolate;font:600 clamp(13px,2.2vh,20px)/1.4 system-ui;color:#30263e}
+.ride img {image-rendering:pixelated}
+.ride button {font:inherit;cursor:pointer;border:none;background:none;color:inherit;padding:0}
+.ride .ride-line,.ride .dad-alert,.ride .skip-drive,.ride .sedan span {position:absolute;bottom:4%;left:50%;transform:translateX(-50%);border:3px solid #30263e;border-radius:18px;box-shadow:0 4px #30263e,inset 0 -4px #ebc6a5;background:#fff5dc;width:max-content;max-width:94%;padding:.75em 1.15em;z-index:3}
+.ride .ride-line {max-width:min(94%,34em);text-align:center}
+.ride .ride-line b,.ride .ride-line span {display:block}
+.ride .ride-line b {color:#784181}
+.ride .ride-line button {display:block;margin:.55em auto 0;padding:.42em 1em;background:#ffda89;border:2px solid #30263e;border-radius:20px}
+.ride .sliders {position:absolute;top:14%;left:50%;transform:translateX(-50%);width:min(78vw,78vh);height:41%;display:flex;background:#ffebbb;border:7px solid #413750;overflow:hidden}
+.ride .sliders i {flex:1;background:linear-gradient(125deg,#7495acba 35%,#ffffffb5 35% 40%,#90b5c5bd 40% 43%,#fffbefac 43% 45%,#7495acbd 45%);border:3px solid #413750;transition:transform .6s}
+.ride .sliders i::after {content:'';display:block;margin-top:19vh;border-top:2vh solid #fff2d9;border-bottom:.6vh solid #5d4c6b}
+.ride .sliders b,.ride .highway,.ride.park h2 {position:absolute;left:50%;transform:translateX(-50%);z-index:1;background:#292640;color:#ffdb83;border:3px solid #211c31;padding:.6em 1em;white-space:nowrap}
+.ride.through i:first-of-type {transform:translateX(-100%)}
+.ride.through i:last-child {transform:translateX(100%)}
+.ride .steer {position:absolute;top:77%;left:30%;transform:translate(-50%,-100%);transition:top .6s,left .6s}
+.ride .ride-pile {position:absolute;bottom:25%;left:8%;width:min(26vw,29vh);height:min(17vw,18vh);border-bottom:6px solid;border-left:5px solid;filter:drop-shadow(0 5px #3f294344)}
+.ride .steer .ride-pile {position:relative;bottom:auto;left:auto}
+.ride .ride-pile::after {content:'';position:absolute;left:6%;top:100%;width:1em;height:1em;background:#372e44;border-radius:50%;box-shadow:min(20vw,22vh) 0 #372e44}
+.ride .ride-pile canvas {position:absolute;bottom:0;width:43%;height:auto}
+.ride .ride-pile canvas:nth-child(2){left:37%;width:63%}
+.ride .ride-pile canvas:nth-child(3){left:42%;bottom:43%;width:34%}
+.ride .ride-pile canvas:nth-child(4){left:72%;bottom:47%;width:30%}
+.ride .drivers-row {position:absolute;inset:26% 17% auto;display:flex;justify-content:space-around}
+.ride .driver {position:relative;height:min(34vh,38vw)}
+.ride .driver img,.ride .reunion img {height:100%}
+.ride .driver strong {position:absolute;top:38%;left:50%;transform:translateX(-50%);font:900 min(4.5vw,3.6vh) monospace;letter-spacing:.08em;min-width:4em;padding:.32em;background:#fff5dd;border:3px solid #30263e;box-shadow:0 4px #51395377}
+.ride .reunion {position:absolute;left:2%;top:35%;height:min(18vh,16vw)}
+.ride .airtrain {position:absolute;top:22%;right:2%;background:#326664;color:white;font-size:.8em;padding:.4em}
+.ride .airtrain img {position:absolute;top:115%;right:20%;height:min(24vh,21vw)}
+.ride .airtrain canvas {position:absolute;width:52%;height:auto;top:min(21vh,20vw);right:0}
+.ride .airtrain canvas:last-child {right:58%}
+.ride.matched .ride-pile {left:43%;bottom:38%;transition:all .6s}
+.ride.pickup-road,.ride.ride:has(.city) {background:linear-gradient(#9186b6,#ffd395 47%,#a28691 47% 51%,#66596e 51% 70%,#eed0af 70%);animation:ride-fade .6s}
+.ride .traffic {position:absolute;top:48%;width:100%;height:min(12vh,23vw)}
+.ride .traffic>* {position:absolute;height:100%;width:auto;animation:travel 10s infinite linear}
+.ride .traffic canvas {animation-delay:-4s}
+.ride .traffic canvas:last-child {animation-delay:-8s}
+.ride .sedan,.ride .leaving-car {position:absolute;top:62%;left:50%;width:min(90vw,82vh);transform:translate(-50%,-50%)}
+.ride .sedan canvas,.ride .leaving-car canvas {height:auto}
+.ride .sedan i {position:absolute;left:23%;top:34%;height:48%;width:22%;background:#403345;border:3px solid #292238;box-shadow:inset 0 -1.1em #ad7256;transform:skewY(-14deg);transform-origin:0 0}
+.ride .sedan span {bottom:105%;background:#ffda89}
+.ride.seated .sedan i,.ride.seated .sedan span {display:none}
+.ride.pickup-road .ride-pile {animation:load-cases 1.5s both;pointer-events:none}
+.ride .city {position:absolute;inset:0 0 43%;overflow:hidden}
+.ride .city div {position:absolute;display:flex;bottom:0;height:100%;animation:pass 38s linear infinite}
+.ride .city .near {height:80%;animation-duration:13s}
+.ride .city canvas {width:auto;height:100%;image-rendering:auto}
+.ride .highway {top:12%;background:#26685c;color:#fffde0;border:3px solid;box-shadow:0 4px #30263e;animation:sign-pass 6s both}
+.ride .window-edge {position:absolute;inset:0;border:solid #2e2539;border-width:5vh 4vw 21vh;border-radius:12% 24% 0 0;box-shadow:inset 0 0 0 6px #907177,0 0 0 20vw #2e2539;pointer-events:none}
+.ride .latte {position:absolute;bottom:15%;left:6%;height:22%;z-index:1}
+.ride .latte img {height:100%}
+.ride.waiting * {animation-play-state:paused!important}
+.ride .dad-alert {bottom:10%;background:#fff2d4}
+.ride .skip-drive {bottom:5%;left:auto;right:5%;transform:none;font-size:.85em}
+.ride.manhattan .ride-line {bottom:20%}
+.ride.park {background:linear-gradient(#f6b291,#ffedb0 46%,#779267 46% 55%,#dfb28e 55% 72%,#73687c 72%);animation:ride-fade .8s}
+.ride.park h2 {top:6%;font-size:min(4vw,3vh);margin:0}
+.ride-arch {position:absolute;bottom:45%;left:50%;width:min(42vh,52vw);transform:translateX(-50%)}
+.ride-arch img {width:100%;display:block}
+.ride.park>img {position:absolute;bottom:40%;height:54%;right:64%}
+.ride.park>img+img {right:auto;left:64%}
+.ride .leaving-car {top:65%;animation:goodbye 2.5s .65s forwards}
+.ride.park .ride-pile {bottom:34%}
+@keyframes ride-fade {from{opacity:0}}
+@keyframes travel {from{left:-60vh}to{left:110%}}
+@keyframes pass {to{transform:translateX(-50%)}}
+@keyframes sign-pass {65%{transform:translateX(-55%)}100%{transform:translateX(-150vw)}}
+@keyframes load-cases {to{transform:translate(9vw,-14vh) scale(.3);opacity:0}}
+@keyframes goodbye {to{left:165%}}
+@media(max-width:600px){.ride .drivers-row{inset:34% 6% auto}.ride .airtrain{top:15%}.ride .reunion{top:21%}.ride .ride-line{bottom:5%}}
+@media(max-height:510px){.ride .ride-line{padding:.5em;font-size:12px}.ride .ride-line button{display:inline-block;margin:.25em .25em 0;padding:.3em .6em}.ride .drivers-row{top:19%}.ride.matched .ride-pile{left:12%}}
+@media(prefers-reduced-motion:reduce){.jfk .ride *,.jfk .ride{animation:none!important;transition:none!important}.ride.pickup-road .ride-pile,.ride.park .leaving-car{display:none}}
+.ride .steer {touch-action:none}
+.ride .steer canvas {pointer-events:none}
+.ride .elevated {position:absolute;top:28%;width:100%;height:33%;border-top:1.5vh solid #4a4859;background:repeating-linear-gradient(90deg,transparent 0 42vh,#49465a 42vh 44vh,#826974 44vh 45vh);animation:train-pass 9s both}
+.ride .elevated i {position:absolute;bottom:100%;width:110%;height:7vh;border:3px solid #443949;background:repeating-linear-gradient(90deg,#bcadb0 0 2vh,#4c4c63 2vh 6vh);box-shadow:inset 0 -1.6vh #d6cbbb,inset 0 .7vh #a6999d;animation:railcar 5s linear both}
+.ride .approaching {position:absolute;bottom:40%;width:min(47vh,56vw);left:50%;animation:approach 11s both}
+.ride .approaching img {width:100%;display:block}
+.ride .new-student {position:absolute;left:28%;bottom:34%;height:min(25vh,32vw);aspect-ratio:1;background:url('/sprites/player_walk_2x.png') 0 0 / 800% 400%;image-rendering:pixelated}
+.ride.park .ride-pile {left:6%;bottom:36%}
+@keyframes railcar {from{left:-100%}to{left:110%}}
+@keyframes train-pass {from{transform:translateX(20%)}60%{transform:translateX(-30%)}to{transform:translateX(-120%)}}
+@keyframes approach {0%,42%{transform:translateX(100vw)}100%{transform:translateX(-50%)}}
+@media(max-width:600px){.ride.park>img,.ride.park>img+img{height:32vh}.ride .ride-line{max-width:91%}.ride .ride-arch{bottom:46%}.ride .new-student{left:26%}}
+.ride.park .leaving-car {top:69%;pointer-events:none}
+.ride.park .new-student {bottom:40%}
+.ride.park .ride-pile {bottom:41%}
+.ride.park>img,.ride.park .leaving-car canvas,.ride.pickup-road canvas,.ride .traffic canvas {image-rendering:auto}

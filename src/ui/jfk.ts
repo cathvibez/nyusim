@@ -1,10 +1,11 @@
+import { journey, livingExpenses, type Journey } from './journey';
 import { carousel, checkedBag } from '../flight/carousel';
 import { loadTrolley, type AirportProgress } from './trolley';
 import { luggageArt } from '../flight/luggage';
 import { porterFee } from '../game/trolley';
 import { bags, thoughts } from '../content/jfk';
 import { airportArt } from '../flight/concourse';
-import { suitcase, terminal, townCar } from '../flight/terminal';
+import { suitcase, terminal } from '../flight/terminal';
 import './jfk.css';
 import { openFamilyChat } from './familyChat';
 
@@ -18,6 +19,7 @@ export async function arrive(root: HTMLElement, leave: () => void) {
   const scene = new URLSearchParams(location.search).get('jfk');
   const wallet=preview?40:(await import('../game/state')).save.money;
   const state:AirportProgress = {met:false,helped:false,porter:false,hooked:false,stack:[]};
+  const trip:Journey={};
   let resumeStage = '';
   const key = 'nyusim.jfk.v1';
   const collected = new Set<number>();
@@ -26,6 +28,7 @@ export async function arrive(root: HTMLElement, leave: () => void) {
     const progress = JSON.parse(sessionStorage.getItem(key) || 'null');
     resumed = !!progress;
     resumeStage = progress?.phase;
+    Object.assign(trip,progress?.trip);
     if (progress?.state) Object.assign(state,progress.state);
     resumeClaim = !!progress?.claim;
     replied = !!progress?.replied;
@@ -33,7 +36,7 @@ export async function arrive(root: HTMLElement, leave: () => void) {
   } catch { /* Session storage is optional. */ }
   function checkpoint() {
     if (!preview) try {
-      sessionStorage.setItem(key, JSON.stringify({ replied, bags: [...collected], phase, state }));
+      sessionStorage.setItem(key, JSON.stringify({ replied, bags: [...collected], phase, state, trip }));
     } catch { /* Continue without checkpoints. */ }
   }
   root.className = 'jfk';
@@ -97,7 +100,7 @@ export async function arrive(root: HTMLElement, leave: () => void) {
   const clamp = (v:number,min:number,max:number) => Math.max(min,Math.min(max,v));
   function resize() {
     if (phase==='claim' || phase==='car' || phase==='belts' || phase==='packing') {
-      terminal(canvas, phase==='car', phase!=='car' ? Math.max(180,Math.round(360*root.clientWidth/root.clientHeight)) : undefined);
+      terminal(canvas,false,Math.max(180,Math.round(360*root.clientWidth/root.clientHeight)));
       return;
     }
     const scale=phase==='landing'?2:1;
@@ -419,42 +422,29 @@ export async function arrive(root: HTMLElement, leave: () => void) {
   }
 
   function curb() {
-    sign.hidden=false;
-    phase='car';
-    root.classList.add('curb');
-    resize();
+    sign.hidden=true;message();phase='car';resize();checkpoint();
     canvas.setAttribute('aria-label','Passenger pickup');
-    sign.querySelector('span')!.textContent='Arrivals   ↗   Passenger pickup';
-    message('Mom','Dad sent a car. Call us when you get to Washington Square, okay?');
-    actions.innerHTML='<div class="pickup"></div>';
-    const car=button(actions.querySelector('.pickup')!,'',async ()=>{
-      if(scene==='claim' || scene==='trolley') { location.reload();return; }
-      car.disabled=true;
-      observer.disconnect(); events.abort(); cancelAnimationFrame(frame);
+    const isolated=!!scene;
+    journey(actions,trip,checkpoint,async ()=>{
+      observer.disconnect();events.abort();cancelAnimationFrame(frame);
       void audio?.close();
+      if(isolated) {location.search='?night';return;}
       if(!preview) {
-        if(state.porter) {
-          const {addMoney,save,persist}=await import('../game/state');
-          addMoney(-porterFee);
-          if(save.dayStart) save.dayStart.money=save.money;
-          persist();
+        const {save, snapshotDayStart, persist}=await import('../game/state');
+        if(!save.flags.jfkTransfer) {
+          save.money+=livingExpenses-(state.porter?porterFee:0);
+          save.flags.jfkTransfer=true;
+          save.flags.jfkCoffee=!!trip.reply?.includes('coffee');
+          if(state.met) (await import('../game/contacts')).saveNumber('june');
+          snapshotDayStart();persist();
         }
-        if(state.met) (await import('../game/contacts')).saveNumber('june');
-        try { sessionStorage.removeItem(key); } catch { /* optional */ }
+        try {sessionStorage.removeItem(key);} catch { /* optional */ }
       }
-      root.classList.add('depart');
-      window.setTimeout(leave,reduced?0:700);
-    });
-    car.setAttribute('aria-label','Ride to Washington Square');
-    const label=document.createElement('span'); label.textContent='Washington Square →';
-    car.append(townCar(),label);
-    if(scene==='claim' || scene==='trolley') {
-      label.textContent='Replay playtest ↻';
-      car.setAttribute('aria-label',label.textContent);
-    }
-    car.focus({preventScroll:true});
+      leave();
+    },()=>muted,sound,isolated);
   }
-  if(scene==='trolley' || resumeStage==='packing') {
+  if(scene==='driver' || resumeStage==='car') curb();
+  else if(scene==='trolley' || resumeStage==='packing') {
     bags.forEach((bag,i)=>{if(bag.ours) collected.add(i);});
     packing();
   }

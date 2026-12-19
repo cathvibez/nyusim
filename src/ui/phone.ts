@@ -1,3 +1,4 @@
+import { birthday, objects } from '../flight/birthday';
 import { parkTracks } from '../content/parkMusic';
 import type { ParkMusic } from '../game/parkMusic';
 import { confirmAction } from './speech';
@@ -200,6 +201,12 @@ export function openPhone(apps: PhoneApps) {
       ]));
     }
     body.append(grid);
+    if(save.birthdayPhoto){
+      const {object,place}=save.birthdayPhoto;
+      const photo=birthday(objects.indexOf(object));
+      photo.style.width='100%';
+      body.append(el('h4',{text:'抓周 · My first birthday'}),photo,el('p',{text:object+' · Kept in my '+place}));
+    }
     page('Polaroids', body);
   };
 

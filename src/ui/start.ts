@@ -76,7 +76,16 @@ function landed() {
   catch { return false; }
 }
 
-if (params.has('jfk')) land();
+async function previewNight() {
+  const {firstNight}=await import('./firstNight');
+  await firstNight();
+  const {morningWindow}=await import('./morning');
+  await morningWindow(async()=>{},()=>{});
+  location.reload();
+}
+
+if(params.has('night')) void previewNight();
+else if (params.has('jfk')) land();
 else if (shouldPlay()) {
   if (!params.has('intro') && landed()) land();
   else playOpening();

@@ -26,6 +26,7 @@ export interface DaySnapshot {
 }
 
 export interface SaveData {
+  birthdayPhoto?: import('../flight/birthday').Memory;
   money: number;
   /** Current in-game day (starts at Day 1). */
   day?: number;

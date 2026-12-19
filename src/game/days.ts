@@ -151,9 +151,14 @@ function endDay(canCancel = false) {
   const release = () => { session.busy = false; ending = false; };
   if (!daysOn() || !unfinishedToday().length) {
     showRecap(async () => {
+      const reveal = save.flags.story && currentDay() === 1 && !save.flags.parkUnlocked;
+      if (reveal && !save.birthdayPhoto) {
+        const {firstNight}=await import('../ui/firstNight');
+        save.birthdayPhoto=await firstNight(save.settings.music,save.settings.reduceFlashing);
+        persist();
+      }
       wakeUp();
       rememberSpot();
-      const reveal = save.flags.story && currentDay() === 1 && !save.flags.parkUnlocked;
       if (reveal) {
         save.flags.parkUnlocked = true;
         save.settings.view = 'perspective';

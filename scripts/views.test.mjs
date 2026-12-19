@@ -684,6 +684,8 @@ test('the planner leads from the ID desk through enrollment and sunrise to the B
   await action();
   await page.locator('.dlg-choice').filter({ hasText: 'Sleep' }).tap();
   await tap('Sleep until 8 AM · Day 2');
+  await chooseMemory(page,'Camera','In my wallet');
+  await page.waitForFunction(()=>window.__game.scene.keys.world.saveData.birthdayPhoto?.object==='Camera');
   // The dorm looks west across the Square, then hands back the normal north-facing camera.
   await page.waitForFunction(() => {
     const view = window.__game.scene.keys.world.views.active;
@@ -910,6 +912,26 @@ test('park soundtrack rotates, responds to phone credits and remembers mute', as
   await playing('george-street-shuffle');
 });
 
+async function rideToPark(page) {
+  const press=name=>page.getByRole('button',{name}).click();
+  await press(/Push trolley through/);
+  await press('Driver for LIN');
+  await press(/Can we stop for coffee/);
+  await press(/Get in the rear/);
+  await press('Yes, please.');
+  if (!await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)) await press('Skip drive');
+  await press(/New message/);
+  await press(/Thank you, Dad/);
+  await press('Back to the window');
+  if (!await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)) await press('Skip drive');
+  await press(/Find the ID desk/);
+}
+
+async function chooseMemory(page,object,place) {
+  const press=name=>page.getByRole('button',{name,exact:true}).click();
+  for(const label of ['Untie the red ribbon','Turn off the lamp','Pick up the photograph','Turn it over','Look around','Book',object,'Reach for it','Wake up',place]) await press(label);
+}
+
 test('homepage plays the flight once and hands off to the first day', async t => {
   const page = await newPage(t, {}, true);
   await page.clock.install();
@@ -961,7 +983,7 @@ test('homepage plays the flight once and hands off to the first day', async t =>
   for(const col of [5,1]) await page.getByRole('button',{name:'Column '+col}).press('Enter');
   await tap(/Push trolley/);
   await page.clock.fastForward(1900);
-  await page.getByRole('button', { name: 'Ride to Washington Square' }).click();
+  await rideToPark(page);
   await page.clock.fastForward(800);
   await page.locator('#opening').waitFor({ state: 'detached' });
   assert.equal(await page.evaluate(() => localStorage.getItem('nyusim.flightSeen.v1')), '1');
@@ -1028,7 +1050,7 @@ test('JFK preview supports touch and preserves an existing day', async t => {
   await tap(/Pack trolley/);
   await tap('Hire a porter');
   await tap(/Pay \$10/);
-  await page.getByRole('button', { name: 'Ride to Washington Square' }).tap();
+  await rideToPark(page);
   await ready(page, 'classic');
   assert.equal(page.url(), url);
   assert.deepEqual(await page.evaluate(() => {
@@ -1088,7 +1110,7 @@ test('baggage hall lets you leave, meet June and get help without changing your 
   await tap('Hang handbag');
   await page.getByRole('button',{name:'Column 1'}).tap({position:{x:18,y:16}});
   await tap('Push trolley');
-  await page.getByRole('button',{name:/Replay playtest/}).waitFor();
+  await page.getByRole('button',{name:/Push trolley through/}).waitFor();
   assert.equal(await page.evaluate(()=>localStorage.getItem('nyusim.save.v1')),null);
 });
 
@@ -1113,7 +1135,7 @@ test('trolley drops only the loose case and allows a second push', async t => {
   await place(1);
   await place(3);
   await button('Push trolley').click();
-  await button(/Replay playtest/).waitFor();
+  await button(/Push trolley through/).waitFor();
 });
 
 test('confirmed porter and June carry into the park exactly once', async t => {
@@ -1131,12 +1153,20 @@ test('confirmed porter and June carry into the park exactly once', async t => {
   await click('Hire a porter');
   await page.getByText(/Wallet \$40.00 → \$30.00/).waitFor();
   await click(/Pay \$10/);
-  await click('Ride to Washington Square');
+  await rideToPark(page);
   await ready(page,'classic');
   await page.reload();
   await ready(page,'classic');
   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('nyusim.save.v1')));
-  assert.equal(saved.money,30);
-  assert.equal(saved.dayStart.money,30);
+  assert.equal(saved.money,20030);
+  assert.equal(saved.dayStart.money,20030);
   assert.ok('june' in saved.contacts.saved);
+});
+
+test('first-night preview allows changing direction and leaves the real save alone', async t=>{
+  const page=await newPage(t,{viewport:{width:390,height:844},hasTouch:true,reducedMotion:'reduce'});
+  await page.goto(url+'?night');
+  await chooseMemory(page,'Abacus','In my suitcase');
+  await page.getByRole('button',{name:'Lift shade'}).waitFor();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('nyusim.save.v1')),null);
 });

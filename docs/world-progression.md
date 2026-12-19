@@ -4,12 +4,12 @@
 
 This outline records the first four stages recalled by the author. Stages 5–7 are still open here. The existing playable route below predates this outline.
 
-1. **Arrival.** A wealthy international student flies first class to New York and lands at JFK. At JFK she replies to her family, follows the signs to carousel 04 and collects three bags with red ribbons. She can help June find her cello, then balance seven bags on a trolley, ask June for a hand or hire a porter. Her father has arranged a car to Washington Square. Preview the scene with `./?jfk`.
-2. **Day 1 at NYU.** That night she finds the family photograph in the cream trunk and dreams of her 抓周 (zhuā zhōu). Her whole family is there, asking what she wants to be when she grows up. As a baby, she reaches for an object. The player makes the choice.
+1. **Arrival.** A wealthy international student flies first class to New York and lands at JFK. At JFK she replies to her family, follows the signs to carousel 04 and collects three bags with red ribbons. She can help June find her cello, then balance seven bags on a trolley, ask June for a hand or hire a porter. Find the LIN sign, get into the black sedan and reply to Dad during the drive to Washington Square. The $20,000 living allowance and any porter fee are applied once on entry to the park. Preview the scene with `./?jfk`.
+2. **Day 1 at NYU.** At Goddard, untie the ribbon and switch off the lamp. In her dream she finds a photograph of her 抓周 (zhuā zhōu). Her whole family is there, asking what she wants to be when she grows up. As a baby, she reaches for an object. The player makes the choice.
 3. **Days 2–9.** Orientation Week opens up into park life. Her family's wealth lets her explore with virtually unlimited resources.
 4. **The news from home.** Her family tells her the family business is in trouble.
 
-Only the airport sequence is added in this pass. The photograph and keepsake decision belong to her first night at NYU. The dream, later days and change in finances are future work.
+Preview the ride with `./?jfk=driver` or the dream with `./?night`. Both previews leave the park save alone. During a regular story, choose an object and then decide where to keep the print. Phone → Polaroids shows the picture without counting it toward the NYC photo challenge. The broader Orientation Week and family business storylines are still planned.
 
 ## Playable route in PR #19
 
