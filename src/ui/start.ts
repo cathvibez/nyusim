@@ -17,6 +17,20 @@ function enterPark() {
   void import('../main');
 }
 
+function land() {
+  opening.replaceChildren();
+  void import('./jfk').then(({ arrive }) => arrive(opening, () => {
+    if (params.has('jfk')) {
+      const url = new URL(location.href);
+      url.searchParams.delete('jfk');
+      history.replaceState(history.state, '', url);
+    } else {
+      try { localStorage.setItem(seenKey, '1'); } catch { /* Storage is optional. */ }
+    }
+    enterPark();
+  })).catch(enterPark);
+}
+
 function playOpening() {
   const frame = document.createElement('iframe');
   frame.title = 'NYU Sim opening flight';
@@ -28,15 +42,21 @@ function playOpening() {
     if (events.signal.aborted) return;
     events.abort();
     clearTimeout(startup);
+    let showAirport = remember;
     if (remember) {
-      try { localStorage.setItem(seenKey, '1'); } catch { /* Storage is optional. */ }
+      try {
+        // Returning players keep their current day, including on a flight replay.
+        showAirport = !localStorage.getItem('nyusim.save.v1');
+        localStorage.setItem(seenKey, showAirport ? 'landed' : '1');
+      } catch { /* Storage is optional. */ }
     }
     if (params.has('intro')) {
       const url = new URL(location.href);
       url.searchParams.delete('intro');
       history.replaceState(history.state, '', url);
     }
-    enterPark();
+    if (showAirport) land();
+    else enterPark();
   }
 
   // A missing page, module or illustration must never block the game.
@@ -51,5 +71,14 @@ function playOpening() {
   frame.focus();
 }
 
-if (shouldPlay()) playOpening();
+function landed() {
+  try { return localStorage.getItem(seenKey) === 'landed'; }
+  catch { return false; }
+}
+
+if (params.has('jfk')) land();
+else if (shouldPlay()) {
+  if (!params.has('intro') && landed()) land();
+  else playOpening();
+}
 else enterPark();

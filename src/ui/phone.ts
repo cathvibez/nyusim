@@ -7,7 +7,8 @@ import { enrolledCourses, nextMeeting } from '../game/schedule';
 import { PHOTO_SPOTS, photoCount, hasPhoto, polaroidHtml } from '../content/photos';
 import { COLLECTIBLES, foundCount, isFound, SET_TITLE } from '../content/collectibles';
 // The in-game phone: hub for mini-games, stats and help.
-import { el, modal, isTouch } from './dom';
+import { el, isTouch } from './dom';
+import { openHandset, bubble, phoneThread } from './handset';
 import { save, session, resetSave, fmtClock, fmtDayClock, calendarMinutes, currentDay } from '../game/state';
 import { CONTACT_INFO, savedContacts, textsFrom, unreadCount, markRead, spotKnown, spotsRevealed, type ContactId } from '../game/contacts';
 import { daysOn, nextGoal, isDone, todoLeft, setStoryFlag } from '../game/days';
@@ -22,24 +23,11 @@ export interface PhoneApps {
 
 export function openPhone(apps: PhoneApps) {
   session.busy = true;
-  // Put the phone away: the ✕, tapping outside the phone, or P / Esc on a keyboard
-  const onKey = (e: KeyboardEvent) => {
-    if ((e.target as HTMLElement)?.closest?.('dialog')) return;
-    if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
-    if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { e.preventDefault(); e.stopPropagation(); close(); }
-  };
-  const { backdrop, card, close } = modal('phone', () => {
+  const { screen, close } = openHandset('Phone', () => {
     apps.music.onChange = undefined;
     session.busy = false;
-    window.removeEventListener('keydown', onKey, true);
   });
-  window.addEventListener('keydown', onKey, true);
-  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
   if (daysOn() && save.flags.todoIntro) setStoryFlag('phoneSeen');
-  card.classList.add('phone-card');
-  card.append(el('button', { className: 'phone-x', text: '✕', attrs: { 'aria-label': 'Close phone', title: 'Close phone' }, onClick: close }));
-  const screen = el('div', { className: 'phone-screen' });
-  card.append(el('div', { className: 'phone-notch' }), screen);
 
   const home = () => {
     apps.music.onChange = undefined;
@@ -235,15 +223,10 @@ export function openPhone(apps: PhoneApps) {
   const thread = (id: ContactId) => {
     markRead(id);
     const info = CONTACT_INFO[id];
-    const body = el('div', { className: 'phone-body thread' });
+    const body = phoneThread(screen, `${info.emoji} ${info.name}`, contacts);
     const texts = textsFrom(id);
     if (!texts.length) body.append(el('p', { className: 'fine', text: `${info.name} hasn’t texted yet.` }));
-    for (const t of texts) body.append(el('div', { className: 'bubble' }, [el('span', { text: t.text }), el('small', { text: fmtClock(t.at) })]));
-    screen.innerHTML = '';
-    screen.append(
-      el('div', { className: 'phone-page-head' }, [el('button', { className: 'back', text: '‹ Contacts', onClick: contacts }), el('b', { text: `${info.emoji} ${info.name}` })]),
-      body,
-    );
+    for (const t of texts) body.append(bubble(t.text, { time: fmtClock(t.at) }));
   };
 
   const lostFound = () => {
