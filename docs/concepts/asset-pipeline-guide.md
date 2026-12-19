@@ -1,6 +1,31 @@
-# Asset Creation Pipeline & Day-to-Night Architecture (Three.js)
+# Asset creation, cinematic anti-aliasing and lighting
 
-The first two sections propose art workflows for the [three park concepts](README.md). The full game's [2.5D renderer](../../src/world/three/ThreeWorld.ts) currently builds the park in code and reuses pixel sprites. The last section describes the lighting in the [fountain playground](../../compare.html).
+## Anti-aliasing for cinematics
+
+Use anti-aliasing throughout videos and cutscenes, from the background to the foreground. Keep [gameplay sprite sheets](../sprite-prompts.md) on their original pixel grid. When the same character appears in both, keep one crisp master and smooth the cinematic rendering separately.
+
+### Reusable art prompt
+
+Append this block to the shot description and attach the relevant character or location references.
+
+> Match the NYU Sim references, warm palette, dark violet-brown (#2e2a3a) outlines, top-left light and southeast shadows. Preserve the character proportions and outline weight. Use clean anti-aliased curves and diagonals throughout the frame, including distant scenery, silhouettes, hair, faces, props and foreground effects. Keep small details legible and cel-shaded color boundaries distinct. Avoid stair-stepped edges, colored fringes and overall blur. Leave enough detail for the closest planned camera view.
+
+### Prepare and render the shot
+
+1. **Plan for the closest crop.** Aim for twice the logical width and height of the largest on-screen use. A 640 × 360 shot needs a 1280 × 720 render. If the camera zooms into a window, check the detail available inside that crop.
+2. **Prepare transparent edges once.** Prefer transparent layers. For keyed art, remove the solid key color at source resolution before filtering. Inspect edges over light and dark backgrounds. For baked-in stair steps, see [loadPlate](../../src/flight/suite.ts). Skip extra filtering on art that already looks clean.
+3. **Render every layer consistently.** Use [native paths](../../src/flight/pixels.ts) via `shapes(c)` for curves, diagonals and overlays. Cache detailed [sky and cloud layers](../../src/flight/sky.ts). Keep fractional camera and object positions during movement. Use a 2× backing canvas with the original logical coordinates, enable image smoothing and use CSS `image-rendering: auto`. Reapply canvas settings after resizing.
+4. **Restore the gameplay renderer.** Follow the [JFK handoff](../../src/ui/jfk.ts) when returning to pixel art. Restore logical canvas dimensions, transforms, nearest-neighbor sampling and pointer alignment before the first playable frame.
+
+### Review in motion
+
+Watch the shot at normal speed on desktop and a narrow phone viewport. Pause at the closest zoom and during a transition. Check for shimmering diagonals, halos around transparent edges, smeared details and jumps during slow pans. Rotate the viewport, replay the sequence and check the first interactive frame.
+
+For a reference, open [the standalone flight](../../flight.html) at 7 seconds for wings and clouds, 26 seconds for hair and window edges, and 41 seconds for the skyline and title. Use `?jfk` for the landing and return to gameplay. The [browser tests](../../scripts/views.test.mjs) check render dimensions and the JFK smoothing switch. Visual review covers the edge quality itself.
+
+## Park art and lighting
+
+The next two sections propose art workflows for the [three park concepts](README.md). The full game's [2.5D renderer](../../src/world/three/ThreeWorld.ts) currently builds the park in code and reuses pixel sprites. The last section describes the lighting in the [fountain playground](../../compare.html).
 
 ---
 

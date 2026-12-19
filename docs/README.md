@@ -8,7 +8,7 @@ See the [game README](../README.md) for controls and local setup, [AGENTS.md](..
 | --- | --- |
 | [concepts/](concepts/README.md) | Three Washington Square Park concepts, a side-by-side comparison and links to the playable views. |
 | [2D map audit](concepts/map-visual-audit.md) | Historical findings on benches, the shuttle and the Arch, with rebuild options. |
-| [Asset pipeline](concepts/asset-pipeline-guide.md) | Sprite and model workflows, materials and the day-to-night lighting controls. |
+| [Asset pipeline](concepts/asset-pipeline-guide.md) | [Cinematic anti-aliasing and prompt](concepts/asset-pipeline-guide.md#anti-aliasing-for-cinematics), sprite and model workflows, materials and lighting controls. |
 | [Sprite prompts](sprite-prompts.md) and [sprite-sheets-batch2/](sprite-sheets-batch2/) | Pixel style, palette, proportions and source sheets. The game loads individual images from [public/sprites/](../public/sprites/). |
 
 Keep visual references and art guides in `concepts/`, original sprite sheets in their batch folders, and gameplay plans here in `docs/`.

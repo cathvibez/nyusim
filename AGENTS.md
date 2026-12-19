@@ -20,6 +20,8 @@ Always follow these user design preferences across all scenes, mini-games, and U
 - **Redo Day:** Redoing a day must restore the clock, wallet, and MetroCard back to their exact original start-of-day values.
 
 ## 4. Visual Polish & Art Consistency
+- Before generating art, choose the [anti-aliasing workflow](docs/concepts/asset-pipeline-guide.md#anti-aliasing-for-cinematics). Default to smooth edges across every layer of cutscenes and videos, including scenery, characters, effects and transitions. Check moving shots on desktop and touch.
+- Keep shared gameplay sprite sheets pixel-crisp. Apply cinematic filtering to a separate render or copy and restore nearest-neighbor sampling when pixel-art gameplay resumes.
 - Reuse existing pixel-art sprites and match the game's warm palette + crisp `#2e2a3a` outlines.
 - Keep camera perspective (front-on 3/4 oblique), lighting (top-left light, SE shadows), pixel density, and landmark proportions consistent — avoid tilted isometric sprites sliding on straight streets or undersized hero landmarks.
 

@@ -1,5 +1,7 @@
 # Nano Banana prompts: NYU Sim sprite pack, batch 2
 
+Use this sheet workflow for **gameplay sprites**. For cutscenes, video backgrounds and close-ups, use the [cinematic prompt and anti-aliasing guide](concepts/asset-pipeline-guide.md#anti-aliasing-for-cinematics). If an asset appears in both, keep the sprite master crisp and smooth its cinematic copy at render time.
+
 How to use:
 - Start every chat by attaching these existing sprites as style references:
   `npc_sami.png`, `portrait_maya.png`, `student_walk.png`, `prop_chess_table_set.png`.
@@ -8,7 +10,7 @@ How to use:
 
 ---
 
-## STYLE BLOCK (paste before every prompt)
+## STYLE BLOCK (gameplay sprite sheets only)
 
 You are making sprites for a cozy top-down pixel-art game set in Washington Square Park, New York City. Match the attached reference sprites exactly in style:
 
