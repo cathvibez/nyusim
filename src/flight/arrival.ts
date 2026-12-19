@@ -1,6 +1,6 @@
 import { camera, ease } from './suite';
 import { layer, atmosphere } from './sky';
-import { pixels, ivory, ink } from './pixels';
+import { shapes, ivory, ink } from './pixels';
 
 export function arrival(window:HTMLCanvasElement,city:HTMLCanvasElement,plane:HTMLCanvasElement) {
   // The upright pane spans x=695…1220, y=61…814 on the cabin artwork.
@@ -9,7 +9,7 @@ export function arrival(window:HTMLCanvasElement,city:HTMLCanvasElement,plane:HT
   const sky=atmosphere(840,800,280);
   const glass=layer(840,800);
   const bay=layer(840,800);
-  const {rect,round}=pixels(glass);
+  const {rect,round}=shapes(glass);
   return (c:CanvasRenderingContext2D,t:number)=>{
     const narrow=c.canvas.width/c.canvas.height<1.3;
     if (t<38.2) {
@@ -39,7 +39,7 @@ export function arrival(window:HTMLCanvasElement,city:HTMLCanvasElement,plane:HT
         glass.fillStyle=`rgba(255,237,218,${.78*Math.sin(Math.PI*clear)})`;
         glass.fillRect(0,0,840,800);
       }
-      const shade=Math.round(301-295*ease((t-29.7)/2.4));
+      const shade=301-295*ease((t-29.7)/2.4);
       rect('#815456',0,0,840,shade);
       rect('#e3aa83',0,0,840,shade-8);
       rect('#ffd6a4',0,shade-21,840,10);
@@ -56,17 +56,18 @@ export function arrival(window:HTMLCanvasElement,city:HTMLCanvasElement,plane:HT
     // than the near jet. Keep the title clear of the buildings.
     const u=t-38.2;
     camera(c,320,180,narrow?470:640,360);
-    c.drawImage(city,-Math.round(u*6),-9,686,386);
-    const x=Math.round(78+u*39),y=Math.round(56+u*14);
-    c.imageSmoothingEnabled=false;
+    c.drawImage(city,-u*6,-9,686,386);
+    const x=78+u*39,y=56+u*14;
     if(u>2) {
-      const {rect,round}=pixels(c);
-      const drop=Math.round(15*ease((u-2)/1.25));
+      const {rect,round}=shapes(c);
+      const drop=15*ease((u-2)/1.25);
       for(const dx of [50,96]) {
         rect(ink,x+dx,y+32,2,drop);
         if(drop>3) round(ink,x+dx-2,y+30+drop,7,6,3);
       }
     }
+    c.imageSmoothingEnabled=true;
+    c.imageSmoothingQuality='high';
     c.drawImage(plane,x,y,126,59);
     c.globalAlpha=ease((u-1.2)/1.1);
     c.textAlign='center';

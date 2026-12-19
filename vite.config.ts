@@ -42,6 +42,7 @@ export default defineConfig({
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
         flight: resolve(import.meta.dirname, 'flight.html'),
+        phone: resolve(import.meta.dirname, 'phone.html'),
         compare: resolve(import.meta.dirname, 'compare.html'),
       },
     },

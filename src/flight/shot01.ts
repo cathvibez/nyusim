@@ -13,7 +13,8 @@ function notifyGame(event: 'flight-ready' | 'flight-ended' | 'flight-error') {
 const canvas=document.querySelector('canvas')!;
 const c=canvas.getContext('2d',{alpha:false})!;
 const sound=document.querySelector('button')!;
-const plane=aircraft();
+const scale=2;
+const plane=aircraft(scale);
 const caption=document.querySelector('figcaption')!;
 const voice=fetch('./audio/captain.wav').then(r=>r.arrayBuffer()).catch(()=>new ArrayBuffer(0));
 let inside:ReturnType<typeof cabin>;
@@ -24,8 +25,8 @@ let audio:AudioContext|undefined;
 let disconnect:(()=>void)|undefined;
 let audible=false;
 
+let baseWidth=0, baseHeight=0;
 function draw(t:number) {
-  const {width:w,height:h}=canvas;
   if(t>=12) {
     const label=t<23?'Asleep in first class • Suite 1A':t<34?'Waking up on descent':'New York at sunrise';
     if(t<duration && canvas.getAttribute('aria-label')!==label) canvas.setAttribute('aria-label',label);
@@ -36,13 +37,16 @@ function draw(t:number) {
     if(t<duration && caption.textContent!==(line??'')) caption.textContent=line??'';
     return;
   }
+  const w=baseWidth, h=baseHeight;
+  c.save();
+  c.scale(scale,scale);
   sky.draw(c,t);
   // Start tracking as the plane enters, matching most of its speed by 7 s.
   const u=Math.max(0,t-2.85);
   const travel=u<4.5 ? u-u*u/9 : 2.25;
-  const x=Math.round(-240+(w*.44+110)*travel/2.25+u*w*.018);
-  const y=Math.round(h*.48-56-1.8*u+Math.sin(u*1.3)*1.5);
-  c.drawImage(plane,x,y);
+  const x=-240+(w*.44+110)*travel/2.25+u*w*.018;
+  const y=h*.48-56-1.8*u+Math.sin(u*1.3)*1.5;
+  c.drawImage(plane,x,y,240,112);
   // Carry the gold reflection from the exterior into the window insert.
   if (t>4 && t<7.5) {
     const amount=Math.sin((t-4)*Math.PI/3.5);
@@ -60,12 +64,16 @@ function draw(t:number) {
     c.fillStyle='rgba(8,8,20,'+(1-t*t*(3-t)/4)+')';
     c.fillRect(0,0,w,h);
   }
+  c.restore();
 }
 function resize() {
   const aspect=canvas.clientWidth/canvas.clientHeight;
-  canvas.width=Math.round(Math.max(360,Math.min(1100,360*aspect)));
-  canvas.height=Math.round(canvas.width/aspect);
-  sky=atmosphere(canvas.width,canvas.height);
+  baseWidth=Math.round(Math.max(360,Math.min(1100,360*aspect)));
+  baseHeight=Math.round(baseWidth/aspect);
+  canvas.width=baseWidth*scale;
+  canvas.height=baseHeight*scale;
+  c.imageSmoothingQuality='high';
+  sky=atmosphere(baseWidth,baseHeight,undefined,scale);
   draw(time);
 }
 function tick(now:number) {

@@ -88,6 +88,8 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = { view: 'classic', textSpeed: 'normal', nameTags: true, hints: true, music: true, reduceFlashing: false, zoom: 1, rhythmOffset: 0 };
 
+// Phone workshop frames must never read, persist or reset the player's save.
+const phonePreview = location.pathname.endsWith('/phone.html');
 const practice = import.meta.env.DEV && location.pathname.endsWith('/playtest.html');
 const storyPreview = import.meta.env.DEV && new URLSearchParams(location.search).has('story');
 const KEY = storyPreview ? 'nyusim.storyPreview' : practice ? 'nyusim.practice' : 'nyusim.save.v1';
@@ -123,6 +125,7 @@ function cloneCard(c?: MetroCard | null): MetroCard | null {
 }
 
 function load(): SaveData {
+  if (phonePreview) return { ...fresh(), calendarTimes: true, flags: { story: true, todoIntro: true } };
   try {
     const raw = storage().getItem(KEY);
     if (raw) {
@@ -166,7 +169,7 @@ let resetting = false;
 export function persist() {
   if (resetting) return;
   try {
-    storage().setItem(KEY, JSON.stringify(save));
+    if (!phonePreview) storage().setItem(KEY, JSON.stringify(save));
   } catch {
     /* storage may be unavailable (private mode) */
   }
@@ -175,7 +178,7 @@ export function persist() {
 
 export function resetSave() {
   resetting = true;
-  storage().removeItem(KEY);
+  if (!phonePreview) storage().removeItem(KEY);
   location.reload();
 }
 

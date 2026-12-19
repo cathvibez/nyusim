@@ -22,7 +22,7 @@ export function cabin(plate:HTMLCanvasElement) {
     [624,1043,1471].forEach((x,i)=>c.drawImage(view.canvas,600*i,0,420,630,x-128,94,256,352));
     c.drawImage(plate,0,0);
     // A slight rise of her hand, bear and quilt with each breath.
-    const lift=Math.round(2+2*Math.sin(t*1.53));
+    const lift=2+2*Math.sin(t*1.53);
     if(lift) {
       c.save();
       c.beginPath();

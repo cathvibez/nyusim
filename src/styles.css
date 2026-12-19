@@ -141,7 +141,7 @@ button.danger { background: var(--red); color: #fff; border: none; border-radius
 /* ---------------- phone */
 .phone .modal-card.phone-card { width: min(340px, calc(100vw - 20px)); max-width: 100%; height: min(640px, calc(100vh - 20px)); height: min(640px, calc(100dvh - 20px)); background: #15121c; border-radius: 40px; padding: 12px; border: 3px solid #000; display: flex; flex-direction: column; }
 .phone-notch { flex: none; width: 96px; height: 12px; background: #000; border-radius: 12px; margin: 5px auto 17px; }
-.phone-screen { flex: 1; background: linear-gradient(160deg, #57068c, #2b0848 60%, #120420); border-radius: 28px; padding: 14px; color: #fff; overflow: auto; display: flex; flex-direction: column; }
+.phone-screen { min-height: 0; overscroll-behavior: contain; flex: 1; background: linear-gradient(160deg, #57068c, #2b0848 60%, #120420); border-radius: 28px; padding: 14px; color: #fff; overflow: auto; display: flex; flex-direction: column; }
 .phone-status { display: flex; justify-content: space-between; font-size: 12px; opacity: .85; }
 .phone-hello { font-family: var(--font); font-size: 26px; margin: 18px 4px; line-height: 1.1; }
 .phone-hello small { font-size: 14px; opacity: .7; }
@@ -1156,6 +1156,11 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
 .contact-dot { background: #e63946; color: #fff; border-radius: 10px; min-width: 20px; padding: 1px 6px; font-size: 12px; font-weight: 700; text-align: center; }
 .thread { display: flex; flex-direction: column; gap: 8px; }
 .bubble { color: #1d1b26; white-space: pre-line; align-self: flex-start; max-width: 88%; background: #e9e9ee; border-radius: 16px 16px 16px 4px; padding: 8px 11px; line-height: 1.35; }
+.bubble b { display: block; color: #61327b; font-size: 12px; margin-bottom: 2px; }
+.bubble.sent { align-self: flex-end; background: #d6f3d1; border-radius: 16px 16px 4px 16px; }
+.phone-replies { display: grid; gap: 8px; margin-top: 6px; }
+.phone-replies button { background: #efe4fa; color: #401660; font: 600 15px var(--font); border: none; min-height: 44px; border-radius: 16px; padding: 8px 12px; }
+.phone-replies button:is(:hover,:focus-visible) { background: #ffdc87; }
 .bubble small { display: block; font-size: 10px; opacity: .55; margin-top: 3px; }
 .day-end .modal-card { text-align: center; max-width: 320px; }
 .day-end-badge { font-size: 40px; line-height: 1; margin: 4px 0 6px; }

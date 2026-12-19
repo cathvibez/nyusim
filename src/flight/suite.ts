@@ -1,5 +1,5 @@
 import { layer } from './sky';
-import { pixels, gold, ink, ivory } from './pixels';
+import { shapes, gold, ink, ivory } from './pixels';
 
 // The artwork has solid cyan panes. Key at source resolution before scaling so
 // thin rims don't pick up a cyan fringe as the camera moves.
@@ -18,6 +18,15 @@ export async function loadPlate(name: string, windows = true) {
     }
     c.putImageData(rgba,0,0);
   }
+  // The PNGs contain stepped edges even at native size. Offset the sampling
+  // grid by half a texel and back once, after keying, to filter those edges
+  // in premultiplied alpha without shifting the artwork or its overlays.
+  const half=layer(image.width+1,image.height+1);
+  half.imageSmoothingQuality='low';
+  half.drawImage(c.canvas,.5,.5);
+  c.globalCompositeOperation='copy';
+  c.imageSmoothingQuality='low';
+  c.drawImage(half.canvas,-.5,-.5);
   return c.canvas;
 }
 
@@ -44,23 +53,52 @@ export function camera(c:CanvasRenderingContext2D, x:number,y:number,width:numbe
 
 // Keep the iris still under a heavy upper lid as she wakes and blinks.
 export function wake(c:CanvasRenderingContext2D,t:number) {
-  const {poly,rect}=pixels(c);
   const first=ease((t-23.65)/.9)-ease((t-25.1)/.17);
-  const lift=Math.round(7*first+10*ease((t-25.38)/.46));
-  if(!lift) return;
-  const lid=275-lift;
-  rect('#eb895f',320,269,37,11);
-  poly('#a64d39',326,276,340,278,353,275,347,279,336,279);
-  poly('#ffdbb3',325,276,337,lid+1,350,lid+1,353,275,345,278,335,277);
-  poly('#693332',337,lid+1,350,lid+1,350,274,347,277,340,277,337,274);
-  rect('#311721',341,lid+1,7,lift);
-  if(lift>=6) rect(ivory,346,272,3,2);
-  poly('#351722',320,276,332,lid+2,343,lid-1,353,lid,357,lid-2,
-    353,lid+3,340,lid+3,330,lid+6,324,277);
+  const lift=5*first+7.5*ease((t-25.38)/.46);
+  if(lift<.1) return;
+
+  // The eyelids clip a fixed iris. Only the opening changes through the blink.
+  c.save();
+  const skin=c.createLinearGradient(319,270,357,280);
+  skin.addColorStop(0,'#e8805a');
+  skin.addColorStop(1,'#f08e64');
+  c.fillStyle=skin;
+  c.fillRect(320,269,37,11);
+  const lid=276-lift;
+  c.beginPath();
+  c.moveTo(324,276);
+  c.quadraticCurveTo(339,lid-1,351,lid+1);
+  c.quadraticCurveTo(347,280,324,276);
+  c.strokeStyle='#b25842';
+  c.lineWidth=.8;
+  c.stroke();
+  c.fillStyle='#ffd5ad';
+  c.fill();
+  c.save();
+  c.clip();
+  for(const [radius,color] of [[5.1,'#64312e'],[2.7,'#321824']] as const) {
+    c.beginPath();
+    c.arc(343,272,radius,0,2*Math.PI);
+    c.fillStyle=color;
+    c.fill();
+  }
+  c.fillStyle=ivory;
+  c.fillRect(344,272,1.8,1.5);
+  c.restore();
+  c.beginPath();
+  c.moveTo(321,276);
+  c.quadraticCurveTo(338,lid-3,349,lid-1);
+  c.lineTo(354,lid-2);
+  c.lineTo(350,lid+1.5);
+  c.quadraticCurveTo(339,lid+1,325,277);
+  c.closePath();
+  c.fillStyle='#351722';
+  c.fill();
+  c.restore();
 }
 
 export function belt(c: CanvasRenderingContext2D, lit:boolean) {
-  const {round,rect,poly}=pixels(c);
+  const {round,rect,poly}=shapes(c);
   const lamp=lit ? '#ffcc64' : '#87676a';
   if(lit) round('#ffba4b55',754,10,164,74,22);
   round(ink,762,15,148,64,14);
@@ -83,7 +121,7 @@ export function aisle(c:CanvasRenderingContext2D,t:number) {
   c.save();
   c.translate((.8+(t-28.1)*2.15)*w,0);
   c.scale(w/640,h/360);
-  const {poly,rect}=pixels(c);
+  const {poly,rect}=shapes(c);
   poly('#241b34',-540,0,212,0,155,182,241,360,-548,360);
   poly('#30213e',-515,0,-223,0,-310,210,-294,360,-490,360);
   poly('#493350',-475,0,-452,0,-337,190,-321,273);
