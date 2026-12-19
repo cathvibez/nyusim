@@ -11,6 +11,8 @@ function notifyGame(event: 'flight-ready' | 'flight-ended' | 'flight-error') {
 }
 
 const canvas=document.querySelector('canvas')!;
+// Let the browser filter fractional display scales, including portrait rotation.
+canvas.style.imageRendering='auto';
 const c=canvas.getContext('2d',{alpha:false})!;
 const sound=document.querySelector('button')!;
 const plane=aircraft();
@@ -24,7 +26,16 @@ let audio:AudioContext|undefined;
 let disconnect:(()=>void)|undefined;
 let audible=false;
 
+let baseWidth=0, baseHeight=0;
 function draw(t:number) {
+  // Keep the flyby on its authored cloud grid. Give the detailed plates and
+  // moving eyelids twice the sampling density without changing the camera.
+  const scale=t>=12 && t<duration ? 2 : 1;
+  if(canvas.width!==baseWidth*scale || canvas.height!==baseHeight*scale) {
+    canvas.width=baseWidth*scale;
+    canvas.height=baseHeight*scale;
+    c.imageSmoothingQuality='high';
+  }
   const {width:w,height:h}=canvas;
   if(t>=12) {
     const label=t<23?'Asleep in first class • Suite 1A':t<34?'Waking up on descent':'New York at sunrise';
@@ -63,9 +74,9 @@ function draw(t:number) {
 }
 function resize() {
   const aspect=canvas.clientWidth/canvas.clientHeight;
-  canvas.width=Math.round(Math.max(360,Math.min(1100,360*aspect)));
-  canvas.height=Math.round(canvas.width/aspect);
-  sky=atmosphere(canvas.width,canvas.height);
+  baseWidth=Math.round(Math.max(360,Math.min(1100,360*aspect)));
+  baseHeight=Math.round(baseWidth/aspect);
+  sky=atmosphere(baseWidth,baseHeight);
   draw(time);
 }
 function tick(now:number) {

@@ -58,7 +58,6 @@ export function arrival(window:HTMLCanvasElement,city:HTMLCanvasElement,plane:HT
     camera(c,320,180,narrow?470:640,360);
     c.drawImage(city,-Math.round(u*6),-9,686,386);
     const x=Math.round(78+u*39),y=Math.round(56+u*14);
-    c.imageSmoothingEnabled=false;
     if(u>2) {
       const {rect,round}=pixels(c);
       const drop=Math.round(15*ease((u-2)/1.25));
@@ -67,6 +66,8 @@ export function arrival(window:HTMLCanvasElement,city:HTMLCanvasElement,plane:HT
         if(drop>3) round(ink,x+dx-2,y+30+drop,7,6,3);
       }
     }
+    c.imageSmoothingEnabled=true;
+    c.imageSmoothingQuality='high';
     c.drawImage(plane,x,y,126,59);
     c.globalAlpha=ease((u-1.2)/1.1);
     c.textAlign='center';

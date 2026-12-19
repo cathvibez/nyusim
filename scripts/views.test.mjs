@@ -858,7 +858,8 @@ test('opening flight plays independently in portrait and landscape without chang
   await page.clock.runFor(8500);
   assert.match(await movie.getAttribute('aria-label'), /first class/);
   await page.clock.runFor(8500);
-  const belt = () => movie.evaluate(c => Array.from(c.getContext('2d').getImageData(303,18,1,1).data));
+  assert.equal(await movie.evaluate(c => c.width),1280);
+  const belt = () => movie.evaluate(c => Array.from(c.getContext('2d').getImageData(606,36,1,1).data));
   const before = await belt();
   await page.clock.runFor(1100);
   assert.notDeepEqual(await belt(),before);

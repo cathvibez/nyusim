@@ -92,7 +92,9 @@ export async function arrive(root: HTMLElement, leave: () => void) {
     }
     canvas.width = clamp(Math.round(360*root.clientWidth/root.clientHeight),180,900);
     canvas.height = 360;
-    ctx.imageSmoothingEnabled=false;
+    // Smooth cinematic scaling only. The interactive park sprites stay crisp.
+    ctx.imageSmoothingEnabled=phase==='landing';
+    canvas.style.imageRendering=phase==='landing'?'auto':'pixelated';
   }
   const observer = new ResizeObserver(resize);
   observer.observe(root);
@@ -103,6 +105,8 @@ export async function arrive(root: HTMLElement, leave: () => void) {
 
   function hall() {
     phase='walk'; sound.hidden=false;
+    ctx.imageSmoothingEnabled=false;
+    canvas.style.imageRendering='pixelated';
     keys.clear();
     actions.replaceChildren();
     sign.hidden=false;

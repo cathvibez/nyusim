@@ -44,19 +44,48 @@ export function camera(c:CanvasRenderingContext2D, x:number,y:number,width:numbe
 
 // Keep the iris still under a heavy upper lid as she wakes and blinks.
 export function wake(c:CanvasRenderingContext2D,t:number) {
-  const {poly,rect}=pixels(c);
   const first=ease((t-23.65)/.9)-ease((t-25.1)/.17);
-  const lift=Math.round(7*first+10*ease((t-25.38)/.46));
-  if(!lift) return;
-  const lid=275-lift;
-  rect('#eb895f',320,269,37,11);
-  poly('#a64d39',326,276,340,278,353,275,347,279,336,279);
-  poly('#ffdbb3',325,276,337,lid+1,350,lid+1,353,275,345,278,335,277);
-  poly('#693332',337,lid+1,350,lid+1,350,274,347,277,340,277,337,274);
-  rect('#311721',341,lid+1,7,lift);
-  if(lift>=6) rect(ivory,346,272,3,2);
-  poly('#351722',320,276,332,lid+2,343,lid-1,353,lid,357,lid-2,
-    353,lid+3,340,lid+3,330,lid+6,324,277);
+  const lift=5*first+7.5*ease((t-25.38)/.46);
+  if(lift<.1) return;
+
+  // The eyelids clip a fixed iris. Only the opening changes through the blink.
+  c.save();
+  const skin=c.createLinearGradient(319,270,357,280);
+  skin.addColorStop(0,'#e8805a');
+  skin.addColorStop(1,'#f08e64');
+  c.fillStyle=skin;
+  c.fillRect(320,269,37,11);
+  const lid=276-lift;
+  c.beginPath();
+  c.moveTo(324,276);
+  c.quadraticCurveTo(339,lid-1,351,lid+1);
+  c.quadraticCurveTo(347,280,324,276);
+  c.strokeStyle='#b25842';
+  c.lineWidth=.8;
+  c.stroke();
+  c.fillStyle='#ffd5ad';
+  c.fill();
+  c.save();
+  c.clip();
+  for(const [radius,color] of [[5.1,'#64312e'],[2.7,'#321824']] as const) {
+    c.beginPath();
+    c.arc(343,272,radius,0,2*Math.PI);
+    c.fillStyle=color;
+    c.fill();
+  }
+  c.fillStyle=ivory;
+  c.fillRect(344,272,1.8,1.5);
+  c.restore();
+  c.beginPath();
+  c.moveTo(321,276);
+  c.quadraticCurveTo(338,lid-3,349,lid-1);
+  c.lineTo(354,lid-2);
+  c.lineTo(350,lid+1.5);
+  c.quadraticCurveTo(339,lid+1,325,277);
+  c.closePath();
+  c.fillStyle='#351722';
+  c.fill();
+  c.restore();
 }
 
 export function belt(c: CanvasRenderingContext2D, lit:boolean) {
