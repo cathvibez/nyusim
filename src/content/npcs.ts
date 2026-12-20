@@ -2,6 +2,9 @@ import type { StudyPlace } from '../game/coursework';
 import { enrolledCourses } from '../game/schedule';
 import { finishVisit, visitMinutes, visitStatus } from '../game/advising';
 import { currentDay } from '../game/state';
+import { parkOpen } from './park';
+import { ariItems } from './backpack';
+import { returnToAri, stolenItem } from '../game/backpack';
 import { formatMoney } from '../game/money';
 // Content: who lives in the Square, where they stand, and what they say.
 // Dialogue scripts are async functions so branching reads top-to-bottom.
@@ -335,8 +338,22 @@ async function ariTalk(h: GameHooks) {
   const s = SPEAKERS.ari;
   if (h.heistActive()) { await say(s, 'WHY ARE YOU TALKING TO ME. CHASE IT.'); endTalk(); return; }
   if (h.raceActive()) { await say(s, 'You look busy. Go, go.'); endTalk(); return; }
+  if (save.squirrel.carry) {
+    const item = ariItems[save.squirrel.carry.id];
+    const choice = await say(s, 'Wait, did you catch that squirrel?', [
+      { text: `Give Ari the ${item.name}`, detail: 'From your backpack' },
+      'I’ll be right back.',
+    ]);
+    const returned = choice === 0 && returnToAri();
+    if (returned) {
+      const followUp = parkOpen() && !save.park?.trial;
+      await say(s, `YOU GOT MY ${item.name.toUpperCase()} BACK?! In ${returned.seconds.toFixed(1)} seconds?! Here, $${returned.reward}. ${followUp ? 'Wait, I have an idea. Talk to me again when you catch your breath.' : 'No more granola bars near trees.'}`, ['You’re welcome. I need to sit down.']);
+    }
+    endTalk();
+    return;
+  }
   const c = await say(s, save.squirrel.heistWins
-    ? `Okay so... it took my ${['AirPods','camera','iced coffee'][save.squirrel.heistWins % 3]}. Same squirrel. I think it’s personal now.`
+    ? `Okay so... it took my ${ariItems[stolenItem()].name}. Same squirrel. I think it’s personal now.`
     : 'I put my AirPods down for ONE second to open a granola bar and a squirrel just... took them. Like a professional.', [
       { text: 'I see it! I’ll go after it.', detail: `AirPod Heist · ${minutes.squirrels} min` },
       'Oh no. I’d help, but I’ve gotta go.',
@@ -689,7 +706,10 @@ export function npcDefs(anchors: {
       id: 'ari', name: 'Ari', game: '🐿️ AirPod Heist', behavior: 'static', at: () => [anchors.fountain[0] + 16, anchors.fountain[1] + 14], speaker: SPEAKERS.ari, talk: ariTalk,
       art: { kind: 'image', key: 'npc_ari' },
       look: { skin: 0xe0ac69, hair: 0x3b2219, top: 0x2a9d8f, bottom: 0x264653, hairStyle: 'long' },
-      barks: ['MY AIRPODS!', 'Has anyone seen a squirrel with AirPods?', 'It was a GRANOLA bar. Not even a good one.'],
+      get barks() {
+        if (save.squirrel.carry) return ['Did you get it back?'];
+        return stolenItem() === 'airpods' ? ['MY AIRPODS!', 'Has anyone seen a squirrel with AirPods?', 'It was a GRANOLA bar. Not even a good one.'] : ['That squirrel again!'];
+      },
     },
     {
       id: 'hazel', name: 'Hazel', game: '🥜 Squirrel Whisperer', behavior: 'static', at: () => [anchors.fountain[0] - 20, anchors.fountain[1] + 6], speaker: SPEAKERS.hazel, talk: hazelTalk,

@@ -157,7 +157,7 @@ export class Collectibles {
       if (save.flags.story) toast('MetroCard saved · $' + FOUND_BALANCE.toFixed(2) + ' for the subway', 'good');
       else setTimeout(() => subwayUnlockedModal(this.scene), 900);
     }
-    if (r.complete) setTimeout(() => toast(`🏅 Full set! You're officially a ${SET_TITLE}. Check 🧳 Lost & Found on your phone.`, 'good', 6000), 1200);
+    if (r.complete) setTimeout(() => toast(`🏅 Full set! You're officially a ${SET_TITLE}. Check your 🎒 Backpack.`, 'good', 6000), 1200);
   }
 
   destroy() { this.sparkleTimer?.remove(); this.items.forEach((it) => it.img.destroy()); this.items = []; }

@@ -1,4 +1,4 @@
-// "Lost & Found": hidden items around the Square. Data only (no Phaser) so the phone app can use it too.
+// "Lost & Found": hidden items around the Square. Shared by the world and backpack.
 import { save, persist, addMoney } from '../game/state';
 
 export type Tier = 'easy' | 'medium' | 'hard';
@@ -8,7 +8,7 @@ export interface Collectible {
   emoji: string;
   name: string;
   tier: Tier;
-  /** Shown in the phone app while it's still missing. */
+  /** Shown in the backpack while it's still missing. */
   hint: string;
   /** One-line insider fact shown when you pick it up. */
   fact: string;

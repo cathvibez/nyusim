@@ -359,7 +359,7 @@ export const dialogue: Record<string, string> = {
   // days
   "First assignment. Bring back a picture of the Manhattan Bridge from DUMBO. Take the downtown F from W 4 St to York St.": "第一份作业：从 DUMBO 拍一张曼哈顿大桥的照片带回来。在西四街站搭乘南行 F 线到约克街站。",
   "🧳 Lost & Found": "🧳 失物招领",
-  "🐿️ Recover Ari’s AirPods": "🐿️ 找回 Ari 的 AirPods",
+  "🐿️ Return Ari’s AirPods": "🐿️ 把 AirPods 还给 Ari",
   "🐿️ Meet a squirrel": "🐿️ 认识一只松鼠",
   "👀 Play Look-alike": "👀 参加撞脸大赛",
   "I can barely keep my eyes open.": "我快睁不开眼了。",
@@ -922,6 +922,8 @@ export const dialogue: Record<string, string> = {
   ". Gershwin. Homework: practice it. Not on the subway pole. On a piano. I hear there’s one by the fountain.": "。格什温的作品。作业：练习它。别在地铁扶杆上练，去找架钢琴。听说喷泉旁就有一架。",
   "Head out": "离开",
   // heist
+  "Wait, I have an idea. Talk to me again when you catch your breath.": "等等，我有个主意。等你喘过气来再找我聊聊。",
+  "No more granola bars near trees.": "再也不在树旁吃谷物棒了。",
   "🐿️ GET THAT SQUIRREL! Run to catch it.": "🐿️ 追上那只松鼠！跑起来。",
   "Stopped! Catch it!": "它停了！快抓！",
   "Slowing at the tree…": "它在树旁减速了……",

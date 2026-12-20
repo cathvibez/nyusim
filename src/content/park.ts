@@ -68,7 +68,7 @@ function invitation(id: string): Invitation | undefined {
       };
       break;
     case 'ari':
-      if (save.squirrel.heistWins && !s.trial) return {
+      if (!save.squirrel.carry && save.squirrel.heistWins && !s.trial) return {
         bark:'Another pair of AirPods!', board:'lost', ask:'Try the paper prototype',
         line:'Since you got my stuff back, everyone sends me lost-and-found posts. Three people want the same earbuds. I made a paper version of an app. Can you test it?',
       };
@@ -104,6 +104,7 @@ export function parkBark(id: string) {
   const s = save.park;
   if (id==='halal') return s?.special ? s.special+' for twelve!' : (!s?.shift ? 'Two hands short today!' : undefined);
   if (id==='vee' && s?.interview) return s.interview==='Working out the route' ? 'Ready for operations?' : 'How’s that client call?';
+  if (id==='ari' && save.squirrel.carry) return 'Did you get it back?';
   if (id==='ari' && s?.pilot) return s.pilot==='One desk at Silver' ? 'First pickup at Silver!' : 'Two floor reps signed up!';
   if (id==='hazel' && s?.exhibit) return 'I saw your work on Waverly!';
   if (id==='piano') return s?.booking ? (s.booking==='Play a solo set' ? 'Friday’s soloist!' : 'How’s your bassist?') : 'Anyone want the bench?';

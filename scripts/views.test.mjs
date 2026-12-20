@@ -63,6 +63,114 @@ async function enter(page, touch = false) {
   await page.locator('.modal-backdrop.intro').waitFor({ state: 'detached' });
 }
 
+test('Backpack opens directly from the park and keeps finds across reloads', async t => {
+  const page = await newPage(t, { hasTouch: true, viewport: { width: 360, height: 740 } });
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page);
+  const bag = page.locator('dialog.backpack');
+  await page.locator('.backpack-btn').tap();
+  await bag.waitFor();
+  assert.equal(await bag.locator('.pack-pockets button').count(), 3);
+  await bag.getByRole('button', { name: 'Wallet' }).tap();
+  assert.match(await bag.innerText(), /\$40\.00/);
+  assert.equal(await page.locator('.phone-card, .world-map').count(), 0);
+  await bag.getByRole('button', { name: 'Park notebook' }).tap();
+  for (let i = 0; i < 3; i++) await bag.getByRole('button', { name: /Next clue/ }).tap();
+  assert.match(await bag.innerText(), /Fifth Avenue/);
+  await bag.getByRole('button', { name: 'Close backpack' }).tap();
+  await bag.waitFor({ state: 'detached' });
+  await page.evaluate(() => { window.__game.scene.keys.world.saveData.collectibles = { arch_key: 1 }; });
+  await page.reload();
+  await ready(page, 'classic');
+  await page.keyboard.press('b');
+  await bag.waitFor();
+  assert.equal(await bag.locator('.pack-pockets button').count(), 4);
+  await bag.getByRole('button', { name: 'Arch stairwell key' }).click();
+  assert.match(await bag.innerText(), /1917/);
+  await page.keyboard.press('Escape');
+  await bag.waitFor({ state: 'detached' });
+  await page.locator('.phone-btn').tap();
+  await page.locator('.phone-card .app').first().waitFor();
+  assert.doesNotMatch(await page.locator('.phone-card').innerText(), /Lost & Found|Backpack/);
+});
+
+test('Backpack fits a full park collection alongside cards and everyday items', async t => {
+  const page = await newPage(t, { hasTouch: true, viewport: { width: 320, height: 568 } });
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page, true);
+  await page.evaluate(() => {
+    const s = window.__game.scene.keys.world.saveData;
+    s.flags.nyuId = true;
+    s.subway = { card: { from: 'found', balance: 5.8 } };
+    s.collectibles = { elm_acorn: 1, garibaldi_button: 1, metrocard: 1, arch_key: 1,
+      chess_pawn: 1, bobst_bookmark: 1, judson_rope: 1, potters_bone: 1 };
+  });
+  await page.locator('.backpack-btn').tap();
+  const bag = page.locator('dialog.backpack');
+  const tap = name => bag.getByRole('button', { name, exact: true }).tap();
+  await tap('NYU ID');
+  await tap('Park notebook');
+  assert.match(await bag.innerText(), /Park Archivist/);
+  await tap('Soggy MetroCard');
+  assert.match(await bag.innerText(), /\$5\.80/);
+  await tap('Next items');
+  await tap("Potter's field bone");
+  assert.match(await bag.innerText(), /20,000/);
+  await tap('Previous items');
+  await tap('Wallet');
+  assert.match(await bag.innerText(), /\$40\.00/);
+});
+
+test('Ari rewards a return in person, even after a reload or a deferred handoff', async t => {
+  const page = await newPage(t, { hasTouch: true, viewport: { width: 360, height: 740 } });
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page, true);
+  const visit = async () => {
+    await page.evaluate(() => {
+      const w = window.__game.scene.keys.world;
+      w.saveData.settings.textSpeed = 'instant';
+      const { x, y } = w.npcs.find(n => n.def.id === 'ari').ch;
+      w.teleportPlayer([x, y]);
+    });
+    await page.locator('.hud-prompt').filter({ hasText: 'Ari' }).tap();
+  };
+  const stats = () => page.evaluate(() => {
+    const { squirrel, friendship, money } = window.__game.scene.keys.world.saveData;
+    return [squirrel.carry?.id ?? null, squirrel.heistWins, friendship.ari ?? 0, money];
+  });
+  for (const [index, name] of ['AirPods', 'camera', 'iced coffee'].entries()) {
+    await visit();
+    await page.getByText(/I’ll go after it/).tap();
+    await page.waitForFunction(() => window.__game.scene.keys.world.heist.active);
+    await page.evaluate(() => {
+      const w = window.__game.scene.keys.world;
+      w.teleportPlayer(w.heist.targetPoint());
+    });
+    await page.waitForFunction(() => !!window.__game.scene.keys.world.saveData.squirrel.carry);
+    assert.equal(await page.getByText(/GET THAT SQUIRREL/).count(), 0);
+    if (!index) {
+      assert.deepEqual(await stats(), ['airpods', 0, 0, 40]);
+      await page.reload();
+      await ready(page, 'classic');
+      await visit();
+      await page.getByText('I’ll be right back.').tap();
+      assert.deepEqual(await stats(), ['airpods', 0, 0, 40]);
+    }
+    await page.locator('.pack-return').waitFor();
+    await page.locator('.backpack-btn').tap();
+    await page.getByRole('button', { name: 'Ari’s ' + name }).waitFor();
+    await page.getByRole('button', { name: 'Close backpack' }).tap();
+    await visit();
+    await page.getByText('Give Ari the ' + name).tap();
+    await page.getByText(/I need to sit down/).tap();
+    assert.deepEqual(await stats(), [null, index + 1, index + 1, 48 + index * 4]);
+    await page.locator('.pack-return').waitFor({ state: 'hidden' });
+  }
+});
+
 test('Classic and 2.5D share movement, station trips and the saved view', async t => {
   const page = await newPage(t);
   await page.goto(url + '?free');

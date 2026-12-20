@@ -20,7 +20,6 @@ import { confirmAction } from './speech';
 import { openAlbert } from '../minigames/albert/albert';
 import { openTodo } from './todo';
 import { PHOTO_SPOTS, photoCount, hasPhoto, polaroidHtml } from '../content/photos';
-import { COLLECTIBLES, foundCount, isFound, SET_TITLE } from '../content/collectibles';
 import { el } from './dom';
 import { openHandset, bubble, phoneThread, messagesApp, deliver } from './handset';
 import { save, session, resetSave, fmtClock, fmtDayClock, currentDay } from '../game/state';
@@ -95,7 +94,6 @@ export function openPhone(apps: PhoneApps, backToRoom?: () => void) {
       else contacts();
     }));
     app('📷', 'Polaroids', '#e76f51', album, photoCount() ? `${photoCount()}/${PHOTO_SPOTS.length}` : undefined);
-    app('🧳', 'Lost & Found', '#8d6e63', lostFound, foundCount() ? `${foundCount()}/${COLLECTIBLES.length}` : undefined);
     app('⚙️', 'Settings', '#6c757d', settings);
     app('💿', 'Credits', '#dc795b', credits);
     screen.append(grid);
@@ -204,24 +202,6 @@ export function openPhone(apps: PhoneApps, backToRoom?: () => void) {
     const render = (t: typeof texts[number]) => bubble(t.text, { time: fmtClock(t.at), sent: t.sent });
     body.append(...texts.filter(t => t.read).map(render));
     if (pending.length) deliver(body, pending.map(render), undefined, i => markRead(pending[i]));
-  };
-
-  const lostFound = () => {
-    const n = foundCount(), total = COLLECTIBLES.length;
-    const body = el('div', { className: 'phone-body lost' });
-    body.append(el('p', { className: 'lost-head', text: n === total ? `🏅 ${total} / ${total} · ${SET_TITLE}` : `Found ${n} / ${total}` }));
-    if (!n) body.append(el('p', { className: 'fine', text: 'Things people lost around the Square. Some glint, some really don’t. Walk over one to pick it up.' }));
-    for (const c of COLLECTIBLES) {
-      const got = isFound(c.id);
-      body.append(el('div', { className: `lost-item${got ? ' got' : ''}` }, [
-        el('div', { className: 'lost-emoji', text: got ? c.emoji : '❔' }),
-        el('div', {}, [
-          el('b', { text: got ? c.name : `??? ${c.tier === 'hard' ? '· hard' : ''}` }),
-          el('small', { text: got ? c.fact : c.hint }),
-        ]),
-      ]));
-    }
-    page('Lost & Found', body);
   };
 
   const musicSwitch = () => {

@@ -798,7 +798,7 @@ kbd { font-family: var(--font); font-size: 12.5px; font-weight: 600; background:
 #ui.touch:has(.walk-chip, .hud-objective:not(.hidden), .toast) .view-switch { display: none; }
 #ui.touch .hud-row { gap: 6px; }
 #ui.touch .hud-btn { padding: 0; width: 42px; height: 42px; justify-content: center; }
-#ui.touch .hud-btn span { display: none; }               /* icon-only Phone / Map on phones */
+#ui.touch .hud-btn span { display: none; }               /* icon-only park controls */
 #ui.touch .hud-btn.campus-view { width: auto; padding: 0 12px; }
 #ui.touch .campus-view span { display: inline; }
 #ui.touch .hud-top { flex-direction: row; align-items: center; gap: 8px; }
@@ -956,13 +956,100 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
 .walk-chip.ff { cursor: pointer; pointer-events: auto; }
 .walk-chip.ff .walk-fill { background: linear-gradient(90deg, #ffd166, #ffe9a8); }
 
-/* ---- Lost & Found (phone app) */
-.lost .lost-head { font-weight: 700; font-size: 16px; margin: 0 0 8px; }
-.lost-item { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid rgba(0,0,0,0.08); }
-.lost-item .lost-emoji { font-size: 24px; width: 32px; text-align: center; flex: none; filter: grayscale(1); opacity: 0.6; }
-.lost-item.got .lost-emoji { filter: none; opacity: 1; }
-.lost-item b { display: block; font-size: 14px; }
-.lost-item small { display: block; font-size: 13px; opacity: 0.75; line-height: 1.35; }
+/* The open backpack sits directly over the park. */
+.backpack-btn { position: relative; }
+.pack-return {
+  position: absolute; right: -4px; bottom: -6px; width: 23px; height: 23px;
+  border: 2px solid var(--ink); border-radius: 50%; background: #ffda80;
+  object-fit: contain; image-rendering: pixelated; pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pack-return { animation: pack-in .45s ease-out; }
+  @keyframes pack-in { from { transform: translateY(-14px) scale(1.5); opacity: 0; } }
+}
+.backpack::backdrop { background: #22162ab0; backdrop-filter: blur(3px); }
+.backpack {
+  --bag-size: min(540px, 98vw, calc((99dvh - 152px) * 1.106));
+  background: transparent; padding: 0; border: 0; overflow: visible;
+  max-width: none; max-height: none; color: var(--ink); font: 16px/1.3 var(--font);
+}
+.backpack[open] { display: flex; flex-direction: column; align-items: center; }
+.pack-sketch {
+  position: relative; width: var(--bag-size); aspect-ratio: 520 / 470;
+  background: url('./ui/backpack.svg') center / contain no-repeat;
+  filter: drop-shadow(0 8px 5px #1e142a80); container-type: inline-size;
+}
+.pack-close {
+  position: absolute; right: 3%; top: 2%; width: 44px; height: 44px;
+  border: 3px solid var(--ink); border-radius: 50%; color: var(--ink); background: #fff3d9;
+  font: 600 20px var(--font); box-shadow: 0 3px var(--ink);
+}
+.pack-label {
+  position: absolute; left: 50%; top: 85.5%; transform: translate(-50%, -50%) rotate(2deg);
+  white-space: nowrap; padding: .45cqw 1.2cqw; border-radius: .8cqw;
+  font-size: 3.2cqw; font-weight: 600; background: #fff0ca; border: 2px dashed #9c603e;
+  box-shadow: 0 0 0 2px #fff0ca, 0 3px 0 2px #432e62;
+}
+.pack-pockets button {
+  position: absolute; width: 16.5%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  padding: 0; background: transparent; border: 0; border-radius: 50%; cursor: pointer;
+}
+.pack-pockets.sparse button { width: 18.5%; }
+.pack-pockets button > * {
+  display: grid; place-items: center; width: 100%; height: 100%; object-fit: contain;
+  font-size: 11cqw; line-height: 1; transform: rotate(var(--tilt));
+  filter: drop-shadow(1px 5px 1px #24152999); transition: transform .16s ease-out, filter .16s;
+}
+.pack-pockets img { image-rendering: pixelated; }
+.pack-pockets svg { display: block; width: 100%; overflow: visible; }
+.pack-pockets button:focus-visible { outline: 3px solid #fff3c8; }
+.pack-pockets button[aria-pressed=true] > * {
+  transform: scale(1.1) translateY(-4%); filter: drop-shadow(0 0 4px #ffbd42) drop-shadow(0 3px 5px #ffbd4288);
+}
+.pack-pockets button:active > * { transform: scale(.93); }
+.pack-turn {
+  position: absolute; top: 53%; width: 44px; height: 44px; border: 3px solid var(--ink);
+  border-radius: 50%; color: var(--ink); background: #fff3d9; font: 600 32px/1 var(--font);
+}
+.pack-turn.prev { left: 0; }
+.pack-turn.next { right: 0; }
+.pack-note button {
+  position: absolute; bottom: 6px; right: 10px; padding: 8px; border: 0;
+  background: transparent; font: 600 16px var(--font); color: var(--violet);
+}
+.pack-note {
+  position: relative; margin-top: -1%; width: min(88vw, 415px); min-height: 142px;
+  padding: 17px 18px 10px 31px; transform: rotate(-1.5deg);
+  border-radius: 3px; box-shadow: 2px 5px 0 #39273966;
+  background: linear-gradient(90deg, transparent 21px, #e9a497 21px 23px, transparent 23px),
+    repeating-linear-gradient(#fff5d9 0 20px, #dedcc7 20px 21px);
+  line-height: 21px;
+}
+.pack-note::before {
+  content: ''; position: absolute; top: -8px; left: 38%; width: 24%; height: 19px;
+  background: #f4ce7fcf; transform: rotate(3deg); border-inline: 2px dotted #e7b963;
+}
+.pack-note b { display: block; color: #653d88; font-size: 18px; }
+.pack-note small { display: block; color: #754d36; margin-top: 5px; }
+@media (max-width: 420px) {
+  .pack-note { font-size: 14px; line-height: 19px; padding-inline: 29px 10px; }
+}
+@media (orientation: landscape) and (max-height: 590px) {
+  .backpack[open] { flex-direction: row; --bag-size: min(55vw, 105dvh); }
+  .pack-note { width: min(39vw, 340px); margin: 0; font-size: 14px; line-height: 19px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pack-pockets button > * { transition: none; }
+}
+@media (max-width: 1000px) {
+  .hud-right .hud-row:first-child .hud-btn { width: 42px; height: 42px; padding: 0; justify-content: center; }
+  .hud-right .hud-row:first-child .hud-btn span { display: none; }
+}
+@media (max-width: 500px) {
+  #ui .hud-top { flex-direction: column; align-items: start; gap: 4px; }
+  #ui .hud-top .hud-pill { flex-direction: column; justify-content: center; gap: 0; height: 42px; border-radius: 14px; font-size: 13px; }
+  #ui .hud-top .stamina-row { flex-direction: row; }
+}
 
 /* ---- Rhapsody tester code */
 .tester-code { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
@@ -1210,12 +1297,11 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
 #ui.touch .bench-wait { width: 108px; top: calc(78px + var(--safe-t)); left: calc(12px + var(--safe-l)); transform: none; bottom: auto; }
 #ui.hud-hidden .bench-wait, #ui.map-mode .bench-wait { display: none; }
 @media (max-width: 415px) {
-  #ui.touch .hud-top { flex-direction: column; align-items: start; gap: 4px; }
-  #ui.touch .hud-pill { font-size: 13px; gap: 5px; padding-inline: 8px; }
-  #ui.touch .stamina-row { flex-direction: row; }
+  #ui .hud-top .hud-pill { padding-inline: 8px; }
 }
 @media (max-width: 350px) {
-  #ui.touch .hud-pill { font-size: 12px; padding-inline: 5px; }
+  #ui .hud-top .hud-pill { font-size: 11px; padding-inline: 4px; }
+  #ui .hud-right .hud-row:first-child { gap: 4px; }
 }
 .bench-time .modal-card, .dorm-night .modal-card {
   display: grid; gap: 9px; width: min(320px, 100%); text-align: center;

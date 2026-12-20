@@ -41,20 +41,22 @@ In either view, walk along the sidewalk near a campus entrance. Press **E** or t
 | Run | Hold Shift | Tap the runner to toggle |
 | Talk, sit, stand or interact | E or Space | Tap the speech bubble |
 | Advance dialogue or choose an answer | E, Enter or Space, then 1–9 for a choice | Tap the text or an answer |
+| Open the backpack | B | Tap 🎒 Backpack |
 | Open the phone or map | P or M | Tap Phone or Map |
 | Zoom | Scroll or use + and − | Pinch |
 | Pause | Esc | Tap the pause button |
 
 Open **Map** and pick a destination to compare travel times on foot, running or by Citi Bike. Trips use the in-game clock.
 
-- **At the fountain**, meet Piano Guy or help Ari get a pair of AirPods back from a squirrel. Check **Phone → Lost & Found** for clues to eight missing items.
+- **At the fountain**, meet Piano Guy or chase the squirrel that stole Ari’s AirPods. Catching it puts the AirPods in your backpack. Follow the purple arrow to Ari and give them back to earn the reward.
+- **Open 🎒 Backpack** to inspect your belongings, cards, park finds and items you’re carrying for friends. Tap the stack of books for the Park notebook and clues to missing finds.
 - **At the Arch**, enter the look-alike contest and take your first Polaroid.
 - **At W 4 St station**, look for the green globe lamps. Your view follows you underground. Get through the turnstiles, check the arrivals board and walk or tap through an open train door to hunt for your DUMBO photo.
 - **On the phone**, use **Calendar** to attend class and **Albert** to register. A dash is available when walking would make you late. The Bobst computer also runs Albert.
 
 ### A day in the Square
 
-New games start at 8 AM. Exploring until midnight takes about 25 real minutes, with sunset around minute 16. Conversations, the phone, the map and pause menu stop the clock. Travel and completed activities have their own time costs.
+New games start at 8 AM. Exploring until midnight takes about 25 real minutes, with sunset around minute 16. Conversations, the backpack, the phone, the map and pause menu stop the clock. Travel and completed activities have their own time costs.
 
 Sit on a park bench and choose **Wait** (T) to watch the light change until noon, sunset or night. Choose **Goddard Hall** on the map to sleep early, or use **Pause → Start Day**. At midnight, finish your active game or trip, review your day and wake up outside Goddard at 8 AM. Your wallet, MetroCard and unfinished reminders carry over.
 

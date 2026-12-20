@@ -64,8 +64,8 @@ export const TASKS: DayTask[] = [
     where: 'DUMBO · return via W 4 St for the shot', pin: 'W 4 St station',
   },
   // ---- optional, any day
-  { id: 'lost', text: '🧳 Lost & Found', check: () => foundCount() === COLLECTIBLES.length },
-  { id: 'heist', text: '🐿️ Recover Ari’s AirPods', check: () => save.squirrel.heistWins > 0 },
+  { id: 'lost', text: '🎒 Find all eight park items', check: () => foundCount() === COLLECTIBLES.length },
+  { id: 'heist', text: '🐿️ Return Ari’s AirPods', check: () => save.squirrel.heistWins > 0 },
   { id: 'chess', text: '♟️ Beat a chess hustler', check: 'chess' },
   { id: 'piano', text: '🎹 Play a set at the piano', check: 'piano' },
   { id: 'lunchrush', text: '🥡 Work a lunch rush shift', check: 'lunch' },

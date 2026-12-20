@@ -160,7 +160,10 @@ export const templates: Record<string, string> = {
   "Five short exercises. {0}": "五个小练习。{0}",
   "{0} minutes later… Practice the opening at Piano Guy’s piano.": "{0}分钟后……去钢琴哥那里练习开头。",
   // heist
-  "YOU GOT MY {0} BACK?! In {1} seconds?! Here, ${2}. And I'm never eating a granola bar near a tree again.": "你把我的{0}找回来了？！只用了{1}秒？！给你 ${2}。我再也不在树旁吃谷物棒了。",
+  "Ari’s {0}": "Ari 的{0}",
+  "Give Ari the {0}": "把{0}还给 Ari",
+  "🎒 Ari’s {0} packed! Follow the purple arrow back to Ari.": "🎒 Ari 的{0}已装进背包！沿紫色箭头回去找 Ari。",
+  "YOU GOT MY {0} BACK?! In {1} seconds?! Here, ${2}. {3}": "你把我的{0}找回来了？！只用了{1}秒？！给你 ${2}。{3}",
   "It went up the tree. It has my {0}. I think it’s building a dorm room.": "它带着我的{0}爬上树了。我看它是想装修宿舍。",
   // whisperer
   "Your Squirrel Dex ({0}/{1})": "你的松鼠图鉴（{0}/{1}）",

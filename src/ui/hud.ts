@@ -1,6 +1,7 @@
+import { ariItems } from '../content/backpack';
 import { formatMoney } from '../game/money';
-import { localize } from './language';
 import { unreadCount } from '../game/contacts';
+import { localize } from './language';
 // Heads-up display: clock, money, stamina, objective, action button, phone, joystick.
 import { el, uiRoot, isTouch } from './dom';
 import { nextGoal, todoLeft, daysOn } from '../game/days';
@@ -9,6 +10,7 @@ import { save, session, on, fmtDayClock, persist, viewUnlocked, type WorldView }
 export interface HudCallbacks {
   onWait(): void;
   onAction(): void;
+  onBackpack(): void;
   onPhone(): void;
   onZoom(dir: 1 | -1): void;
   onPause(): void;
@@ -74,10 +76,12 @@ export class Hud {
     this.prompt = el('button', { className: 'hud-prompt hidden', onClick: cb.onAction });
     this.actionBtn = el('button', { className: 'action-btn hidden', text: 'E', onClick: cb.onAction });
     const pauseBtn = el('button', { className: 'hud-btn small pause-btn', html: '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><rect x="4" y="3" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="12" y="3" width="4" height="14" rx="1.2" fill="currentColor"/></svg>', attrs: { 'aria-label': 'Pause (Esc)', title: 'Pause (Esc)' }, onClick: cb.onPause });
+    const backpackBtn = el('button', { className: 'hud-btn backpack-btn', html: '<i class="hud-ico" aria-hidden="true">🎒</i><span>Backpack</span>', attrs: { 'aria-label': 'Open backpack (B)', title: 'Open backpack (B)' }, onClick: cb.onBackpack });
+    backpackBtn.append(this.returnItem);
     const mapBtn = el('button', { className: 'hud-btn map-btn', html: '<i class="hud-ico" aria-hidden="true">🗺️</i><span>Map</span>', attrs: { 'aria-label': 'Map and travel (M)', title: 'Map and travel (M)' }, onClick: cb.onMap });
     uiRoot.classList.toggle('touch', isTouch());
     uiRoot.append(top, el('div', { className: 'hud-right' }, [
-      el('div', { className: 'hud-row' }, [pauseBtn, mapBtn, phoneBtn]),
+      el('div', { className: 'hud-row' }, [pauseBtn, backpackBtn, mapBtn, phoneBtn]),
       el('div', { className: 'hud-row' }, [this.viewSwitch, zoom]), this.lookButton,
     ]), this.objective, this.prompt, this.actionBtn);
     if (isTouch()) this.buildJoystick();
@@ -175,6 +179,7 @@ export class Hud {
     else this.hint.classList.add('hidden');
   }
 
+  private returnItem = el('img', { className: 'pack-return hidden', attrs: { alt: '' } });
   private phoneBtn!: HTMLButtonElement;
   private phoneBadge = el('b', { className: 'phone-badge hidden' });
   /** Orientation Week to-do: how many must-dos are left, and a glow until the phone is opened after Jess's intro. */
@@ -194,6 +199,12 @@ export class Hud {
 
   refresh() {
     this.refreshTodo();
+    const carry = save.squirrel.carry;
+    this.returnItem.classList.toggle('hidden', !carry);
+    if (carry && this.returnItem.dataset.item !== carry.id) {
+      this.returnItem.dataset.item = carry.id;
+      this.returnItem.src = `sprites/${ariItems[carry.id].sprite}.png`;
+    }
     this.moneyEl.textContent = `$${formatMoney(save.money, 0)}`;
   }
 

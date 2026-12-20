@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 470" fill="none" stroke="#2e2a3a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <linearGradient id="canvas" x2=".35" y2="1">
+      <stop stop-color="#b395eb"/><stop offset=".5" stop-color="#8762c2"/><stop offset="1" stop-color="#54377d"/>
+    </linearGradient>
+    <radialGradient id="lining" cy=".58" r=".61">
+      <stop stop-color="#885451"/><stop offset=".74" stop-color="#69404b"/><stop offset="1" stop-color="#392638"/>
+    </radialGradient>
+    <path id="rim" d="M260 67C117 67 65 90 61 172L55 268Q55 316 95 325Q260 359 425 325Q465 316 465 268L459 172C455 90 403 67 260 67Z"/>
+    <g id="strap">
+      <path d="M126 101Q41 43 21 142Q-7 258 37 376L83 353Q40 233 67 151L120 159Z" fill="#63458f"/>
+      <path d="M101 102Q54 62 34 153L23 221" stroke="#a88ad6" stroke-width="9"/>
+      <path d="M17 200L57 205L54 237L15 231Z" fill="#453656"/>
+      <path d="M20 211L48 215" stroke="#ba99d7" stroke-width="4"/>
+      <path d="M60 258L13 271L25 372Q31 404 82 392Z" fill="url(#canvas)"/>
+      <path d="M13 271L17 292L65 279L60 258Z" fill="#9974cf"/>
+      <path d="M25 304L35 366Q39 381 63 380" stroke="#e0c6ff" stroke-width="2" stroke-dasharray="5 6"/>
+    </g>
+  </defs>
+  <use href="#strap"/><use href="#strap" transform="translate(520 0) scale(-1 1)"/>
+  <!-- Webbing handle and padded shell -->
+  <path d="M181 74L196 33C208 0 312 0 324 33L339 74L311 65L299 39Q260 27 221 39L209 65Z" fill="#684990"/>
+  <path d="M197 58L210 30Q260 9 310 30L323 58" stroke="#c9a2ee" stroke-width="3" stroke-dasharray="5 5"/>
+  <path d="M260 45C81 45 43 79 37 183L31 317Q27 428 120 445Q260 472 400 445Q493 428 489 317L483 183C477 79 439 45 260 45Z" fill="url(#canvas)"/>
+  <path d="M40 312Q28 421 123 441Q266 468 405 439Q474 422 478 356Q444 416 353 419L126 409Q68 406 40 312" fill="#51386f" stroke="none"/>
+  <path d="M54 164Q60 49 271 55" stroke="#dec4fc" stroke-width="7"/>
+  <use href="#rim" fill="#e99964" stroke-width="13"/>
+  <use href="#rim" stroke="#edc58e" stroke-width="6" stroke-dasharray="1 7"/>
+  <use href="#rim" transform="translate(260 205) scale(.94 .91) translate(-260 -205)" fill="url(#lining)" stroke="#452e3f" stroke-width="4"/>
+  <path d="M83 236L95 159Q107 107 196 99M437 236L425 159Q413 107 324 99" stroke="#b87b65" stroke-dasharray="4 6" stroke-width="2"/>
+  <path d="M87 298L110 264M432 298L408 264M166 90L180 111M354 90L340 111" stroke="#452e3f" stroke-width="6"/>
+  <!-- Open front panel, piping, zip and leather pull -->
+  <path d="M50 288Q74 315 137 313Q260 331 383 313Q446 315 470 288L456 376Q450 425 390 434Q260 456 130 434Q70 425 64 376Z" fill="url(#canvas)"/>
+  <path d="M57 300Q76 331 260 335Q444 331 463 300" stroke="#dabafe" stroke-width="6"/>
+  <path d="M77 339Q260 386 443 339L433 392Q429 417 382 424Q260 443 138 424Q91 417 87 392Z" fill="#8660b9" stroke-width="4"/>
+  <path d="M90 354Q260 395 430 354" stroke="#3c3054" stroke-width="9"/>
+  <path d="M90 354Q260 395 430 354" stroke="#e9c4a4" stroke-width="4" stroke-dasharray="1 6"/>
+  <path d="M97 370L101 393Q103 409 146 414Q260 432 374 414Q414 410 419 391L423 371" stroke="#dfb6ef" stroke-width="2" stroke-dasharray="5 6"/>
+  <g transform="translate(393 356) rotate(-15)" stroke-width="4">
+    <rect width="20" height="17" rx="5" fill="#ffc770"/>
+    <path d="M5 10H15L20 47Q10 54 0 47Z" fill="#db8552"/><path d="M10 18V24"/>
+  </g>
+  <!-- Sewn varsity patch -->
+  <g transform="translate(116 342) rotate(-10)" stroke-width="3">
+    <rect width="85" height="48" rx="9" fill="#fff3cc"/>
+    <rect x="5" y="5" width="75" height="38" rx="6" stroke="#bb855e" stroke-width="2" stroke-dasharray="3 4"/>
+    <path d="M15 33V15L28 33V15M36 15L43 25L50 15M43 25V33M58 15V27Q58 38 71 31V15" stroke="#684195" stroke-width="5"/>
+  </g>
+  <g transform="translate(370 388) rotate(12) scale(.9)" stroke-width="3">
+    <path fill="#fff5df" d="M0 -14C12 -38 30 -18 14 -6C40 -3 28 22 9 12C13 38 -13 38 -9 12C-28 22 -40 -3 -14 -6C-30 -18 -12 -38 0 -14Z"/>
+    <circle r="10" fill="#ffc34d"/>
+  </g>
+</svg>

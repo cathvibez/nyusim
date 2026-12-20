@@ -2,7 +2,7 @@ import { playerSheet } from '../world/sprites';
 import { openStudy } from '../ui/study';
 import { examOn } from '../game/coursework';
 import { parkBark, parkTalk } from '../content/park';
-import { localizeLabel } from '../ui/language';
+import { localize, localizeLabel } from '../ui/language';
 import { textBanner } from '../ui/textBanner';
 import { printDue, printGoal } from '../content/prints';
 import { choosePrint, printMessage } from '../ui/prints';
@@ -34,6 +34,7 @@ import { session, save, advanceMinutes, persist, writeCheckpoint, emit, Settings
 import { chooseWait, waitOptions } from '../ui/dayCycle';
 import { Hud } from '../ui/hud';
 import { ParkMusic } from '../game/parkMusic';
+import { openBackpack } from '../ui/backpack';
 import { openPhone, type PhoneApps } from '../ui/phone';
 import { checkReminders } from '../game/reminders';
 import { checkContactTexts, CONTACT_INFO, takeIncomingText, spotsRevealed } from '../game/contacts';
@@ -233,6 +234,7 @@ export class WorldScene extends Phaser.Scene {
     this.hud = new Hud({
       onWait: () => this.waitOnBench(),
       onAction: () => this.interact(),
+      onBackpack: () => this.backpack(),
       onPhone: () => this.phone(),
       onZoom: (d) => this.zoom(d),
       onPause: () => this.pause(),
@@ -250,6 +252,7 @@ export class WorldScene extends Phaser.Scene {
     kb.on('keydown-T', () => this.waitOnBench());
     kb.on('keydown-E', () => this.interact());
     kb.on('keydown-SPACE', () => this.interact());
+    kb.on('keydown-B', (e: KeyboardEvent) => { if (!e.repeat) this.backpack(); });
     kb.on('keydown-P', () => this.phone());
     kb.on('keydown-M', () => this.toggleOverview());
     kb.on('keydown-ESC', () => (this.overview ? this.toggleOverview() : this.pause()));
@@ -694,8 +697,10 @@ export class WorldScene extends Phaser.Scene {
     this.updateBadges();
     this.smoothZoom(dms);
     const urgent = this.race.targetPoint() ?? this.heist.targetPoint();
-    const target = urgent ?? this.questTarget();
-    const direction = target && { target, urgent: !!urgent, main: !urgent && !!nextGoal() };
+    const ari = !urgent && save.squirrel.carry && !session.busy && !this.overview
+      ? this.npcs.find(n => n.def.id === 'ari')?.ch : undefined;
+    const target: Pt | null = ari ? [ari.x, ari.y] : urgent ?? this.questTarget();
+    const direction = target && { target, urgent: !!urgent, main: !urgent && !ari && !!nextGoal() };
     if (this.views.active) {
       // The DOM mini-games handle their own animation and input. Leave the
       // last park frame behind them without competing for the GPU.
@@ -929,6 +934,10 @@ export class WorldScene extends Phaser.Scene {
     const bob = Math.sin(this.time.now / 260) * 3;
     for (const n of this.npcs) {
       if (!n.badge) continue;
+      if (n.def.id === 'ari') {
+        const label = localize(save.squirrel.carry ? '🎒 Return to Ari' : n.def.game!);
+        if (n.badge.text !== label) n.badge.setText(label);
+      }
       const show = !session.busy && !this.overview && !(n.def.id === 'ari' && this.heist.active) && !(n.def.id === 'halal' && lunchRushLocked());
       const near = Math.hypot(n.ch.x - this.player.x, n.ch.y - this.player.y) < INTERACT_RANGE;
       n.badge.setVisible(show)
@@ -977,6 +986,8 @@ export class WorldScene extends Phaser.Scene {
     if (r) { this.hud.setPrompt(r); return; }
     if (entrance && best?.def.id === entrance.host) {
       this.hud.setPrompt(`Enter ${entrance.name}`);
+    } else if (best?.def.id === 'ari' && save.squirrel.carry) {
+      this.hud.setPrompt('Return item to Ari');
     } else if (best) {
       this.hud.setPrompt(best.def.prop ? `${best.def.verb ?? 'Use'} ${best.def.name}` : `Talk to ${best.def.name}`);
     } else if (bestBench) {
@@ -1050,6 +1061,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.race.tryInteract()) return;
     const n = this.nearest;
     if (n?.def.talk) {
+      if (n.def.id === 'ari') this.heist.clearNotice();
       n.ch.facing = this.player.x < n.ch.x ? -1 : 1;
       this.player.face(n.ch.x - this.player.x, n.ch.y - this.player.y);
       this.player.moving = false;
@@ -1431,6 +1443,11 @@ export class WorldScene extends Phaser.Scene {
       this.rememberSpot();
       toast(message, 'good');
     });
+  }
+
+  private backpack() {
+    if (session.busy || this.overview) return;
+    this.runModal(openBackpack);
   }
 
   private incoming?: { button: HTMLButtonElement; remaining: number };

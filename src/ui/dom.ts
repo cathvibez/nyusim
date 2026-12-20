@@ -27,8 +27,9 @@ export function toast(text: string, kind: 'info' | 'good' | 'bad' = 'info', ms =
   if (!host) uiRoot.append((host = el('div', { className: 'toasts' })));
   const t = el('div', { className: `toast ${kind}`, text });
   host.append(t);
-  setTimeout(() => t.classList.add('out'), ms);
-  setTimeout(() => t.remove(), ms + 400);
+  const fade = setTimeout(() => t.classList.add('out'), ms);
+  const remove = setTimeout(() => t.remove(), ms + 400);
+  return () => { clearTimeout(fade); clearTimeout(remove); t.remove(); };
 }
 
 /** Quit control for mini-games: a "✕ Quit" button plus Esc. */
