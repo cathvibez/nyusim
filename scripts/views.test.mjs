@@ -240,6 +240,53 @@ test('Day 1 stays in Classic with the view switch hidden until the player sleeps
   await ready(page, 'perspective');
 });
 
+test('Classic stays live during 2.5D setup and cancelling releases the unfinished renderer', async t => {
+  const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true });
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page);
+  // Observe the real offscreen context without slowing the import or the game loop.
+  await page.evaluate(() => {
+    const canvas = HTMLCanvasElement.prototype;
+    const getContext = canvas.getContext;
+    canvas.getContext = function (type, ...args) {
+      const context = getContext.call(this, type, ...args);
+      if (type === 'webgl2' && context && !this.isConnected) {
+        canvas.getContext = getContext;
+        window.buildingContext = context;
+        window.setupStartX = window.__game.scene.keys.world.player.x;
+      }
+      return context;
+    };
+  });
+  await page.keyboard.down('a');
+  await page.locator('[data-view=perspective]').tap();
+  await page.waitForFunction(() => window.buildingContext);
+  // Cancel on the same frame we observe movement. A second Playwright tap
+  // can arrive after handover, when Classic should retain the finished view.
+  await page.waitForFunction(() => {
+    if (window.__game.scene.keys.world.player.x >= window.setupStartX - 0.1) return false;
+    if (document.querySelector('.park-view') || !document.querySelector('.view-switch[aria-busy=true]')) {
+      throw new Error('Classic did not advance during offscreen setup');
+    }
+    document.querySelector('[data-view=classic]').click();
+    return true;
+  });
+  await page.keyboard.up('a');
+  await ready(page, 'classic');
+  await page.waitForFunction(() => window.buildingContext.isContextLost());
+  assert.equal(await page.locator('#game canvas').count(), 1);
+  await page.locator('[data-view=perspective]').tap();
+  await ready(page, 'perspective');
+  assert.equal(await page.locator('#game canvas').count(), 3);
+  const canvas = await page.locator('.park-view canvas').first().elementHandle();
+  await page.locator('[data-view=classic]').tap();
+  await ready(page, 'classic');
+  await page.locator('[data-view=perspective]').tap();
+  await ready(page, 'perspective');
+  assert.ok(await canvas.evaluate(c => c === document.querySelector('.park-view canvas') && !c.getContext('webgl2').isContextLost()));
+});
+
 test('a stalled renderer can be skipped without a late switch or a lost URL flag', async t => {
   const page = await newPage(t);
   let resume;

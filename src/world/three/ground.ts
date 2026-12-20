@@ -11,10 +11,10 @@ import { hash } from '../mapRenderer';
 
 // The plaza needs finer joints and bevels than the distant streets. Bake a
 // small high-resolution inset instead of increasing resolution citywide.
-export function addGround(scene: THREE.Scene, stairs: Bounds) {
+export async function addGround(scene: THREE.Scene, stairs: Bounds, checkpoint: () => Promise<void>) {
   addCage(scene);
-  addSurface(scene, MAP_W / 2, MAP_H / 2, MAP_W, MAP_H, 3072, { stairs });
-  addSurface(scene, fountainBasin.x, fountainBasin.z, 80, 80, 1536, { inset: true });
+  await addSurface(scene, checkpoint, MAP_W / 2, MAP_H / 2, MAP_W, MAP_H, 3072, { stairs });
+  await addSurface(scene, checkpoint, fountainBasin.x, fountainBasin.z, 80, 80, 1536, { inset: true });
 }
 
 // Cut the stairwell out of the pavement in UV space. The existing baked street
@@ -27,8 +27,10 @@ function streetGeometry(stairs: Bounds) {
   return new THREE.ShapeGeometry(street).translate(-0.5, -0.5, 0).scale(MAP_W, MAP_H, 1);
 }
 
-function addSurface(scene: THREE.Scene, cx: number, cz: number, width: number, height: number, resolution: number,
+async function addSurface(scene: THREE.Scene, checkpoint: () => Promise<void>,
+  cx: number, cz: number, width: number, height: number, resolution: number,
   { inset = false, stairs }: { inset?: boolean; stairs?: Bounds }) {
+  await checkpoint();
   const canvas = document.createElement('canvas');
   canvas.width = resolution;
   canvas.height = Math.ceil(resolution * height / width);
@@ -119,6 +121,7 @@ function addSurface(scene: THREE.Scene, cx: number, cz: number, width: number, h
     playground: '#e5ab80', dogrun: '#d6b489', pitch: '#80ae91', sand: '#edcd8e',
   };
   for (const a of areas) {
+    await checkpoint();
     if (a.kind === 'water') continue;
     const { minX, minY, maxX, maxY } = boundsOf(a.poly);
     if (maxX < cx - width / 2 || minX > cx + width / 2 || maxY < cz - height / 2 || minY > cz + height / 2) continue;
@@ -195,6 +198,7 @@ function addSurface(scene: THREE.Scene, cx: number, cz: number, width: number, h
     stroke('#301e3221', 1.8);
     stroke('#301e3233', 1.3);
   }
+  await checkpoint();
   // Contact shadows and scattered leaves around the roots.
   for (const [x, z] of trees) {
     if (Math.abs(x - cx) > width / 2 + 4 || Math.abs(z - cz) > height / 2 + 4) continue;

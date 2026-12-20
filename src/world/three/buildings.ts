@@ -177,13 +177,22 @@ function skyline(scene: THREE.Scene, material: THREE.Material) {
   scene.add(new THREE.Mesh(mesh.geometry(), material));
 }
 
-export function addBuildings(scene: THREE.Scene) {
+export async function addBuildings(scene: THREE.Scene, checkpoint: () => Promise<void>) {
   const material = new THREE.MeshLambertMaterial({
     vertexColors: true, map: facadeTexture(false), emissiveMap: facadeTexture(true),
     emissive: 0xffffff, emissiveIntensity: 0,
   });
   skyline(scene, material);
-  const blocks = buildings.filter(b => b.kind !== 'arch').map(b => {
+  const blocks: {
+    mesh: THREE.Mesh;
+    height: number;
+    sign: ReturnType<typeof campusSign> | undefined;
+    bounds: Building['b'];
+    east: boolean;
+  }[] = [];
+  for (const b of buildings) {
+    if (b.kind === 'arch') continue;
+    await checkpoint();
     const campus = campusName(b);
     const height = b.id === marquee ? 5 : campus ? b.h : visualHeight(b.h);
     const mesh = new THREE.Mesh(buildingGeometry(b, height), material);
@@ -198,8 +207,8 @@ export function addBuildings(scene: THREE.Scene) {
       sign.position.set(dx + (x - dx) * inset, height + 1.7, dz + (z - dz) * inset);
       scene.add(sign);
     }
-    return { mesh, height, sign, bounds: b.b, east: campus && facesWest(b) };
-  });
+    blocks.push({ mesh, height, sign, bounds: b.b, east: !!campus && facesWest(b) });
+  }
 
   return (x: number, z: number, nightGlow = 0, exterior = false) => {
     material.emissiveIntensity = 1.45 * nightGlow;

@@ -22,6 +22,7 @@ import { addTrees } from './trees';
 const goddard = findBuilding('Paulette Goddard Hall');
 const PITCH = THREE.MathUtils.degToRad(23);
 const MAX_BUFFER_PIXELS = 6_000_000;
+const SETUP_SLICE_MS = 14;
 
 /** Game (x,y) meters map to Three (x,0,z). The north-facing camera translates
  * with the player but never orbits, keeping the movement axes screen-aligned. */
@@ -43,9 +44,9 @@ export class ThreeWorld implements ParkRenderer {
   private shadowAnchor = new THREE.Vector2(Infinity, Infinity);
   private lamps = addLamps(this.scene);
   private entrance: ReturnType<typeof addSubwayEntrance>;
-  private buildings = addBuildings(this.scene);
-  private landmarks = addLandmarks(this.scene);
-  private trees: ReturnType<typeof addTrees>;
+  private buildings!: Awaited<ReturnType<typeof addBuildings>>;
+  private landmarks!: ReturnType<typeof addLandmarks>;
+  private trees!: ReturnType<typeof addTrees>;
   private actors: Actors;
   private overlay: Overlay;
   private width = 0;
@@ -56,7 +57,7 @@ export class ThreeWorld implements ParkRenderer {
   private entryZoom = 1;
   private lastDraw = -Infinity;
 
-  constructor(private world: WorldScene, private onLost: () => void) {
+  private constructor(private world: WorldScene, private onLost: () => void) {
     this.element.className = 'park-view';
     this.element.setAttribute('aria-hidden', 'true');
     this.scene.fog = this.fog;
@@ -80,14 +81,80 @@ export class ThreeWorld implements ParkRenderer {
     this.scene.add(light, this.bounce, this.poolLight);
     this.camera.rotation.x = -PITCH;
     this.entrance = addSubwayEntrance(this.scene, world.npcs.find(n => n.def.prop === 'subway')!.home);
-    addGround(this.scene, this.entrance.opening);
-    addPlantings(this.scene);
-    addBenches(this.scene, world.map.benchSpots);
-    this.trees = addTrees(this.scene, world.npcs.filter(n => n.def.behavior === 'static').map(n => n.home), this.camera);
     this.actors = new Actors(this.scene, world);
     this.overlay = new Overlay(world, this.camera);
     this.element.append(this.renderer.domElement, this.overlay.canvas);
     this.renderer.domElement.addEventListener('webglcontextlost', this.onLost);
+  }
+
+  /** Build offscreen while Phaser keeps drawing Classic. Leave time for input
+   * between batches, especially on small devices with slower canvas uploads. */
+  static async create(world: WorldScene, onLost: () => void, signal: AbortSignal) {
+    const park = new ThreeWorld(world, onLost);
+    // Shader compilation can outlive the request. Release its context even
+    // when the GPU has not signalled completion or the page is hidden.
+    const cancelSetup = () => park.dispose();
+    signal.addEventListener('abort', cancelSetup, { once: true });
+    let deadline = 0;
+    async function checkpoint() {
+      signal.throwIfAborted();
+      if (performance.now() < deadline) return;
+      // A hidden page may never receive another animation frame.
+      await new Promise<void>((resolve, reject) => {
+        const frame = requestAnimationFrame(() => {
+          signal.removeEventListener('abort', cancel);
+          resolve();
+        });
+        function cancel() {
+          cancelAnimationFrame(frame);
+          reject(signal.reason);
+        }
+        signal.addEventListener('abort', cancel, { once: true });
+      });
+      deadline = performance.now() + SETUP_SLICE_MS;
+    }
+    try {
+      await checkpoint();
+      park.resize();
+      await checkpoint();
+      park.buildings = await addBuildings(park.scene, checkpoint);
+      await checkpoint();
+      park.landmarks = addLandmarks(park.scene);
+      await addGround(park.scene, park.entrance.opening, checkpoint);
+      await checkpoint();
+      addPlantings(park.scene);
+      addBenches(park.scene, world.map.benchSpots);
+      await checkpoint();
+      park.trees = addTrees(park.scene, world.npcs.filter(n => n.def.behavior === 'static').map(n => n.home), park.camera);
+      await checkpoint();
+      park.lightPark(world.player.x, world.player.y);
+      park.actors.update(park.lighting.sunLight, park.night);
+      const compiled = park.renderer.compileAsync(park.scene, park.camera);
+      // Upload the sprite sheets and façade textures while the GPU links programs.
+      const textures = new Set<THREE.Texture>();
+      park.scene.traverse(object => {
+        if (!(object instanceof THREE.Mesh || object instanceof THREE.Sprite)) return;
+        const { map, emissiveMap } = object.material;
+        if (map) textures.add(map);
+        if (emissiveMap) textures.add(emissiveMap);
+      });
+      for (const texture of textures) {
+        await checkpoint();
+        park.renderer.initTexture(texture);
+      }
+      await compiled;
+      // The first shadow pass also creates GPU buffers. Run it on the detached
+      // canvas after a Classic frame, then draw the live camera on handover.
+      deadline = 0;
+      await checkpoint();
+      park.draw(null, true);
+      return park;
+    } catch (error) {
+      if (!signal.aborted) park.dispose();
+      throw error;
+    } finally {
+      signal.removeEventListener('abort', cancelSetup);
+    }
   }
 
   private resize() {
@@ -184,6 +251,10 @@ export class ThreeWorld implements ParkRenderer {
   }
 
   render(direction: Direction | null) {
+    this.draw(direction, false);
+  }
+
+  private draw(direction: Direction | null, preparing: boolean) {
     const w = this.world, cam = w.cameras.main;
     const { x, y: z } = w.player;
     if (!w.scale.width || !w.scale.height) return;
@@ -192,18 +263,18 @@ export class ThreeWorld implements ParkRenderer {
     const now = w.time.now;
     if (!w.player.moving && now - this.lastDraw < 31 && !cam.fadeEffect.isRunning
       && this.width === w.scale.width && this.height === w.scale.height) return;
-    this.lastDraw = now;
+    if (!preparing) this.lastDraw = now;
     this.resize();
     // The classic camera is alpha-zero. Advance its existing follow smoothing
     // here so the camera can be switched back mid-walk without a jump.
-    cam.preRender();
+    if (!preparing) cam.preRender();
     const distance = (this.width < this.height ? 58 : 43) * w.defaultZoom() / cam.zoom;
     const followX = THREE.MathUtils.clamp(cam.midPoint.x / S, x - 3, x + 3);
     const followZ = THREE.MathUtils.clamp((cam.midPoint.y + 20) / S, z - 3, z + 3);
     // Looking at a façade is opt-in. Movement always returns to the fixed
     // north-facing play camera before the next frame, with controls unchanged.
     const site = !w.player.moving && !session.busy && !direction?.urgent ? nearbyCampus(x, z) : undefined;
-    const looking = w.hud.campusView(site && campusName(site));
+    const looking = !preparing && w.hud.campusView(site && campusName(site));
     if (looking !== this.exterior) {
       this.exterior = looking;
       this.entryZoom = cam.zoom;
@@ -246,7 +317,7 @@ export class ThreeWorld implements ParkRenderer {
     else this.trees(x, z);
     this.actors.update(this.lighting.sunLight, this.night);
     this.renderer.render(this.scene, this.camera);
-    this.overlay.draw(direction, looking || this.atWindow);
+    if (!preparing) this.overlay.draw(direction, looking || this.atWindow);
   }
 
   openStation(scene: SubwayScene) {

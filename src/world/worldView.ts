@@ -41,6 +41,7 @@ export class WorldViews {
   private closeStation?: () => void;
   private requested: WorldView = 'classic';
   private disposed = false;
+  private pending?: AbortController;
 
   constructor(private world: WorldScene) {
     const sleep = () => { if (this.renderer) this.renderer.element.hidden = true; };
@@ -56,6 +57,7 @@ export class WorldViews {
       window.removeEventListener('pagehide', releasePage);
       world.game.renderer.off('restorewebgl', restore);
       this.disposed = true;
+      this.pending?.abort();
       world.events.off('sleep', sleep);
       world.events.off('wake', wake);
       world.events.off('shutdown', dispose);
@@ -132,20 +134,31 @@ export class WorldViews {
   }
 
   async select(view: WorldView) {
-    if (this.requested === view) return;
+    if (this.disposed || this.requested === view) return;
+    this.pending?.abort();
     this.requested = view;
     if (view === 'perspective' && !this.renderer) {
       // Remember the click even if Vite reloads during the lazy import.
       this.rememberView();
       this.world.hud.setView(view, true);
+      const pending = this.pending = new AbortController();
       try {
         const { ThreeWorld } = await import('./three/ThreeWorld');
-        if (this.disposed || this.requested !== view || this.renderer) return;
-        this.renderer = new ThreeWorld(this.world, () => this.fallback('WebGL context lost'));
-        this.world.game.canvas.parentElement!.append(this.renderer.element);
+        if (pending.signal.aborted) return;
+        const renderer = await ThreeWorld.create(this.world, () => {
+          if (!pending.signal.aborted) this.fallback('WebGL context lost');
+        }, pending.signal);
+        if (pending.signal.aborted) {
+          renderer.dispose();
+          return;
+        }
+        this.renderer = renderer;
+        this.world.game.canvas.parentElement!.append(renderer.element);
       } catch (error) {
-        if (!this.disposed && this.requested === view) this.fallback(error);
+        if (!pending.signal.aborted) this.fallback(error);
         return;
+      } finally {
+        if (this.pending === pending) this.pending = undefined;
       }
     }
     this.showRequested();
@@ -175,6 +188,7 @@ export class WorldViews {
   }
 
   fallback(error: unknown) {
+    this.pending?.abort();
     console.warn('Could not render the 2.5D view', error);
     this.closeStation?.();
     this.renderer?.dispose();
