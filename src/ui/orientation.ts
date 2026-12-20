@@ -13,7 +13,7 @@ const sprite=(name:string,cls='')=>el('img',{className:cls,attrs:{src:'./sprites
 
 // Piano, bowed bass and a soft cup beat share one clock so the player's phrase
 // keeps its rhythm even when the park renderer is busy.
-function music(){
+export function music(){
   let context:AudioContext|undefined;
   function note(index:number,delay=0,bass=false,beat=false){
     if(!save.settings.music || !window.AudioContext)return;

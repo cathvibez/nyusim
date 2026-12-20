@@ -1,6 +1,13 @@
 import { formatMoney } from '../game/money';
 import { languageButton } from './language';
 import { callDue } from '../content/orientation';
+import { painting } from './parkBoards';
+import { spread } from './keepsake';
+import { weekendProof } from './evening';
+import { issue } from './photoDesk';
+import { printDue } from '../content/prints';
+import { printMessage } from './prints';
+import { printArt } from './printArt';
 import { familyCall } from './orientation';
 import { birthday, objects } from '../flight/birthday';
 import { parkTracks } from '../content/parkMusic';
@@ -50,6 +57,10 @@ export function openPhone(apps: PhoneApps) {
       if (next.due !== undefined) w.append(el('small', { text: dueLabel(next) }));
       screen.append(w);
     }
+    if(printDue())screen.append(el('button',{className:'rem-widget',text:'June · Photos',onClick:()=>{
+      close();session.busy=true;apps.music.suspend(true);
+      printMessage(()=>{session.busy=false;apps.music.suspend(false);});
+    }}));
     if(callDue())screen.append(el('button',{className:'rem-widget',text:'妈妈 · Call home',onClick:()=>{
       close();session.busy=true;apps.music.suspend(true);
       familyCall(()=>{session.busy=false;apps.music.suspend(false);});
@@ -110,7 +121,20 @@ export function openPhone(apps: PhoneApps) {
         el('small', { text: got ? p.where : known ? p.hint : 'Somewhere famous. Who’d have a list?' }),
       ]));
     }
+    if (save.park?.art) grid.prepend(el('div',{className:'album-cell got'},[
+      painting(save.park.art), el('small',{text:save.park.exhibit ?? 'Under the oak'}),
+    ]));
     body.append(grid);
+    const story=save.week?.prints;
+    if(story?.edition)body.append(spread(story,story.edition));
+    if(story?.sentTo){
+      if((story.early==='photo' && story.firstChoice!==undefined)||(story.late==='copy' && story.lastChoice!==undefined))
+        body.append(weekendProof(story));
+      body.append(issue(story));
+    }
+    if(save.week?.prints?.photo){
+      body.append(el('h4',{text:'Our first week'}),printArt(save.week.prints.photo));
+    }
     if(save.birthdayPhoto){
       const {object,place}=save.birthdayPhoto;
       const photo=birthday(objects.indexOf(object));

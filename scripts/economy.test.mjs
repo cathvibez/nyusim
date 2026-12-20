@@ -66,3 +66,53 @@ test('Redo Day restores the exact wallet, clock and pass even after repeated cha
     assert.deepEqual(stored.subway.card, original);
   }
 });
+
+test('older issues unlock the planner and a late pickup still leaves a night between scenes', async () => {
+  const {eveningGoal}=await server.ssrLoadModule('/src/content/evening.ts');
+  const issue={route:'share',day:11,photo:'wide',submitted:13,sentTo:'home'};
+  assert.equal(eveningGoal(issue,14),undefined);
+  assert.equal(eveningGoal(issue,15).id,'after-plan');
+  issue.collected=18;
+  assert.equal(eveningGoal(issue,18),undefined);
+  assert.equal(eveningGoal(issue,19).id,'after-plan');
+  Object.assign(issue,{planned:19,early:'photo',late:'home'});
+  assert.equal(eveningGoal(issue,19),undefined);
+  assert.equal(eveningGoal(issue,20).pin,'Bobst');
+  issue.firstChoice=0;
+  assert.equal(eveningGoal(issue,21).pin,'Goddard Hall');
+  issue.lastChoice=0;
+  assert.equal(eveningGoal(issue,21),undefined);
+});
+
+test('Redo Day rolls back both shift payments and keeps the original bookings',async()=>{
+  const {save,snapshotDayStart,redoDay,addMoney}=state;
+  const {bookings}=await server.ssrLoadModule('/src/content/evening.ts');
+  const planned={route:'share',day:11,sentTo:'june',planned:15,early:'photo',late:'copy'};
+  save.day=16;save.money=123.45;save.week={choices:{},prints:{...planned}};
+  snapshotDayStart();
+  for(let i=0;i<2;i++){
+    save.week.prints.firstChoice=1;addMoney(bookings.photo.pay);
+    save.week.prints.lastChoice=0;addMoney(bookings.copy.pay);
+    assert.equal(stored.money,203.45);
+    redoDay();
+    assert.deepEqual(stored.week.prints,planned);
+    assert.equal(stored.money,123.45);
+  }
+});
+
+test('old office waits for completed plans and each new morning, including older saves',async()=>{
+  const {keepsakeGoal}=await server.ssrLoadModule('/src/content/keepsake.ts');
+  const s={planned:15};
+  assert.equal(keepsakeGoal(s,17),undefined);
+  s.lastChoice=0;
+  assert.equal(keepsakeGoal(s,16),undefined);
+  assert.equal(keepsakeGoal(s,17).id,'after-office');
+  s.finishedEvening=19;
+  assert.equal(keepsakeGoal(s,19),undefined);
+  assert.equal(keepsakeGoal(s,20).id,'after-office');
+  Object.assign(s,{memory:'chair',asked:20});
+  assert.equal(keepsakeGoal(s,20),undefined);
+  assert.equal(keepsakeGoal(s,21).id,'after-essay');
+  s.edition='family';
+  assert.equal(keepsakeGoal(s,22),undefined);
+});

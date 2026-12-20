@@ -3,6 +3,7 @@ import type { DayTask } from './days';
 
 export type WeekRecord = {
   choices: Record<number, number>;
+  prints?: import('./prints').PrintStory;
   tune?: number[];
   call?: 'plan' | 'stay' | 'listen';
 };

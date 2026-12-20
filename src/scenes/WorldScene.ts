@@ -1,5 +1,8 @@
 import { textBanner } from '../ui/textBanner';
 import { localizeLabel } from '../ui/language';
+import { parkBark, parkTalk } from '../content/park';
+import { printDue, printGoal } from '../content/prints';
+import { choosePrint, printMessage } from '../ui/prints';
 import { callDue, weekGoal } from '../content/orientation';
 import { familyCall, openMeeting } from '../ui/orientation';
 import Phaser from 'phaser';
@@ -792,7 +795,7 @@ export class WorldScene extends Phaser.Scene {
       n.barkCd -= dt;
       if (!speaking && def.barks && n.barkCd <= 0 && dist < 5 && !session.busy) {
         speaking = true;
-        ch.say(def.barks[Math.floor(Math.random() * def.barks.length)]);
+        ch.say(parkBark(def.id) ?? def.barks[Math.floor(Math.random() * def.barks.length)]);
         n.barkCd = 10 + Math.random() * 12;
       }
       if (session.busy && def.behavior !== 'wander') { ch.moving = false; ch.update(dt); continue; }
@@ -977,7 +980,12 @@ export class WorldScene extends Phaser.Scene {
       this.runModal(familyCall);
       return true;
     }
-    const goal=weekGoal();
+    if(printDue() && this.lastInvite!=='photos'){
+      this.lastInvite='photos';
+      this.runModal(printMessage);
+      return true;
+    }
+    const goal=printGoal()??weekGoal();
     if(!goal?.pin)return false;
     if(!this.nearMeeting(goal.pin)){
       if(this.lastInvite===goal.id)this.lastInvite='';
@@ -985,7 +993,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if(this.lastInvite===goal.id)return false;
     this.lastInvite=goal.id;
-    this.runModal(openMeeting);
+    this.runModal(goal.id.startsWith('after-')?choosePrint:openMeeting);
     return true;
   }
 
@@ -1019,6 +1027,8 @@ export class WorldScene extends Phaser.Scene {
       this.player.moving = false;
       const side = sideByNpc[n.def.id];
       if (daysOn() && side && !(side === 'lunchrush' && lunchRushLocked())) setStoryFlag('met_' + side);
+      if (!this.hooks.raceActive() && !this.hooks.heistActive() &&
+          parkTalk(n.def, this.hooks, open => this.runModal(open))) return;
       n.def.talk(this.hooks);
       return;
     }
@@ -1091,7 +1101,7 @@ export class WorldScene extends Phaser.Scene {
     if (session.busy || this.overview) return null;
     const goal = nextGoal();
     if (goal) {
-      if(goal.id.startsWith('week-') && goal.pin)return this.meetingPoint(goal.pin)??null;
+      if((goal.id.startsWith('week-')||goal.id.startsWith('after-')) && goal.pin)return this.meetingPoint(goal.pin)??null;
       const a = (this.anchorCache ??= this.anchors());
       switch (goal.id) {
         case 'nyu_id': return a.idDesk;
@@ -1221,6 +1231,9 @@ export class WorldScene extends Phaser.Scene {
 
   /** Open the map centered on one destination, with its pin pulsing (e.g. "Show me" the station). */
   showOnMap(label: string) {
+    if(!session.busy && label===printGoal()?.pin && this.nearMeeting(label)){
+      this.runModal(choosePrint);return;
+    }
     if(!session.busy && label===weekGoal()?.pin && this.nearMeeting(label)){
       this.runModal(openMeeting);return;
     }
