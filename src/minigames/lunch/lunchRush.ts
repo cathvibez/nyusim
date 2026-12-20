@@ -738,6 +738,9 @@ export function openLunchRush(onDone: () => void) {
       el('div', { html: `${pointer('serve')}${livePlatterSvg(ticket, picked)}` }),
       el('div', { className: `lr-serve-strip${picked && cookingActive ? ' ready' : ''}`, text: trayLabel }),
     ]);
+    platter.dataset.item = picked ? ticket.item : '';
+    platter.dataset.white = String(ticket.white);
+    platter.dataset.hot = String(ticket.hot);
     if (picked && cookingActive) {
       platter.append(el('button', {
         className: 'lr-trash',

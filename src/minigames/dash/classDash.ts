@@ -31,7 +31,7 @@ const GAME_PER_REAL = 3; // game seconds per real second (independent arcade tim
 const PX = 6; // pixels per unit on screen
 
 type ObKind = 'tourist' | 'tiktok' | 'pigeons' | 'bike' | 'steam' | 'coffee' | 'halal';
-interface Ob { kind: ObKind; tourist?: 'dad' | 'mom'; d: number; lane: number; x?: number; vx?: number; hit?: boolean; t?: number }
+export interface Ob { kind: ObKind; tourist?: 'dad' | 'mom'; d: number; lane: number; x?: number; vx?: number; hit?: boolean; t?: number }
 
 const SPRITES = {
   player: 'sprites/player_walk_2x.png',
@@ -48,7 +48,7 @@ const SPRITES = {
   puff: 'sprites/fx_speed_puff.png',
   cart: 'sprites/prop_halal_cart.png',
 };
-type SpriteKey = keyof typeof SPRITES;
+export type SpriteKey = keyof typeof SPRITES;
 let cache: Record<SpriteKey, HTMLImageElement> | null = null;
 function loadSprites(): Promise<Record<SpriteKey, HTMLImageElement>> {
   if (cache) return Promise.resolve(cache);
@@ -192,7 +192,17 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
     const pathL = W * 0.18, pathR = W * 0.82;
     const laneXpx = (l: number) => pathL + ((l + 0.5) / 3) * (pathR - pathL);
     const playerY = H * 0.8;
-    const yOf = (d: number) => playerY - (d - dist) * PX;
+    const depth = !!card.closest('.diorama');
+    const street = depth ? await import('../../world/three/DashStreet')
+      .then(({dashStreet}) => closed ? undefined : dashStreet(canvas.parentElement!, img, course, TRACK, localize(route.to)))
+      .catch(() => undefined) : undefined;
+    if (closed) return;
+    if (street) disposers.push(street.dispose);
+    const perspective = depth ? .61 : 0;
+    const yOf = (d: number) => {
+      const ahead = (d - dist) * PX;
+      return playerY - ahead / (1 + Math.max(0, ahead) * perspective / playerY);
+    };
 
     const say = (text: string, kind: 'bad' | 'good' = 'bad') => {
       toastEl.textContent = text;
@@ -243,55 +253,107 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
         if (o.kind === 'steam') { stumble = 0.6; gameSec += 4; say('♨️ ConEd steam to the face. −4s'); }
       }
 
-      draw(now);
+      const col = stumble > 0 ? 0 : Math.floor(animT / (keys.sprint ? .055 : .075)) % 8;
+      if (!street?.draw(dist, laneX, col, boost > 0, now)) draw(now);
       hudTime.textContent = `⏱ ${fmtLeft(timeLeft())}`;
       hudTime.classList.toggle('urgent', timeLeft() < 25);
       hudDist.textContent = `${route.short} ${Math.max(0, Math.round((TRACK - dist) / 10) * 10)}m`;
       stamFill.style.width = `${stamina * 100}%`;
       stamFill.classList.toggle('boost', boost > 0);
 
-      if (dist >= TRACK) { running = false; setTimeout(() => void gauntlet(hits), 350); return; }
+      if (dist >= TRACK) {
+        running = false;
+        const timer = window.setTimeout(() => { street?.dispose(); void gauntlet(hits); }, 350);
+        disposers.push(() => clearTimeout(timer));
+        return;
+      }
       raf = requestAnimationFrame(frame);
     };
 
     const draw = (now: number) => {
       const silver = route.short === 'Silver', stern = ['KMC','Tisch'].includes(route.short);
       const brick = route.short === 'Bobst' ? '#9f4938' : silver ? '#d7bb91' : stern ? '#687780' : '#ad6351';
-      // grass + path
-      c.fillStyle = '#9ccc7a';
-      c.fillRect(0, 0, W, H);
-      c.fillStyle = '#f3e9d2';
-      c.fillRect(pathL - 8, 0, pathR - pathL + 16, H);
-      c.fillStyle = 'rgba(0,0,0,0.05)';
-      for (let i = 0; i < 3; i++) {
-        const off = (dist * PX) % 60;
-        for (let y = -60 + off; y < H; y += 60) c.fillRect(pathL + ((i + 1) / 3) * (pathR - pathL) - 1, y, 2, 26);
-      }
-      // paving speckle
-      c.fillStyle = 'rgba(120,100,70,0.08)';
-      for (let i = 0; i < 30; i++) {
-        const y = ((i * 97 + dist * PX) % (H + 40)) - 20;
-        c.fillRect(pathL + ((i * 53) % (pathR - pathL)), y, 4, 3);
+      // Project the ground around the runner. At the collision line scale is 1.
+      const size = (y: number) => 1 + perspective * (y / playerY - 1);
+      const screenX = (x: number, y: number) => W / 2 + (x - W / 2) * size(y);
+      const strip = (x: number, right: number, y: number, bottom: number, color: string) => {
+        c.fillStyle = color;
+        c.beginPath();
+        c.moveTo(screenX(x, y), y);
+        c.lineTo(screenX(right, y), y);
+        c.lineTo(screenX(right, bottom), bottom);
+        c.lineTo(screenX(x, bottom), bottom);
+        c.fill();
+      };
+      const stand = (x: number, y: number) => {
+        c.save();
+        c.translate(screenX(x, y), y);
+        c.scale(size(y), size(y));
+        c.translate(-x, -y);
+      };
+      if (!depth) {
+        // grass + path
+        c.fillStyle = '#9ccc7a';
+        c.fillRect(0, 0, W, H);
+        c.fillStyle = '#f3e9d2';
+        c.fillRect(pathL - 8, 0, pathR - pathL + 16, H);
+        c.fillStyle = 'rgba(0,0,0,0.05)';
+        for (let i = 0; i < 3; i++) {
+          const off = (dist * PX) % 60;
+          for (let y = -60 + off; y < H; y += 60) c.fillRect(pathL + ((i + 1) / 3) * (pathR - pathL) - 1, y, 2, 26);
+        }
+        // paving speckle
+        c.fillStyle = 'rgba(120,100,70,0.08)';
+        for (let i = 0; i < 30; i++) {
+          const y = ((i * 97 + dist * PX) % (H + 40)) - 20;
+          c.fillRect(pathL + ((i * 53) % (pathR - pathL)), y, 4, 3);
+        }
+      } else {
+        const lawn = c.createLinearGradient(0, 0, 0, H);
+        lawn.addColorStop(0, '#efd996');
+        lawn.addColorStop(.34, '#b5c371');
+        lawn.addColorStop(1, '#75934f');
+        c.fillStyle = lawn;
+        c.fillRect(0, 0, W, H);
+        strip(pathL - 13, pathR + 15, 0, H, '#72634e');
+        strip(pathL - 11, pathR + 10, 0, H, '#ffefc8');
+        strip(pathL - 6, pathR + 6, 0, H, '#e5cda6');
+        for (let i = 1; i < 3; i++) {
+          const x = pathL + i * (pathR - pathL) / 3;
+          strip(x - 1, x + 1, 0, H, '#b998765e');
+        }
+        for (let d = Math.floor(dist / 10) * 10 - Math.ceil(H / PX / 10) * 10; d < dist + 3 * H / PX; d += 10) {
+          const y = yOf(d);
+          if (y < 0 || y > H) continue;
+          strip(pathL - 6, pathR + 6, y, y + size(y) * 2, '#b9987688');
+          strip(pathL - 6, pathR + 6, y + size(y) * 2, y + size(y) * 4, '#fff0c088');
+        }
       }
       // Cross streets, curb ramps, and scaffold walkways.
       for (let block = 0; block < 7; block++) {
         const y = yOf(54 + 150 * block);
         if (y < -110 || y > H + 100) continue;
-        c.fillStyle = '#656071'; c.fillRect(0,y,W,76);
-        c.fillStyle = '#aaa198'; c.fillRect(0,y-6,W,6); c.fillRect(0,y+76,W,6);
-        c.fillStyle = '#ffefca';
-        for (let j=0;j<6;j++) c.fillRect(pathL+4,y+5+12*j,pathR-pathL-8,6);
+        const bottom = yOf(54 + 150 * block - 76 / PX);
+        const step = (bottom - y) / 76;
+        c.fillStyle = '#aaa198'; c.fillRect(0,y-6*step,W,88*step);
+        c.fillStyle = '#656071'; c.fillRect(0,y,W,76*step);
+        for (let j=0;j<6;j++) strip(pathL+4,pathR-4,y+(5+12*j)*step,y+(11+12*j)*step,'#ffefca');
+        c.fillStyle = '#edb554';
+        c.fillRect(0,y+36*step,screenX(pathL-8,y+36*step),4*step);
+        c.fillRect(screenX(pathR+8,y+36*step),y+36*step,W,4*step);
         for (const x of [0,pathR+8]) {
-          c.fillStyle = '#edb554'; c.fillRect(x,y+36,pathL-8,4);
+          stand(x+21,y);
           c.fillStyle = '#354441'; c.fillRect(x+21,y-62,5,62);
           c.fillStyle = '#25715d'; c.fillRect(x,y-58,pathL-8,19);
           c.fillStyle = '#fff'; c.font = 'bold 10px system-ui'; c.textAlign='center';
           c.fillText(localize(silver ? 'WSP E' : stern ? 'W 4 ST' : 'WSP S'),x+(pathL-8)/2,y-45);
+          c.restore();
         }
       }
       // finish: the building
       const fy = yOf(TRACK);
-      if (fy > -200) {
+      if (fy > (depth ? 0 : -200)) {
+        stand(W/2,fy);
         c.fillStyle = brick; c.fillRect(0,fy-200,W,200);
         for (let x=5; x<W; x+=32) {
           c.fillStyle = silver ? '#f6dcb4' : '#422e41'; c.fillRect(x,fy-200,5,200);
@@ -307,6 +369,7 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
         c.fillStyle = '#57068c'; c.fillRect(0,fy-76,W,30);
         c.fillStyle = '#fff'; c.font = 'bold 15px system-ui'; c.textAlign = 'center';
         c.fillText(localize(route.to), W / 2, fy-55, W-20);
+        c.restore();
       }
       // side trees (behind)
       const drawImg = (im: HTMLImageElement, x: number, y: number, scale: number, flip = false, alpha = 1) => {
@@ -321,17 +384,28 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
       for (let d = 27; d < TRACK - 40; d+=150) {
         const y = yOf(d);
         if (y < -50 || y > H + 200) continue;
+        stand(pathL/2, y);
         drawImg(img.cart, pathL/2, y, pathL / img.cart.width);
+        c.restore();
+        stand(W-pathL/2, y);
         c.fillStyle = '#284b47'; c.fillRect(pathR+9, y-126, pathL-9, 125);
         c.fillStyle = '#f0bf60';
         for (let i=0;i<4;i++) c.fillRect(pathR+12,y-120+i*31,pathL-15,3);
         drawImg(stern ? img.coffee : img.bike, W-pathL/2, y-12, 0.75);
+        c.restore();
       }
       for (const t of scenery) {
         if (t.d % 150 < 80 || t.d > TRACK-25) continue;
         const y = yOf(t.d) + 40;
         if (y < -20 || y > H + 160) continue;
-        drawImg(img[t.kind], t.side < 0 ? pathL - 40 : pathR + 40, y, 1.5 * t.s, t.side > 0);
+        const x = t.side < 0 ? pathL - 40 : pathR + 40;
+        stand(x, y);
+        if (depth) {
+          c.fillStyle = '#44304b30';
+          c.beginPath(); c.ellipse(x+24, y, 56, 11, .17, 0, Math.PI*2); c.fill();
+        }
+        drawImg(img[t.kind], x, y, 1.5 * t.s, t.side > 0);
+        c.restore();
       }
       // obstacles, back to front
       const vis = course.filter((o) => { const y = yOf(o.d); return y > -60 && y < H + 60; }).sort((a, b) => a.d > b.d ? -1 : 1);
@@ -340,6 +414,11 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
         const x = laneXpx(o.kind === 'bike' ? o.x! : o.lane);
         const gone = o.hit && (o.kind === 'coffee' || o.kind === 'halal');
         if (gone) continue;
+        stand(x,y);
+        if (depth) {
+          c.fillStyle = '#43324642';
+          c.beginPath(); c.ellipse(x+5,y,18,5,.12,0,Math.PI*2); c.fill();
+        }
         const age = o.hit && o.t ? (now - o.t) / 400 : 0;
         if (o.kind === 'tourist') {
           const tourist = img[o.tourist ?? 'dad'];
@@ -376,6 +455,7 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
           c.fill();
           drawImg(img[o.kind], x, y + bob - 2, o.kind === 'coffee' ? 0.75 : 0.6);
         }
+        c.restore();
       }
       // player (north-facing row of the walk sheet)
       const px = laneXpx(laneX);
@@ -395,6 +475,8 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
   let lanePress: ((dir: -1 | 1) => void) | null = null;
 
   // ---------------------------------------------------------------- door gauntlet
+  const lobby = (phase: string) => card.closest('.diorama')
+    ? [el('div', { className: 'dash-lobby ' + phase })] : [];
   const gauntlet = async (hits: number) => {
     if (route.gate !== 'none') await idTap();
     if (!closed && route.floor > 0) await goUp();
@@ -419,6 +501,7 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
     card.replaceChildren(
       el('h2', { text: reggie ? '🛡️ "ID, please."' : '🚧 Bobst turnstile' }),
       el('p', { className: 'fine', text: `${clockNow()} · ${leftLabel()}` }),
+      ...lobby('gate'),
       el('div', { className: 'tap-track' }, [green, needle]),
       msg, btn,
     );
@@ -460,6 +543,7 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
     const tip = save.flags.stairsTip && route.gate === 'reggie';
     card.replaceChildren(
       el('h2', { text: `Floor ${route.floor}.` }),
+      ...lobby('bank'),
       el('p', { text: `${clockNow()} · ${leftLabel()}. The elevator bank is PACKED.${tip ? ' (Reggie said: stairs.)' : ''}` }),
       el('div', { className: 'btn-row' }, [
         el('button', { text: '🛗 Wait for the elevator (gamble)', onClick: () => elevator(resolve) }),
@@ -472,7 +556,7 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
     const wait = Math.round((route.gate === 'reggie' ? rand(8, 110) : rand(8, 60)) + route.floor * 3);
     const disp = el('div', { className: 'elevator-display', text: 'L' });
     const msg = el('p', { text: pick(['Someone pressed every floor.', 'A guy is holding the door for his friend who is "right there".', 'It\'s going DOWN. Why is it going down.']) });
-    card.replaceChildren(el('h2', { text: '🛗 Elevator' }), disp, msg);
+    card.replaceChildren(el('h2', { text: '🛗 Elevator' }), ...lobby('bank'), disp, msg);
     let t = 0;
     const iv = setInterval(() => {
       t += 3;
@@ -490,7 +574,7 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
     const bar = el('div', { className: 'qte-fill' });
     const label = el('div', { className: 'qte-label', text: `Floor 0 / ${route.floor}` });
     const btn = el('button', { className: 'qte-btn', text: isTouch() ? 'CLIMB! (tap fast)' : 'CLIMB! (mash Space)' });
-    card.replaceChildren(el('h2', { text: '🪜 Stairs' }), el('div', { className: 'qte-bar' }, [bar]), label, btn);
+    card.replaceChildren(el('h2', { text: '🪜 Stairs' }), ...lobby('stairs'), el('div', { className: 'qte-bar' }, [bar]), label, btn);
     const started = performance.now();
     const step = () => {
       n++;

@@ -1,3 +1,4 @@
+import { gameWorld } from './gameWorld';
 import { advanceMinutes, currentDay, persist, save } from '../game/state';
 import { el } from './dom';
 import './parkBoards.css';
@@ -189,4 +190,5 @@ export function parkBoard(kind:Board,done:()=>void) {
   }
   document.body.append(dialog);
   dialog.showModal();
+  gameWorld(dialog);
 }

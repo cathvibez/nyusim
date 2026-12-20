@@ -1,3 +1,4 @@
+import { gameWorld } from './gameWorld';
 import { deskObjects, essayFee, officeMessage, type Keepsake } from '../content/keepsake';
 import type { PrintStory } from '../content/prints';
 import { birthday, objects } from '../flight/birthday';
@@ -77,4 +78,5 @@ export function openKeepsake(story:PrintStory,done:()=>void){
     preview('family');
   }
   scene.showModal();
+  gameWorld(scene);
 }

@@ -1,3 +1,6 @@
+import { gameWorld } from './gameWorld';
+import { currentDay } from '../game/state';
+
 // Minimal DOM helpers for the HTML overlay UI.
 
 export const uiRoot = document.getElementById('ui')!;
@@ -44,14 +47,19 @@ export interface QuitOpts {
 export function modal(className: string, onClose?: () => void, quit?: QuitOpts) {
   const backdrop = el('div', { className: `modal-backdrop ${className}` });
   const card = el('div', { className: 'modal-card' });
+  if (currentDay() >= 2 && backdrop.matches('.chess,.dash,.jazz,.piano-class,.lookalike,.lunch,.whisper,.subway')) {
+    backdrop.classList.add('diorama');
+  }
   backdrop.append(card);
   uiRoot.append(backdrop);
+  const stopWorld = backdrop.classList.contains('diorama') ? gameWorld(card) : undefined;
   requestAnimationFrame(() => backdrop.classList.add('in'));
   let closed = false;
   let detachQuit = () => {};
   const close = () => {
     if (closed) return;
     closed = true;
+    stopWorld?.();
     detachQuit();
     backdrop.classList.remove('in');
     setTimeout(() => backdrop.remove(), 200);

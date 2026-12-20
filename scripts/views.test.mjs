@@ -1400,3 +1400,36 @@ test('Chinese covers the city map, concert prompts and opening flight', async t 
   await page.clock.fastForward(14500);
   assert.match(await flight.locator('figcaption').innerText(), /旅客|纽约|机场/);
 });
+
+test('park games gain depth on Day 2 and projected chess squares still accept taps', async t => {
+  const page = await newPage(t, { viewport: { width: 375, height: 667 }, hasTouch: true });
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page);
+  for (const day of [1, 2]) {
+    await page.evaluate(day => {
+      const world = window.__game.scene.keys.world;
+      world.saveData.day = day;
+      world.hooks.openChess('teddy', 'practice');
+    }, day);
+    const board = page.locator('.chess .board');
+    const surface = board.locator('canvas.game-world');
+    if (day === 2) {
+      await surface.waitFor();
+      assert.ok(await surface.evaluate(c => !!c.getContext('webgl2') && c.width >= c.clientWidth));
+    } else assert.equal(await surface.count(), 0);
+    const squares = board.locator('.sq');
+    await squares.nth(52).tap();
+    assert.ok(await squares.nth(36).evaluate(e => e.classList.contains('dot')));
+    await squares.nth(36).tap();
+    assert.ok(await squares.nth(36).evaluate(e => e.classList.contains('w')));
+    if (day === 2) {
+      await surface.evaluate(c => c.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+      await surface.waitFor({ state: 'detached' });
+      assert.equal(await squares.nth(36).evaluate(e => getComputedStyle(e).opacity), '1');
+    }
+    await page.getByText('Resign', { exact: true }).tap();
+    await page.getByText('Leave table').tap();
+    await board.waitFor({ state: 'detached' });
+  }
+});

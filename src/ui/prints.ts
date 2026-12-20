@@ -1,3 +1,4 @@
+import { gameWorld } from './gameWorld';
 import { openKeepsake } from './keepsake';
 import { printArt } from './printArt';
 import { openEvening } from './evening';
@@ -75,4 +76,5 @@ export function choosePrint(done:()=>void){
     shots.append(shot);
   }
   document.body.append(scene);scene.showModal();
+  gameWorld(scene);
 }

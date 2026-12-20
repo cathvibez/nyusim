@@ -1,3 +1,4 @@
+import { gameWorld } from './gameWorld';
 import { bookings, invitations, nextBooking, type Booking, type Early, type Late } from '../content/evening';
 import type { PrintStory } from '../content/prints';
 import { birthday, objects } from '../flight/birthday';
@@ -142,4 +143,5 @@ export function openEvening(story:PrintStory,done:()=>void){
   const next=nextBooking(story);
   if(!story.planned)plan();else if(next)visit(next);else{scene.remove();done();return;}
   scene.showModal();
+  gameWorld(scene);
 }

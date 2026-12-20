@@ -1,3 +1,4 @@
+import { gameWorld } from './gameWorld';
 import { meeting, record } from '../content/orientation';
 import { birthday, objects } from '../flight/birthday';
 import { hasNumber, saveNumber } from '../game/contacts';
@@ -158,6 +159,7 @@ export function openMeeting(done:()=>void){
     complete(i);
   }));
   scene.showModal();
+  gameWorld(scene);
   controls.querySelector('button')?.focus({preventScroll:true});
 }
 

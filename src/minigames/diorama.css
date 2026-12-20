@@ -1,0 +1,264 @@
+/* Fixed-angle playfields after the first morning. Leave the HUD in screen space. */
+.diorama.chess .board {
+  transform: perspective(1050px) rotateX(24deg);
+  transform-origin: 50% 86%;
+  margin-top: -5%;
+  margin-bottom: 16px;
+  border: 6px solid #70412f;
+  box-shadow: 0 -3px #ffda92, 0 3px #cd8650, 0 10px #593634, 0 13px #2e2a3a, 6px 19px 10px #39293f45;
+  container-type: inline-size;
+}
+.diorama.chess .sq.light:not(.sel,.check) { background-color: #ffdfaa }
+.diorama.chess .sq.dark:not(.sel,.check) { background-color: #ac6d50 }
+.diorama.chess :is(.sq, .chess-fly) {
+  font-size: 10cqw;
+  background-image: linear-gradient(135deg,#fff1b52b,transparent 60%,#51262c19);
+}
+.diorama.chess :is(.sq.w,.chess-fly.white) {
+  color: #fff7dc;
+  -webkit-text-stroke: 1px #443248;
+  text-shadow: 0 2px #ce9666, 0 4px #473040, 4px 6px 3px #48273c80;
+}
+.diorama.chess :is(.sq.b,.chess-fly:not(.white)) {
+  color: #413750;
+  text-shadow: -1px -1px #9983a1, 0 3px #1e162e, 4px 6px 3px #48273c80;
+}
+.diorama.chess .chess-fly { background: none }
+
+/* Three work surfaces share a vanishing point at the back of the cart. */
+.diorama .lr-steel-counter {
+  perspective: 900px;
+  perspective-origin: 50% 75%;
+  background: linear-gradient(117deg,#fff9e8,#b4bfd1 28%,#f0f3fc 46%,#92a0b5);
+  box-shadow: inset 0 3px white,0 5px #748498,0 8px var(--ink),3px 12px 7px #39293f45;
+  margin-bottom: 10px;
+}
+.diorama .lr-steam-table {
+  transform: rotateX(22deg);
+  transform-origin: bottom;
+  box-shadow: inset 2px 6px 6px #293249aa,0 3px #e4ecf4,0 6px #58657a;
+}
+.diorama .lr-pan-svg { filter: drop-shadow(0 3px #526071) drop-shadow(3px 3px 2px #24193355) }
+.diorama .lr-tray-svg { transform: perspective(420px) rotateX(18deg); filter: drop-shadow(0 4px #768095) drop-shadow(4px 6px 3px #39293f55) }
+.diorama .lr-bottle-shelf { background: linear-gradient(transparent 64%,#78869b 64%,#dbe6f0 70%,#a7b3c4 90%,#57667b 90%) }
+.diorama :is(.lr-bottle-svg,.lr-ice-item svg) { filter: drop-shadow(5px 4px 2px #34263555) }
+.diorama .lr-ice-chest { box-shadow: inset 0 8px 8px #24375b80,inset 0 -7px #74b3d4,0 4px #385069 }
+.diorama .lr-till-slots { transform: perspective(600px) rotateX(14deg); box-shadow: 0 4px #30263e }
+
+/* A wooden stage, with the portraits standing on separate feet. */
+.diorama .la-lineup {
+  position: relative;
+  isolation: isolate;
+  padding: 8px 3px 16px;
+  perspective: 750px;
+  background: linear-gradient(#493259,#bd6970 68%,#784332 68%);
+  border-radius: 14px;
+}
+.diorama .la-lineup::before, .square-show .square-art::before {
+  content: '';
+  position: absolute;
+  inset: 62% 0 0;
+  z-index: -1;
+  background: repeating-linear-gradient(90deg,#69423577 0 2px,transparent 2px 42px),
+    repeating-linear-gradient(#f1b875 0 3px,#c48251 3px 18px,#90533c 18px 20px);
+  transform: perspective(220px) rotateX(40deg);
+  transform-origin: bottom;
+  box-shadow: 0 5px #784332,0 8px var(--ink);
+  pointer-events: none;
+}
+.diorama .la-contestant {
+  min-width: 0;
+  transform-origin: bottom;
+  background: #fff4d9;
+  box-shadow: 0 4px #c58656,0 7px var(--ink),5px 10px 5px #35203e77;
+}
+.diorama .la-contestant:not(.chosen,.revealed,.real,.wrong):nth-child(-n+2) { rotate: y 12deg }
+.diorama .la-contestant:not(.chosen,.revealed,.real,.wrong):nth-child(n+4) { rotate: y -12deg }
+.diorama .la-contestant.chosen { translate: 0 -3px 14px; outline: 3px solid #ffcf55 }
+.diorama .la-poster { transform: perspective(650px) rotateX(-7deg); box-shadow: 0 5px #66415c,5px 10px 6px #39293f55 }
+
+/* The note canvas pivots on the strike line to keep its keys aligned. */
+.diorama .bo-stage { background: linear-gradient(#8e5258,#321e39 65%) }
+.diorama .bo-fall {
+  transform-origin: bottom;
+  transform: perspective(540px) rotateX(31deg) scaleY(1.65);
+  background: linear-gradient(#70477a,#241e33);
+  box-shadow: 0 0 0 5px #db9958,0 0 0 10px #442736;
+}
+.diorama .bo-piano, .square-show .show-keys { transform: perspective(850px) rotateX(12deg); transform-origin: bottom; padding-bottom: 8px }
+.diorama .bo-playing .bo-piano { transform: none }
+.diorama .bo-key.white, .square-show .show-keys button {
+  box-shadow: inset 0 9px 10px #41243b21,0 6px #d2b28d,0 9px var(--ink);
+}
+.diorama .bo-key.black { box-shadow: inset 0 -5px #534661,0 6px #191323,4px 9px 4px #29163466 }
+.diorama .bo-key.down, .square-show .show-keys button:active { translate: 0 3px; box-shadow: 0 2px #372444 }
+.diorama .jz-stage:not(.encore) .bandstand { background: radial-gradient(ellipse at 40% 0,#ffefac88,transparent 55%),linear-gradient(#563259,#bf747a 80%,#e9ab67 80%,#7f4549 94%,#392639 94%) }
+.diorama .bandstand img { filter: drop-shadow(5px 4px 1px #23163388) }
+.square-show .ensemble, .square-show .show-prop { filter: drop-shadow(6px 5px 1px #45294166) }
+.square-show .square-art::before { inset: 68% 0 3%; transform: perspective(300px) rotateX(46deg) }
+
+/* A receding path and ground shadows under the throw and its moving target. */
+.diorama .sq-grove { isolation: isolate }
+.sq-park { position: absolute; inset: 0; z-index: -2; pointer-events: none }
+.sq-park img { position: absolute; width: 24%; left: 38%; bottom: 67%; filter: drop-shadow(4px 3px #41354955) }
+.sq-park::after {
+  content: '';
+  position: absolute;
+  inset: 54% -24% -25%;
+  transform: perspective(320px) rotateX(56deg);
+  transform-origin: top;
+  background: linear-gradient(120deg,#fff7c766,transparent 60%,#69443455),
+    repeating-linear-gradient(90deg,#97684e55 0 2px,transparent 2px 55px),
+    repeating-linear-gradient(#b78056 0 2px,#e8c28e 2px 32px);
+  border-top: 6px solid #aa8058;
+}
+.sq-shadow { position: absolute; translate: -42% -50%; width: 17%; height: 3%; border-radius: 50%; background: #45324c55; pointer-events: none; z-index: -1 }
+.sq-shadow.nut { width: 8%; height: 2% }
+.sq-grove:has(.flee) .sq-shadow, .sq-grove:has(.sq-peanut[hidden]) .nut { visibility: hidden }
+.sq-grove.flying .sq-shadow:not(.nut) { transition: left .3s, top .5s }
+
+/* Recessed station displays and projecting fare controls. */
+.diorama .mvm, .diorama .sub-board {
+  transform: perspective(950px) rotateX(6deg);
+  border: 4px solid #566172;
+  box-shadow: inset 0 3px 6px #0009,0 6px #34384b,0 9px #17182a,4px 13px 6px #39293f45;
+  margin-bottom: 16px;
+}
+.diorama :is(.mvm-btn,.sub-line-btn,.travel-opt) { box-shadow: inset 0 2px #fff6,0 4px #48536a,2px 6px 3px #24193355 }
+.diorama :is(.mvm-btn,.sub-line-btn,.travel-opt):active { translate: 0 3px; box-shadow: 0 1px #48536a }
+
+.diorama .pol-frame {
+  transform: perspective(700px) rotateX(7deg);
+  border-color: #3c3044;
+  box-shadow: 0 -3px #827789,0 6px #211a29,5px 10px 8px #38243b55;
+}
+.diorama .polaroid.big { transform: perspective(600px) rotateX(12deg) rotateZ(-5deg); box-shadow: 0 3px #b8a68e,5px 9px 6px #38243b55 }
+.desk-strip::before {
+  content: '';
+  position: absolute;
+  inset: 73% -8% -35%;
+  transform: perspective(250px) rotateX(56deg);
+  transform-origin: top;
+  background: repeating-linear-gradient(90deg,#85443444 0 2px,transparent 2px 3%),
+    repeating-linear-gradient(#ffdaa5 0 2px,#e3a77d 2px 12%,#bd8367 12% 14%);
+}
+
+/* Later assignments share the same tabletop angle. */
+.square-show .print-pair, .square-show .evening-pad { perspective: 800px }
+.square-show .print-pair {
+  background: repeating-linear-gradient(#895338 0 2px,#a46a47 2px 34px,#b67d56 34px 36px);
+}
+.square-show .print-pair button, .square-show .evening-pad .booking {
+  rotate: x 14deg;
+  box-shadow: 0 3px #c49e78,4px 7px 4px #42223d55;
+}
+.square-show :is(.print-pair button,.evening-pad .booking)[aria-pressed=true] {
+  rotate: x 2deg;
+  translate: 0 -2px 16px;
+  box-shadow: 0 3px #70516a,6px 10px 6px #42223d66;
+}
+.square-show .old-office::after {
+  transform: perspective(580px) rotateX(12deg);
+  transform-origin: bottom;
+  box-shadow: 0 5px #4b2b42,4px 9px 4px #48243f66;
+}
+.square-show .old-office canvas { filter: drop-shadow(4px 5px 1px #48243d66) }
+.square-show .office-box { transform: perspective(440px) rotateY(16deg); box-shadow: inset 0 5px #f1b06d,5px 2px #845239,9px 6px #522b3744 }
+
+/* Day 19. Keep the painting plane square to the pointer, with the paint
+   wells on a shelf in front of the frame. */
+.park-study .park-work .park-paint {
+  box-shadow: 0 0 0 3px #523243,0 0 0 7px #d99a58,0 5px 0 7px #794534,5px 13px 8px 5px #4d294233;
+}
+.park-study .park-palette {
+  transform: perspective(540px) rotateX(23deg);
+  padding: 10px 4%;
+  margin: 22px 0 12px;
+  border-radius: 25% 13% 20% 12% / 45%;
+  background: linear-gradient(135deg,#ffe0a0,#cf844a);
+  border: 3px solid #4c3241;
+  box-shadow: 0 5px #815039,0 8px #382940,5px 12px 6px #35253a44;
+}
+.park-study .park-palette button {
+  border-radius: 50%;
+  border: 2px solid #382940;
+  box-shadow: inset 3px 5px #29152d55,inset -2px -3px #ffefba55,0 2px #ffde98;
+}
+.park-study .park-palette button::before {
+  content: '';
+  display: block;
+  width: 24%;
+  height: 14%;
+  margin: -23% 0 0 20%;
+  background: #fff9;
+  border-radius: 50%;
+  rotate: -32deg;
+}
+.park-study .park-work :is(.park-tray,.park-list) {
+  transform: perspective(640px) rotateX(16deg);
+  transform-origin: bottom;
+}
+.park-study .park-work :is(.park-chess,.park-list) {
+  box-shadow: 0 4px #ce8c54,0 9px #644036,0 11px #38293f,5px 16px 7px #37253e44;
+}
+.park-study .park-route { box-shadow: inset 2px 4px 6px #21152c99,0 4px #241a31 }
+.park-study .park-route b { text-shadow: 0 2px #bc7a55,3px 5px #30223e }
+.park-study .park-claim { box-shadow: 0 2px #efd49a,0 4px #664033; margin: .6em 0 }
+.park-study .park-claim b { box-shadow: inset 0 -3px #c4bccf,2px 3px #49395166 }
+
+/* WebGL is mounted only after the playfield has a measurable layout. */
+.modeled { position: relative; isolation: isolate }
+.modeled > .game-world {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  z-index: -1; border-radius: inherit; display: block;
+}
+.diorama.chess .board.modeled { transform: none; margin-top: 4px; aspect-ratio: 1.13; }
+.diorama.chess .board.modeled .sq { aspect-ratio: auto; width:100%; height:100%; opacity:0 }
+.diorama.chess .board.modeled .sq:focus-visible { opacity:1; color:transparent; text-shadow:none; background:transparent!important; outline:3px solid #4baaea; outline-offset:-4px }
+.diorama.chess .board.modeled .chess-fly { display:none }
+.diorama .modeled.lr-steel-counter { perspective:none; overflow:visible }
+.diorama .modeled :is(.lr-steam-table,.lr-bottle-shelf,.lr-ice-chest,.lr-platter-mat) {
+  transform:none; background:transparent; border-color:transparent; box-shadow:none;
+}
+.diorama .modeled :is(.lr-pan-svg,.lr-bottle-svg,.lr-ice-cubes,.lr-ice-item svg) { opacity:0 }
+.diorama .modeled .lr-bottle-lbl { background:#fff4d9e6; border-radius:4px; padding:1px 4px }
+.diorama .modeled .lr-serve-strip:not(.ready) { background:#fff5de }
+.modeled.sq-grove .sq-park,.modeled.square-art :is(.tree-left,.tree-right,.venue),
+.modeled.square-art::before,.modeled.la-lineup::before,.modeled.la-stage>img,
+.modeled.desk-shot .desk-strip,.modeled.pol-frame svg,.modeled.jz-stage .bandstand,
+.modeled.desk-stage :is(.desk-wall,.desk-top),.modeled.old-office::before,.modeled.old-office::after,
+.modeled.old-office .office-box { visibility:hidden }
+.modeled.sq-grove .sq-shadow { z-index:0 }
+.modeled.sq-grove i { z-index:1; pointer-events:none }
+.modeled.sq-grove :is(.sq-critter,.sq-peanut) { z-index:2 }
+.diorama .modeled.la-lineup { perspective:none }
+.diorama .modeled .la-contestant { rotate:none!important; translate:none; transform:none; background:transparent; box-shadow:none; border-color:transparent }
+.diorama .modeled .la-contestant .la-face { opacity:0 }
+.diorama .modeled .la-contestant.real { outline:3px solid #369770 }
+.diorama .modeled .la-contestant.wrong { outline:3px solid #ef5546 }
+.diorama .modeled.bo-piano { transform:none; padding-bottom:0 }
+.diorama .modeled.bo-piano .bo-key { background:transparent!important; border-color:transparent; box-shadow:none; rotate:none }
+.diorama .modeled.bo-stage .bo-fall { background:transparent; box-shadow:none }
+.square-show .modeled :is(.park-palette,.park-chess,.park-tray,.park-list,.park-claim,.booking,.park-route),
+.square-show .modeled .park-tray button,.square-show .modeled .park-palette button,
+.square-show .modeled.print-pair button { transform:none; rotate:none; translate:none; background:transparent!important; box-shadow:none; border-color:transparent }
+.square-show .modeled .park-palette button::before { display:none }
+.square-show .modeled .park-tray button,.square-show .modeled .booking { color:#332740 }
+.square-show .modeled .park-tray button[aria-pressed=true] { outline:3px solid #724427 }
+.square-show .modeled.park-work { padding:10px;border-radius:9px }
+.square-show .modeled.park-work p { background:#fff0ce; border-radius:8px; padding:5px }
+.square-show .modeled .park-paint { position:relative }
+.square-show .modeled.evening-pad section>b { color:#fff4d4; text-shadow:0 1px 2px #35223f }
+.diorama .modeled.mvm,.diorama .modeled.sub-board { transform:none }
+.modeled.dash-stage .dash-canvas { visibility:hidden }
+
+.diorama .modeled .lr-tray-svg { visibility:hidden }
+.diorama .modeled .lr-bottle.on .lr-bottle-lbl { background:#ffdf76 }
+.diorama .modeled .lr-ice-item.on span { outline:2px solid white }
+.diorama .modeled .lr-well.guided .lr-well-tag { outline:2px solid gold }
+.diorama .modeled .mvm-screen,.diorama .modeled .mvm-btn { background:transparent; box-shadow:none }
+.diorama .modeled .mvm-btn:active { background:#fff4 }
+.diorama .modeled .bo-key:focus-visible { outline:2px solid #f5a23a }
+.dash-lobby.modeled { height: clamp(100px,25dvh,205px); border-radius:12px; margin-bottom:10px }
+.modeled.park-work .park-route b { color:transparent; text-shadow:none }
+.modeled.park-work .park-route div { background:transparent }

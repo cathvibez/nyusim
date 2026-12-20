@@ -1,14 +1,24 @@
+import { gameWorld } from './gameWorld';
 import { angleFor, fee, referrals, type PrintStory } from '../content/prints';
 import { addMoney, currentDay, emit, persist, save } from '../game/state';
 import { el } from './dom';
 import './photoDesk.css';
+
+// Apply the same parallax to the finder, review, newspaper and album.
+function frameStrip(strip: HTMLElement, pan: number) {
+  strip.style.left = -2 * pan + '%';
+  strip.style.setProperty('--pan-offset', (50 - pan) / 50 + '');
+}
 
 // One continuous three-frame scene. Store only the crop so it can be reprinted at any size.
 export function panorama(pan:number){
   const strip=el('div',{className:'desk-strip'});
   function place(name:string,x:number,y:number,h:number){
     const img=el('img',{attrs:{src:'./sprites/'+name+'.png',alt:'',draggable:'false'}});
-    Object.assign(img.style,{left:x+'%',bottom:y+'%',height:h+'%'});
+    Object.assign(img.style,{bottom:y+'%',height:h+'%'});
+    // The fountain is the focus plane. Nearer subjects cross the frame faster.
+    const drift = (24 - y) * .16;
+    img.style.left = `calc(${x}% + var(--pan-offset) * ${drift}%)`;
     strip.append(img);
   }
   for(const x of [2,11,27,34,65,72,93,99])place(x%2?'tree_oak':'tree_london_plane',x,27,84+x%17);
@@ -19,7 +29,7 @@ export function panorama(pan:number){
   place('critter_squirrel',34,8,24);
   place('vehicle_citibike',67,14,28);
   place('npc_piano_guy',83,10,70);
-  strip.style.left=-2*pan+'%';
+  frameStrip(strip, pan);
   return el('div',{className:'desk-shot'},[strip]);
 }
 
@@ -55,7 +65,7 @@ export function photoDesk(story:PrintStory,done:()=>void){
     const dial=el('input',{attrs:{type:'range',min:'0',max:'100',value:String(pan),'aria-label':'Pan camera'}});
     function aim(value:number){
       pan=Math.max(0,Math.min(100,Math.round(value)));
-      strip.style.left=-2*pan+'%';dial.value=String(pan);
+      frameStrip(strip, pan);dial.value=String(pan);
       dial.setAttribute('aria-valuetext',angleFor(pan).title);
     }
     dial.oninput=()=>aim(dial.valueAsNumber);
@@ -98,4 +108,5 @@ export function photoDesk(story:PrintStory,done:()=>void){
     }
   }
   scene.showModal();
+  gameWorld(scene);
 }

@@ -74,6 +74,7 @@ export function openChess(id: HustlerId | string, onDone: () => void, mode?: 'pr
     const kingInCheck = game.inCheck() ? findKing(game.turn()) : null;
     for (const [sq, b] of Object.entries(squares)) {
       const piece = game.get(sq as Square);
+      b.dataset.piece = piece?.type ?? '';
       b.textContent = piece ? GLYPH[piece.type] + '︎' : '';
       b.classList.toggle('w', piece?.color === 'w');
       b.classList.toggle('b', piece?.color === 'b');
@@ -118,15 +119,20 @@ export function openChess(id: HustlerId | string, onDone: () => void, mode?: 'pr
     lastMove = { from: res.from, to: res.to };
     const target = squares[res.to];
     if (!save.settings.reduceFlashing) {
-      const a = squares[res.from].getBoundingClientRect(), b = target.getBoundingClientRect();
-      const ghost = el('span', { text: squares[res.from].textContent ?? '' });
-      ghost.className = 'chess-fly ' + (game.turn() === 'b' ? 'white' : '');
-      target.animate([{ color: 'transparent', textShadow: 'none' }, { color: 'transparent', textShadow: 'none' }], 155);
-      boardEl.append(ghost);
-      ghost.style.left = target.offsetLeft + 'px'; ghost.style.top = target.offsetTop + 'px';
-      ghost.style.width = b.width + 'px'; ghost.style.height = b.height + 'px';
-      const anim = ghost.animate([{ transform: `translate(${a.x-b.x}px,${a.y-b.y}px)` }, { transform: 'none' }], 160);
-      anim.onfinish = () => ghost.remove();
+      if (boardEl.classList.contains('modeled')) {
+        boardEl.dispatchEvent(new CustomEvent('chess-move', { detail: { from: res.from, to: res.to } }));
+      } else {
+        // Animate in board coordinates so perspective is applied only once.
+        const from = squares[res.from];
+        const ghost = el('span', { text: squares[res.from].textContent ?? '' });
+        ghost.className = 'chess-fly ' + (game.turn() === 'b' ? 'white' : '');
+        target.animate([{ color: 'transparent', textShadow: 'none' }, { color: 'transparent', textShadow: 'none' }], 155);
+        boardEl.append(ghost);
+        ghost.style.left = target.offsetLeft + 'px'; ghost.style.top = target.offsetTop + 'px';
+        ghost.style.width = target.offsetWidth + 'px'; ghost.style.height = target.offsetHeight + 'px';
+        const anim = ghost.animate([{ transform: `translate(${from.offsetLeft-target.offsetLeft}px,${from.offsetTop-target.offsetTop}px)` }, { transform: 'none' }], 160);
+        anim.onfinish = () => ghost.remove();
+      }
     }
     if (sound && res.captured) {
       const osc = sound.createOscillator(), gain = sound.createGain();

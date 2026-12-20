@@ -75,7 +75,15 @@ export function openSquirrelWhisperer(done: () => void) {
   const peanut = el('button', { className: 'sq-peanut', attrs: { 'aria-label': 'Throw peanut' } },
     [el('img', { attrs:{ src:'sprites/item_peanut.png', alt:'' } })]);
   const dots = Array.from({length:12}, () => el('i'));
-  field.append(...dots, sq, peanut);
+  const depth = !!card.closest('.diorama');
+  const shadow = el('span', { className: 'sq-shadow' });
+  const landing = el('span', { className: 'sq-shadow nut' });
+  field.append(...dots);
+  if (depth) {
+    const bench = el('img', { attrs: { src: 'sprites/prop_bench.png', alt: '' } });
+    field.append(el('div', { className: 'sq-park' }, [bench]), shadow, landing);
+  }
+  field.append(sq, peanut);
   let aim = .5, pointer = -1, origin = 0, flight = 0, destination = .5;
   let target = .5, startAt = 0;
   const position = (node: HTMLElement, x: number, y: number) => {
@@ -83,6 +91,10 @@ export function openSquirrelWhisperer(done: () => void) {
     node.style.top = y * 100 + '%';
   };
   function arc(node: HTMLElement, f: number) {
+    if (depth) {
+      node.style.scale = String(1 - .36 * f);
+      if (node === peanut) position(landing, .5 + (aim - .5) * f, .82 - .38 * f);
+    }
     position(node, .5 + (aim - .5) * f, .78 - .34 * f - 1.22 * f * (1 - f));
   }
   function preview() { dots.forEach((dot,i) => arc(dot,(i+1)/dots.length)); }
@@ -117,6 +129,7 @@ export function openSquirrelWhisperer(done: () => void) {
       const t = (now-startAt)/1000;
       target = center + .14 * Math.sin(t * breed.speed * 1.65);
       position(sq, target, .44);
+      if (depth) position(shadow, target, .44);
       if (pointer < 0) arc(peanut,0);
     } else {
       const f = Math.min(1,(now-flight)/540);
@@ -166,6 +179,10 @@ export function openSquirrelWhisperer(done: () => void) {
       const fresh = !save.squirrel.dex.includes(breed.id) && !pending.has(breed.id);
       if (fresh) pending.add(breed.id);
       position(sq, aim, off < .032 ? .74 : .48);
+      if (depth) {
+        position(shadow, aim, off < .032 ? .74 : .48);
+        if (off < .032) sq.style.setProperty('--s', String(breed.scale * 1.35));
+      }
       sq.className = 'sq-critter happy';
       msg.textContent = (fresh ? '✨ New! ' : off < .032 ? 'Perfect! ' : '') + breed.blurb;
       card.querySelector('.sq-dex')?.replaceWith(dex());
