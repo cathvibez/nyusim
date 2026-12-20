@@ -739,6 +739,32 @@ test('the planner leads from the ID desk through enrollment and sunrise to the B
   await page.locator('.phone-btn').tap();
   await tap('To-do');
   await page.locator('.story-next').waitFor();
+  // Sample painted transitions, including the frames before a locator settles.
+  await page.evaluate(() => {
+    window.parkFlashes = new Set();
+    const check = () => {
+      const world = window.__game.scene.keys.world;
+      const map = document.querySelector('.world-map.in');
+      if (world.overview && (!map || getComputedStyle(map).opacity !== '1')) {
+        window.parkFlashes.add(world.traveling ? 'bike departure' : 'phone to map');
+      }
+      const albert = document.querySelector('.modal-backdrop.albert');
+      if (albert && !window.enteredAlbert) {
+        window.enteredAlbert = true;
+        if (getComputedStyle(albert).opacity !== '1') window.parkFlashes.add('Bobst to Albert');
+      }
+      const sunrise = document.querySelector('.morning-room');
+      if (sunrise) {
+        window.sawSunrise = true;
+        if (getComputedStyle(sunrise).opacity !== '1') window.parkFlashes.add('sunrise fade');
+      } else if (window.sawSunrise) {
+        if (!document.querySelector('.study-room[open]')) window.parkFlashes.add('return to Room 4B');
+        return;
+      }
+      requestAnimationFrame(check);
+    };
+    check();
+  });
   await page.getByText('Show on map →').tap();
   await page.locator('.wm-pin[aria-label="NYU ID desk"]').tap();
   await tap('Citi Bike');
@@ -809,6 +835,10 @@ test('the planner leads from the ID desk through enrollment and sunrise to the B
     return view?.camera.rotation.y === 0 && view.camera.view?.enabled;
   });
   await ready(page, 'perspective');
+  await page.locator('.dorm-calendar').waitFor();
+  assert.deepEqual(await page.evaluate(() => [...window.parkFlashes]), []);
+  assert.equal(await page.locator('.study-room').evaluate(room =>
+    getComputedStyle(room, '::backdrop').backgroundColor), 'rgb(31, 23, 57)');
   await page.reload();
   await ready(page, 'perspective');
   assert.equal(await page.locator('.morning-room').count(), 0);

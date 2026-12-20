@@ -201,6 +201,7 @@ button.danger { background: var(--red); color: #fff; border: none; border-radius
 @media (prefers-reduced-motion: reduce) { .chess-badge { animation: none; } }
 
 /* ---------------- Albert (parody) */
+.modal-backdrop.albert { background: #1f1739; }
 .albert .modal-card { width: min(1080px, 100%); max-width: 100%; height: min(760px, calc(100vh - 20px)); height: min(760px, calc(100dvh - 20px)); padding: 0; background: #f4f1ea; border-radius: 14px; display: flex; flex-direction: column; font-family: var(--body); overflow: hidden; }
 .alb-top { display: flex; align-items: center; gap: 12px; background: var(--violet); color: #fff; padding: 10px 16px; }
 .alb-logo b { font-family: var(--font); letter-spacing: 3px; font-size: 18px; }

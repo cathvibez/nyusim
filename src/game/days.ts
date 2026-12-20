@@ -94,13 +94,15 @@ export async function askToEndDay() {
 }
 
 let ending = false;
+let enterDorm: () => void;
 let revealMorning: () => Promise<void>;
 let wakeUp: () => void = () => {};
 let teleport: (p: Pt) => void = () => {};
 let rememberSpot: () => void = () => {};
 
 /** Call once the world has restored the clock and the player's spot. */
-export function initDays(hooks: { revealMorning: () => Promise<void>; wakeUp: () => void; teleport: (p: Pt) => void; rememberSpot: () => void }) {
+export function initDays(hooks: { enterDorm: () => void; revealMorning: () => Promise<void>; wakeUp: () => void; teleport: (p: Pt) => void; rememberSpot: () => void }) {
+  enterDorm = hooks.enterDorm;
   revealMorning = hooks.revealMorning;
   wakeUp = hooks.wakeUp;
   teleport = hooks.teleport;
@@ -173,6 +175,8 @@ function endDay(canCancel = false) {
         // The first sunrise already has its own wake-up and shade sequence.
         if (reveal) { save.dormMorning = 'awake'; persist(); }
         release();
+        // Mount Room 4B before the browser paints the park under the window.
+        if (reveal) enterDorm();
       }
       const expired = save.subway?.card?.unlimitedEndDay === nd - 1;
       toast(`☀️ Good morning! Day ${nd}${expired ? ' · 7-Day Unlimited expired' : ''}`, 'good', 3400);

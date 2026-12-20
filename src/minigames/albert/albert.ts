@@ -45,7 +45,7 @@ export function openAlbert(onDone: () => void, handset?: HTMLElement) {
   const { card, close } = handset ? {
     card: el('div', { className: 'mobile-albert' }),
     close: () => { dispose(); onDone(); },
-  } : modal('albert', () => { dispose(); onDone(); }, {
+  } : modal('albert in', () => { dispose(); onDone(); }, {
     button: false, inPlay, confirmText: () => 'Abandon registration? Press Esc again.',
   });
   handset?.append(card);

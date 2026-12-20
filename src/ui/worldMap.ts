@@ -27,7 +27,7 @@ const C = {
 };
 
 export function openWorldMap(o: WorldMapOpts) {
-  const root = el('div', { className: 'world-map' });
+  const root = el('div', { className: 'world-map in' });
   const canvas = el('canvas', { className: 'wm-canvas' }) as HTMLCanvasElement;
   const layer = el('div', { className: 'wm-pins' });
   const close = el('button', { className: 'wm-close', text: '✕ Close', onClick: () => o.onClose() });
@@ -39,7 +39,6 @@ export function openWorldMap(o: WorldMapOpts) {
   const nycBtn = el('button', { className: 'wm-nyc-btn', text: '🗽 NYC', onClick: () => openNyc(root) });
   root.append(canvas, layer, title, close, zoomBtns, nycBtn);
   uiRoot.append(root);
-  requestAnimationFrame(() => root.classList.add('in'));
 
   // fit the area around the pins (and the player) on screen
   const pts = [...o.pins.map((p) => p.p), o.player];
@@ -242,6 +241,10 @@ export function openWorldMap(o: WorldMapOpts) {
   draw();
 
   return {
+    depart() {
+      // Keep the map opaque over the old location until the camera moves.
+      root.inert = true;
+    },
     close() {
       ro.disconnect();
       root.classList.remove('in');

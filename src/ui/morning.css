@@ -14,7 +14,11 @@
   opacity:0; transition:opacity 3s;
 }
 .morning-room.lifting::before {opacity:1}
-.morning-room.leaving {opacity:0; transition:opacity .48s}
+.morning-room::after {
+  content:''; position:absolute; inset:0; pointer-events:none;
+  background:#1f1739; opacity:0; transition:opacity .48s;
+}
+.morning-room.leaving::after {opacity:1}
 .morning-skip {
   position:absolute; right:calc(14px + var(--safe-r)); top:calc(14px + var(--safe-t));
   padding:10px 17px; border-radius:30px; background:#392d3fea; color:#fff5e1;

@@ -271,6 +271,10 @@ export class WorldScene extends Phaser.Scene {
     window.addEventListener('pagehide', onHide);
     this.rememberSpot();
     initDays({
+      enterDorm: () => {
+        this.dismissText();
+        this.hooks.openStudy('Goddard Hall');
+      },
       revealMorning: async () => {
         this.hud.setVisible(false);
         try {
@@ -1269,6 +1273,7 @@ export class WorldScene extends Phaser.Scene {
   private mapFocus: string | null = null;
 
   toggleOverview() {
+    if (this.traveling) return;
     if (session.busy && !this.overview) return;
     if (this.choosing) return; // the walk/run/bike chooser is open
     this.overview = !this.overview;
@@ -1290,7 +1295,7 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  private mapUi: { close(): void } | null = null;
+  private mapUi: ReturnType<typeof openWorldMap> | null = null;
   private choosing = false;
 
   /** Picked a place on the map: how long it takes on foot, running, or by Citi Bike (all on the game clock). */
@@ -1407,8 +1412,7 @@ export class WorldScene extends Phaser.Scene {
     this.stopWalk();
     this.traveling = true;
     session.busy = true;
-    this.mapUi?.close();
-    this.mapUi = null;
+    this.mapUi?.depart();
     const cam = this.cameras.main;
     cam.fadeOut(fadeMs, 46, 42, 58);
     cam.once('camerafadeoutcomplete', () => {
@@ -1417,6 +1421,8 @@ export class WorldScene extends Phaser.Scene {
       cam.setBounds(0, 0, MAP_W * S, MAP_H * S);
       cam.setZoom(this.zoomLevel);
       this.teleportPlayer(dest);
+      this.mapUi?.close();
+      this.mapUi = null;
       cam.startFollow(this.player.sprite, true, 0.12, 0.12, 0, 20);
       advanceMinutes(minutes);
       cam.fadeIn(fadeMs + 40, 46, 42, 58);
