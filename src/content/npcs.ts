@@ -482,7 +482,7 @@ async function tiktokTalk(h: GameHooks) {
   } else if (c === 1) {
     await say(s, 'Valid. Valid. Next time!');
   } else {
-    await say(s, 'Oh! Uh... welcome to New York! ...Wait, you\'re wearing an NYU hoodie.');
+    await say(s, 'Oh! Uh... welcome to New York! ...Wait, you\'re wearing NYU violet.');
     if (h.raceActive()) h.spendRaceTime(10);
   }
   endTalk();

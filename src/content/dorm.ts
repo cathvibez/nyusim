@@ -1,5 +1,5 @@
 export const outfits = [
-  { name: 'Violet hoodie', top: '#713483' },
+  { name: 'Violet cardigan', top: '#713483' },
   { name: 'Varsity stripes', top: '#197c72' },
   { name: 'Cherry & denim', top: '#b5364d' },
   { name: 'Cloud pajamas', top: '#819dc8' },

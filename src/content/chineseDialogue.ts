@@ -255,7 +255,7 @@ export const dialogue: Record<string, string> = {
   "📈 +$5 tip from Brayden's live chat": "📈 收到 Brayden 直播间的 $5 打赏",
   "Iconic, but chat already saw you today. Come back tomorrow for round two!": "太精彩了，不过观众今天已经见过你了。明天再来第二轮！",
   "Valid. Valid. Next time!": "懂了，懂了。下次见！",
-  "Oh! Uh... welcome to New York! ...Wait, you're wearing an NYU hoodie.": "哦！呃……欢迎来到纽约！……等等，你穿着纽约大学的卫衣呢。",
+  "Oh! Uh... welcome to New York! ...Wait, you're wearing NYU violet.": "哦！呃……欢迎来到纽约！……等等，你穿的是纽约大学的紫色呢。",
   "Our favorite New Yorker! We found Bedford and Grove. The kids made me take forty pictures.": "我们最喜欢的纽约人！找到贝德福德街和格罗夫街的路口了。孩子们让我拍了四十张照片。",
   "The local! Thanks again for the Friends tip. We're doing Little Italy next.": "是那位本地人！谢谢你告诉我们《老友记》的取景地。下一站小意大利。",
   "Check your texts, the list is in there! Pictures or it didn't happen!": "看看短信，清单发给你了！没图没真相！",

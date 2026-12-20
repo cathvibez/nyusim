@@ -48,10 +48,10 @@ export class Ambient {
       const t = parkTrees[Math.floor(Math.random() * parkTrees.length)];
       this.add('squirrel', this.freeSpot(() => [t[0] + rand(-2, 2), t[1] + rand(0.5, 2)]));
     }
-    // shuttle: eastbound lane of Washington Square South
+    // Eastbound sprite with wheels on row 49 and three shadow rows below.
     const wss = roads.find((r) => r.name === 'Washington Square South');
     this.busY = (wss ? wss.line[0][1] : parkBounds.maxY + 5) + 2.6;
-    this.bus = scene.add.image(-200, this.busY * S, 'vehicle_nyu_shuttle').setOrigin(0.5, 0.92).setScale(1.35).setFlipX(true);
+    this.bus = scene.add.image(-200, this.busY * S, 'vehicle_nyu_shuttle').setOrigin(0.5, 49 / 52);
   }
 
   private freeSpot(gen: () => Pt): Pt {
@@ -122,7 +122,7 @@ export class Ambient {
     const ahead = player.x > this.busX + 3 && player.x < this.busX + 9 && Math.abs(player.y - this.busY) < 3;
     if (ahead) {
       if (!this.beep) {
-        this.beep = this.scene.add.text(this.busX * S, this.busY * S - 90, localize('BEEP BEEP 🚌'), {
+        this.beep = this.scene.add.text(this.busX * S, this.busY * S - 72, localize('BEEP BEEP 🚌'), {
           fontFamily: 'Fredoka Variable, sans-serif', fontSize: '15px', color: '#57068c', backgroundColor: '#ffffff', padding: { x: 6, y: 3 },
         }).setOrigin(0.5).setDepth(1e6);
         this.scene.time.delayedCall(1400, () => { this.beep?.destroy(); this.beep = undefined; });
@@ -131,7 +131,7 @@ export class Ambient {
       this.busX += 8 * dt;
     }
     this.bus.setPosition(this.busX * S, this.busY * S).setDepth(this.busY * S);
-    this.beep?.setPosition(this.busX * S, this.busY * S - 90);
+    this.beep?.setPosition(this.busX * S, this.busY * S - 72);
     if (this.busX > MAP_W + 12) {
       this.busX = -12;
       this.busWait = rand(10, 25);
