@@ -134,5 +134,53 @@ for(const [route,reply,pin,confirm] of [
   await button(p,'The Square').tap();
   await button(p,confirm).tap();
   await p.reload();await p.locator('#loading.ready').waitFor({state:'attached'});
-  assert.deepEqual((await data(p)).week.prints,{route,day:11,photo:'wide'});
+  assert.deepEqual((await data(p)).week.prints,{route,day:11,photo:'wide',photoDay:12});
+});
+
+test('frame a campus photo, retake it and collect the fee once on publication',async t=>{
+  const p=await play(t,13);
+  if(!await p.locator('.desk').count())await travel(p,'Fountain · Piano');
+  await button(p,'Pick up camera').tap();
+  const dial=p.getByRole('slider',{name:'Pan camera'});
+  await dial.press('Home');
+  await button(p,'Take photo').tap();
+  await p.getByText('One more game before class').waitFor();
+  await button(p,'Retake').tap();
+  await dial.press('End');
+  await button(p,'Take photo').tap();
+  await button(p,'Send to editor').tap();
+  await button(p,'Back to the Square').tap();
+  assert.equal((await data(p)).week.prints.pan,100);
+  assert.equal((await data(p)).money,20040);
+  await sleep(p,14);
+  const before=(await data(p)).money;
+  await travel(p,'Bobst');
+  await p.getByText('The first song of the day').waitFor();
+  const wallet=(await data(p)).money;
+  assert.ok(wallet<=before);
+  await button(p,'Send home').tap();
+  await p.getByText(/picked the camera twice/).waitFor();
+  await button(p,'Back to the Square').tap();
+  await p.reload();await p.locator('#loading.ready').waitFor({state:'attached'});
+  assert.equal((await data(p)).money,wallet+65);
+  assert.equal((await data(p)).week.prints.sentTo,'home');
+  await p.locator('.phone-btn').tap();await button(p,/Polaroids/).tap();
+  await p.locator('.album .desk-issue').waitFor();
+  assert.equal(await p.locator('.album .desk-strip').evaluate(s=>s.style.left),'-200%');
+});
+
+test('drag the camera and leave a draft without sending or earning money',async t=>{
+  const p=await play(t,13,844,390);
+  await button(p,'Pick up camera').tap();
+  const box=await p.locator('.desk-finder').boundingBox();
+  const y=box.y+box.height/2;
+  await p.mouse.move(box.x+3,y);
+  await p.mouse.down();await p.mouse.move(box.x+box.width-3,y,{steps:8});await p.mouse.up();
+  await button(p,'Take photo').tap();
+  await p.getByText('An audience of three').waitFor();
+  await button(p,'Later').tap();
+  assert.equal((await data(p)).week.prints.submitted,undefined);
+  assert.equal((await data(p)).money,20040);
+  await p.locator('.story-chip').tap();
+  await button(p,'Pick up camera').waitFor();
 });

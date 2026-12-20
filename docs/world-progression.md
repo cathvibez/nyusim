@@ -11,6 +11,8 @@ This outline records the first four stages recalled by the author. Stage 5 is a 
 
 5. **Our first week (draft).** After the call, June checks whether to order prints for everyone. The player can pay $48, tell June what happened and make a zine together, or keep it private and start a shared album. The next day they meet at the Arch, Bobst or the piano respectively. Their chosen photo stays in Phone → Polaroids.
 
+   On Day 13, the campus paper finds her through the print, zine or album. At the fountain, drag the camera or use the slider to frame a shot. Retake it freely until you send one photo. The following day, go to Bobst to see the exact crop in *The Square Daily*. Send the first copy home, send it to June or keep it. The $65 fee is paid once and the issue stays in Polaroids. If you took longer to finish an earlier scene, each new step waits until the following day.
+
 Preview the ride with `./?jfk=driver` or the dream with `./?night`. Both previews leave the park save alone. During a regular story, choose an object and then decide where to keep the print. Phone → Polaroids shows the picture without counting it toward the NYC photo challenge. The concert and the family call continue below.
 
 ## Playable route in PR #19
@@ -104,4 +106,4 @@ After the first class, June’s rehearsal appears in Phone → To-do alongside t
 
 The concert notebook lives in Phone → To-do. On Day 10, close the incoming call to postpone it or answer and choose a response. Phone → Call home brings back a missed call. The first birthday photograph and the melody return during the conversation.
 
-For isolated playtests, append `?week=4`, `?week=9`, `?week=10` or `?week=11` to the game URL. Days 2–11 each start with their own sample history and save progress in the current tab. Stay on one URL and use Pause → Start Day to carry personal choices forward.
+For isolated playtests, append `?week=4`, `?week=9`, `?week=10` or `?week=11` to the game URL. Days 2–14 each start with their own sample history and save progress in the current tab. Use `?week=13` for the camera or `?week=14` for a sample issue at Bobst. Stay on one URL and use Pause → Start Day to carry personal choices forward.

@@ -1,3 +1,4 @@
+import { photoDesk } from './photoDesk';
 import { printCost, printPlans, type PrintStory } from '../content/prints';
 import { addMoney, currentDay, emit, persist, save } from '../game/state';
 import { el } from './dom';
@@ -54,6 +55,7 @@ export function printArt(photo:NonNullable<PrintStory['photo']>){
 
 export function choosePrint(done:()=>void){
   const story=save.week!.prints!;
+  if(story.photo)return photoDesk(story,done);
   const plan=printPlans[story.route];
   const scene=el('dialog',{className:'square-show',attrs:{'aria-label':'Our first week'}});
   const shots=el('div',{className:'print-pair'});
@@ -71,7 +73,7 @@ export function choosePrint(done:()=>void){
       shots.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===shot)));
       line.textContent=wide?'“Look at that light. I forgot how late we stayed.”':'“When did you take this?” June laughs. “I thought you were fixing the timer.”';
       controls.replaceChildren(el('button',{text:({prints:'Put it on top',share:'Fold the cover',digital:'Set album cover'})[story.route],onClick:()=>{
-        story.photo=photo;persist();emit('todo');finish();
+        story.photo=photo;story.photoDay=currentDay();persist();emit('todo');finish();
       }}));
     }},[printArt(photo),wide?'The Square':'You & June']);
     shots.append(shot);

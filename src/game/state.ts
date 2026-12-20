@@ -96,7 +96,7 @@ const phonePreview = location.pathname.endsWith('/phone.html');
 const practice = import.meta.env.DEV && location.pathname.endsWith('/playtest.html');
 const storyPreview = import.meta.env.DEV && new URLSearchParams(location.search).has('story');
 const weekParam=new URLSearchParams(location.search).get('week');
-const weekPreview=/^(?:[2-9]|1[01])$/.test(weekParam??'') ? Number(weekParam) : 0;
+const weekPreview=/^(?:[2-9]|1[0-4])$/.test(weekParam??'') ? Number(weekParam) : 0;
 const KEY = weekPreview ? 'nyusim.weekPreview.'+weekPreview : storyPreview ? 'nyusim.storyPreview' : practice ? 'nyusim.practice' : 'nyusim.save.v1';
 const storage = () => practice || storyPreview || weekPreview ? sessionStorage : localStorage;
 
@@ -172,7 +172,12 @@ function load(): SaveData {
     s.birthdayPhoto={object:'Camera',place:'wallet'};
     s.week={choices:{}};
     for(let day=2;day<Math.min(10,weekPreview);day++)s.week.choices[day]=day===3?1:0;
-    if(weekPreview===11)s.week.call='plan';
+    if(weekPreview>=11)s.week.call='plan';
+    if(weekPreview>=12){
+      s.week.prints={route:'share',day:11};
+      if(weekPreview>=13)Object.assign(s.week.prints,{photo:'close',photoDay:12});
+      if(weekPreview>=14)Object.assign(s.week.prints,{pan:94,submitted:13});
+    }
     if(weekPreview>4)s.week.tune=[0,2,4,3];
     return s;
   }

@@ -1,4 +1,5 @@
-import { printDue, printPlans } from '../content/prints';
+import { issue } from './photoDesk';
+import { assignmentNote, printDue, printPlans } from '../content/prints';
 import { printMessage, printArt } from './prints';
 import { callDue, meetings, weekGoal } from '../content/orientation';
 import { familyCall } from './orientation';
@@ -122,6 +123,7 @@ export function openPhone(apps: PhoneApps) {
       ]));
       if(week.prints){
         const {photo,route,day:ordered}=week.prints;
+        if(photo && !goal?.id.startsWith('after-'))body.append(el('p',{text:assignmentNote(week.prints)}));
         if(photo)body.append(el('p',{text:'Our first week · '+({prints:'Prints',share:'Zine',digital:'Shared album'})[route]+' · '+(photo==='wide'?'The Square':'You & June')}));
         else if(day===ordered)body.append(el('p',{text:'Tomorrow · '+printPlans[route].text+' · '+printPlans[route].pin}));
       }else if(week.call)body.append(el('p',{text:{
@@ -233,6 +235,7 @@ export function openPhone(apps: PhoneApps) {
       ]));
     }
     body.append(grid);
+    if(save.week?.prints?.sentTo)body.append(issue(save.week.prints));
     if(save.week?.prints?.photo){
       body.append(el('h4',{text:'Our first week'}),printArt(save.week.prints.photo));
     }

@@ -983,7 +983,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if(this.lastInvite===goal.id)return false;
     this.lastInvite=goal.id;
-    this.runModal(goal.id==='after-prints'?choosePrint:openMeeting);
+    this.runModal(goal.id.startsWith('after-')?choosePrint:openMeeting);
     return true;
   }
 
@@ -1089,7 +1089,7 @@ export class WorldScene extends Phaser.Scene {
     if (session.busy || this.overview) return null;
     const goal = nextGoal();
     if (goal) {
-      if((goal.id.startsWith('week-')||goal.id==='after-prints') && goal.pin)return this.meetingPoint(goal.pin)??null;
+      if((goal.id.startsWith('week-')||goal.id.startsWith('after-')) && goal.pin)return this.meetingPoint(goal.pin)??null;
       const a = (this.anchorCache ??= this.anchors());
       switch (goal.id) {
         case 'nyu_id': return a.idDesk;
