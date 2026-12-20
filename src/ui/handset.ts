@@ -60,17 +60,6 @@ export function messagesApp(unread: boolean, open: () => void) {
   ]);
 }
 
-// During arrival only Messages is available. Keep the story in its own handset.
-export function arrivalHome(screen: HTMLElement, open: () => void) {
-  const app = messagesApp(true, open);
-  screen.replaceChildren(el('div', { className: 'arrival-home' }, [
-    el('b', { text: 'New York' }),
-    el('img', { attrs: { src: 'sprites/pin_arch.png', alt: '' } }),
-    app,
-  ]));
-  app.focus({ preventScroll: true });
-}
-
 export function deliver(thread: HTMLElement, messages: HTMLElement[], done?: () => void,
   onShow?: (index: number) => void) {
   const screen = thread.parentElement!;

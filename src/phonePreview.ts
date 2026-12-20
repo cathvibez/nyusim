@@ -45,24 +45,22 @@ async function mount(id: string) {
   ] };
   const reopen = document.getElementById('reopen')!;
   const outside = () => { reopen.textContent = 'Outside phone · Reopen'; };
-  function show() {
+  const message = save.contacts.texts[0];
+  function show(conversation = id === 'contact') {
     if (document.querySelector('.phone-card')) return;
     if (id === 'family') return openFamilyChat(() => {}, () => {});
-    openPhone({ music, race: outside, map: outside });
+    openPhone({ music, conversation: conversation ? message.from : undefined, race: outside, map: outside });
     if (id === 'todo') document.querySelector<HTMLElement>('.app-todo')?.click();
     if (id === 'albert') document.querySelector<HTMLElement>('.app-albert')?.click();
-    if (id === 'contact') {
-      document.querySelector<HTMLElement>('.messages-app')?.click();
-    }
   }
-  reopen.onclick = show;
+  reopen.onclick = () => show();
   if (id === 'notification') {
     const { textBanner } = await import('./ui/textBanner');
     const { uiRoot } = await import('./ui/dom');
-    const banner = textBanner('Maya', save.contacts.texts[0].text, () => {
+    const banner = textBanner('Maya', message.text, () => {
       banner.remove();
       reopen.hidden = false;
-      show();
+      show(true);
     });
     reopen.hidden = true;
     uiRoot.append(banner);

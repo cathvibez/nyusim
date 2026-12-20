@@ -143,7 +143,7 @@ button.danger { background: var(--red); color: #fff; border: none; border-radius
 .phone .modal-card.phone-card { width: min(340px, calc(100vw - 20px)); max-width: 100%; height: min(640px, calc(100vh - 20px)); height: min(640px, calc(100dvh - 20px)); background: #16191c; border-radius: 40px; padding: 12px; border: 3px solid #000; display: flex; flex-direction: column; }
 .phone-notch { flex: none; width: 96px; height: 12px; background: #000; border-radius: 12px; margin: 5px auto 17px; }
 .phone-screen { min-height: 0; overscroll-behavior: contain; flex: 1; background: #102b3b; border-radius: 28px; padding: 14px; color: #fff; overflow: auto; display: flex; flex-direction: column; }
-.phone-screen:has(> .app-grid, > .arrival-home) {
+.phone-screen:has(> .app-grid) {
   background:
     radial-gradient(ellipse 125% 76% at 114% 108%, #16445a 25%, #226877 67%, transparent 67.4%),
     radial-gradient(ellipse 130% 83% at -24% 110%, #081e30 44%, #123e58 79%, transparent 79.4%),
@@ -1355,19 +1355,6 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
   right: -4px;
 }
 .phone-btn.has-unread::after { left: -4px; right: auto; }
-.arrival-home {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-evenly;
-  align-items: center;
-  gap: 12px;
-  text-shadow: 0 1px 4px #08243980;
-}
-.arrival-home b { font: 600 30px var(--font); }
-.arrival-home img { width: min(70%, 25dvh); image-rendering: pixelated; }
-.arrival-home .app { padding: 12px 24px; border-radius: 24px; background: #ffffff20; }
-.arrival-home .app-label { font-size: 15px; }
 .typing { color: #68737e; letter-spacing: 3px; }
 @media (prefers-reduced-motion: no-preference) {
   .incoming { animation: message-pop .24s ease-out; transform-origin: bottom left; }

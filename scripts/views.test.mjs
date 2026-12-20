@@ -940,7 +940,6 @@ async function rideToPark(page) {
   await press('Yes, please.');
   if (!await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)) await press('Skip drive');
   await press(/I transferred your living expenses/);
-  await press(/Messages/);
   await press(/Thank you, Dad/);
   await press('Back to the window');
   if (!await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)) await press('Skip drive');
@@ -977,7 +976,6 @@ test('homepage plays the flight once and hands off to the first day', async t =>
   await page.clock.runFor(11300);
   assert.deepEqual(await rendering(), [360, false]);
   await tap(/Have you landed/);
-  await tap(/Messages/);
   await tap(/Just landed/);
   await page.getByText(/finally go to sleep/).waitFor();
   await tap(/Collect my luggage/);
@@ -1056,7 +1054,6 @@ test('JFK preview supports touch and preserves an existing day', async t => {
   await page.goto(url + '?jfk');
   const tap = name => page.getByRole('button', { name }).tap();
   await tap(/Have you landed/);
-  await tap(/Messages/);
   await tap(/so tired/);
   await page.getByText(/Sleep in the car/).waitFor();
   await tap(/Collect my luggage/);
@@ -1112,7 +1109,7 @@ test('phone combines To-do and reminders and keeps Albert inside the handset', a
   assert.equal(await page.evaluate(() => localStorage.getItem('nyusim.save.v1')), null);
 });
 
-test('a new park text slides in at the top and opens the phone without reading it', async t => {
+test('a new park text slides in at the top and opens the sender’s conversation directly', async t => {
   const page = await newPage(t, { viewport: { width: 375, height: 667 }, hasTouch: true, reducedMotion: 'no-preference' });
   await page.addInitScript(() => {
     if (!localStorage.getItem('nyusim.save.v1')) localStorage.setItem('nyusim.save.v1', JSON.stringify({
@@ -1126,9 +1123,9 @@ test('a new park text slides in at the top and opens the phone without reading i
   await banner.waitFor();
   assert.equal(await banner.evaluate(b => getComputedStyle(b).animationName), 'text-arrive');
   await banner.tap();
-  await page.locator('.messages-icon.has-unread').waitFor();
+  await page.locator('.phone-page-head').getByText(/June/).waitFor();
   assert.equal(await page.locator('.text-banner').count(), 0);
-  await page.locator('.messages-app').tap();
+  assert.equal(await page.locator('.messages-app').count(), 0);
   await page.getByText(/Open rehearsal today/).waitFor();
   await page.getByRole('button', { name: 'Close phone' }).tap();
   await page.reload();
@@ -1139,11 +1136,12 @@ test('a new park text slides in at the top and opens the phone without reading i
 test('Messages keeps unseen texts unread when the phone closes mid-conversation', async t => {
   const page = await newPage(t, { viewport: { width: 320, height: 568 }, hasTouch: true });
   await page.clock.install();
-  await page.goto(url + 'phone.html?screen=home');
+  await page.goto(url + 'phone.html?screen=notification');
   const unread = page.locator('.messages-icon.has-unread');
-  await unread.waitFor();
+  const banner = page.locator('.text-banner');
+  await banner.waitFor();
   await page.clock.pauseAt(new Date(Date.now() + 1000));
-  await unread.tap();
+  await banner.tap();
   assert.equal(await page.locator('.incoming').count(), 1);
   assert.equal(await page.getByText(/two coffees/).count(), 0);
   await page.getByRole('button', { name: 'Close phone' }).tap();
@@ -1176,14 +1174,13 @@ test('phone workshop shares one shell across home, contacts and JFK without touc
     }
   }
   await page.locator('iframe').last().scrollIntoViewIfNeeded();
-  await family.locator('.messages-icon.has-unread').click();
+  await family.getByText(/Honey, have you landed/).waitFor();
   await family.locator('.phone-replies button').last().scrollIntoViewIfNeeded();
   await family.getByRole('button',{name:/so pretty/}).click();
   await family.getByText(/through your eyes/).waitFor();
   await family.getByRole('button',{name:'Close phone'}).click();
   await family.locator('.phone-card').waitFor({state:'detached'});
   await family.getByText('Reopen phone').click();
-  await family.getByRole('button', { name: 'Messages' }).click();
   await family.getByText(/Honey, have you landed/).waitFor();
   assert.equal(await page.evaluate(()=>localStorage.getItem('nyusim.save.v1')),null);
 });

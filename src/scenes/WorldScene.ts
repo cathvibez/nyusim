@@ -26,7 +26,7 @@ import { Hud } from '../ui/hud';
 import { ParkMusic } from '../game/parkMusic';
 import { openPhone } from '../ui/phone';
 import { checkReminders } from '../game/reminders';
-import { checkContactTexts, CONTACT_INFO, takeIncomingText, spotsRevealed } from '../game/contacts';
+import { checkContactTexts, CONTACT_INFO, takeIncomingText, spotsRevealed, type ContactId } from '../game/contacts';
 import { hasPhoto } from '../content/photos';
 import { morningWindow } from '../ui/morning';
 import { sideByNpc } from '../content/days';
@@ -1423,12 +1423,13 @@ export class WorldScene extends Phaser.Scene {
     }
     if (this.firstFrame || this.traveling || this.walk?.ff) return;
     const message = takeIncomingText();
-    if (message) this.showText(CONTACT_INFO[message.from].name, message.text, () => this.phone());
+    if (message) this.showText(CONTACT_INFO[message.from].name, message.text, () => this.phone(message.from));
   }
 
-  private phone() {
+  private phone(conversation?: ContactId) {
     if (session.busy || this.overview) return;
     openPhone({
+      conversation,
       music: this.music,
       race: () => this.hooks.startRace(),
       map: pin => pin ? this.showOnMap(pin) : this.toggleOverview(),

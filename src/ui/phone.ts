@@ -18,6 +18,7 @@ import { daysOn, todoLeft, setStoryFlag } from '../game/days';
 import { reminders, overdueCount, isOverdue, dueLabel } from '../game/reminders';
 
 export interface PhoneApps {
+  conversation?: ContactId;
   music: ParkMusic;
   race(): void;
   map(pin?: string): void;
@@ -220,6 +221,7 @@ export function openPhone(apps: PhoneApps) {
     page('Settings', body);
   };
 
-  home();
+  if (apps.conversation) thread(apps.conversation);
+  else home();
   return close;
 }
