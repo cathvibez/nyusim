@@ -19,8 +19,11 @@ export async function morningWindow(open: () => Promise<void>, setWindow: (activ
   film.muted = true;
   if (!reduced) film.src = 'goddard/morning.mp4';
   const line = el('span', { attrs: { id: 'morning-thought' } });
-  const cue = el('b');
-  const prompt = el('button', { className: 'morning-thought', attrs: { 'aria-describedby': 'morning-thought' } }, [speechCard(SPEAKERS.you, line), cue]);
+  const cue = el('button', { className: 'dlg-next primary', attrs: { 'aria-describedby': 'morning-thought' } });
+  const prompt = el('div', { className: 'dialogue morning-thought' }, [
+    speechCard(SPEAKERS.you, line),
+    el('div', { className: 'dlg-choices' }, [cue]),
+  ]);
   prompt.hidden = true;
   const room = el('div', { className: 'morning-room', attrs: { role: 'dialog', 'aria-label': 'Morning at Goddard Hall' } }, [
     el('div', { className: 'morning-frame' }, [
@@ -47,11 +50,11 @@ export async function morningWindow(open: () => Promise<void>, setWindow: (activ
     phase = beat;
     const label = beat === 'peek' ? 'Keep looking' : 'Get ready';
     line.textContent = morningThoughts[beat];
-    cue.textContent = label + '  ›';
-    prompt.setAttribute('aria-label', label);
+    cue.textContent = label + ' ▸';
+    cue.setAttribute('aria-label', label);
     prompt.classList.toggle('peek', beat === 'peek');
     prompt.hidden = false;
-    prompt.focus({ preventScroll: true });
+    cue.focus({ preventScroll: true });
   };
   const fallback = () => {
     if (end.signal.aborted || (phase !== 'lifting' && phase !== 'revealing')) return;
@@ -119,8 +122,9 @@ export async function morningWindow(open: () => Promise<void>, setWindow: (activ
     e.stopImmediatePropagation();
     if (e.repeat) return;
     if (e.key === 'Tab') {
-      const active = phase === 'wake' ? shade : prompt;
-      (document.activeElement === skip && !active.hidden ? active : skip).focus();
+      const active = phase === 'wake' ? shade : cue;
+      const canAdvance = phase === 'wake' || !prompt.hidden;
+      (document.activeElement === skip && canAdvance ? active : skip).focus();
     } else if (e.key === 'Escape' || (document.activeElement === skip && e.key !== 'ArrowUp')) finish();
     else advance();
   }, { signal: end.signal, capture: true });

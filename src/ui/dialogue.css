@@ -4,7 +4,7 @@
   --talk-radius: 19px;
   --talk-shadow: 0 5px 0 var(--ink), 0 11px 24px #25193630;
 }
-.dialogue, .decision, .speech-card, .morning-room .morning-thought,
+.dialogue, .decision, .speech-card,
 :is(.travel-pick, .day-end, .bench-time, .subway, .intro, .result, .pause) .modal-card {
   color: var(--ink);
   background: var(--cream);
@@ -42,7 +42,7 @@
   margin: 8px 0 14px;
   min-width: 0;
 }
-:is(.dialogue, .decision, .morning-thought) > .speech-card {
+:is(.dialogue, .decision) > .speech-card {
   border: 0;
   box-shadow: none;
   padding: 0;

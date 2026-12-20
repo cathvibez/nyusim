@@ -1499,7 +1499,18 @@ test('first-night preview allows changing direction and leaves the real save alo
   const page=await newPage(t,{viewport:{width:390,height:844},hasTouch:true,reducedMotion:'reduce'});
   await page.goto(url+'?night');
   await chooseMemory(page,'Abacus','In my suitcase');
-  await page.getByRole('button',{name:'Lift shade'}).waitFor();
+  await page.getByRole('button',{name:'Lift shade'}).tap();
+  for(const name of ['Keep looking','Get ready']) {
+    const cue=page.getByRole('button',{name});
+    await cue.waitFor();
+    const card=page.locator('.morning-thought .speech-card');
+    const portrait=await card.locator('.portrait').boundingBox();
+    const badge=await card.locator('.dlg-name').boundingBox();
+    const text=await card.locator('.dlg-text').boundingBox();
+    assert.ok(badge.x>=portrait.x+portrait.width && text.y>=badge.y+badge.height);
+    assert.equal(await cue.evaluate(b=>b.matches('.dlg-choices .dlg-next.primary')),true);
+    if(name==='Keep looking')await cue.tap();
+  }
   assert.equal(await page.evaluate(()=>localStorage.getItem('nyusim.save.v1')),null);
 });
 

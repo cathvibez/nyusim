@@ -1,3 +1,6 @@
+// Standalone scenes can render speech before the park entry point loads.
+import '@fontsource-variable/fredoka';
+import './dialogue.css';
 import type { Speaker } from './dialogue';
 import { el, uiRoot } from './dom';
 
