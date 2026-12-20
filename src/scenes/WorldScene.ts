@@ -1,3 +1,4 @@
+import { textBanner } from '../ui/textBanner';
 import { localizeLabel } from '../ui/language';
 import { callDue, weekGoal } from '../content/orientation';
 import { familyCall, openMeeting } from '../ui/orientation';
@@ -25,7 +26,7 @@ import { Hud } from '../ui/hud';
 import { ParkMusic } from '../game/parkMusic';
 import { openPhone } from '../ui/phone';
 import { checkReminders } from '../game/reminders';
-import { checkContactTexts, spotsRevealed } from '../game/contacts';
+import { checkContactTexts, CONTACT_INFO, takeIncomingText, spotsRevealed } from '../game/contacts';
 import { hasPhoto } from '../content/photos';
 import { morningWindow } from '../ui/morning';
 import { sideByNpc } from '../content/days';
@@ -137,11 +138,15 @@ export class WorldScene extends Phaser.Scene {
 
   create() {
     this.music = new ParkMusic();
-    const suspend = () => this.music.suspend(true);
+    const suspend = () => {
+      this.dismissText();
+      this.music.suspend(true);
+    };
     const resume = () => this.music.suspend(false);
     this.events.on('pause', suspend).on('sleep', suspend).on('resume', resume).on('wake', resume);
     this.events.once('shutdown', () => {
       this.events.off('pause', suspend).off('sleep', suspend).off('resume', resume).off('wake', resume);
+      this.dismissText();
       this.music.destroy();
     });
     postprocessSprites(this);
@@ -634,6 +639,7 @@ export class WorldScene extends Phaser.Scene {
     // The player's sheet texel → screen pixel ratio decides whether people are drawn pixel-crisp.
     setPeopleCrisp(this, this.player.sprite.scaleY * this.cameras.main.zoom >= 0.9);
     const dt = Math.min(dms / 1000, 0.05);
+    this.updateTextBanner(dms);
     if (!session.busy && !this.overview) {
       const ff = this.walk?.ff;
       if (!ff && !this.heist.active) advanceMinutes(Math.min(dms, 250) * TIME_SCALE / 60000);
@@ -1382,6 +1388,42 @@ export class WorldScene extends Phaser.Scene {
       this.rememberSpot();
       toast(message, 'good');
     });
+  }
+
+  private incoming?: { button: HTMLButtonElement; remaining: number };
+
+  private dismissText() {
+    this.incoming?.button.remove();
+    this.incoming = undefined;
+  }
+
+  private showText(sender: string, preview: string, open: () => void) {
+    const button = textBanner(sender, preview, () => {
+      if (session.busy || session.paused || this.overview) return;
+      this.dismissText();
+      open();
+    });
+    this.incoming = { button, remaining: 6000 };
+    uiRoot.append(button);
+    return button;
+  }
+
+  private updateTextBanner(elapsed: number) {
+    if (session.busy || session.paused || this.overview) {
+      if (this.incoming) this.dismissText();
+      return;
+    }
+    if (this.incoming) {
+      const { button } = this.incoming;
+      if (button === document.activeElement || button.matches(':active')) return;
+      this.incoming.remaining -= elapsed;
+      if (this.incoming.remaining <= 0) this.dismissText();
+      else if (this.incoming.remaining < 240) button.classList.add('leaving');
+      return;
+    }
+    if (this.firstFrame || this.traveling || this.walk?.ff) return;
+    const message = takeIncomingText();
+    if (message) this.showText(CONTACT_INFO[message.from].name, message.text, () => this.phone());
   }
 
   private phone() {

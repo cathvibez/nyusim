@@ -55,5 +55,15 @@ async function mount(id: string) {
     }
   }
   reopen.onclick = show;
-  show();
+  if (id === 'notification') {
+    const { textBanner } = await import('./ui/textBanner');
+    const { uiRoot } = await import('./ui/dom');
+    const banner = textBanner('Maya', save.contacts.texts[0].text, () => {
+      banner.remove();
+      reopen.hidden = false;
+      show();
+    });
+    reopen.hidden = true;
+    uiRoot.append(banner);
+  } else show();
 }

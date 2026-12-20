@@ -1,5 +1,6 @@
+import { textBanner } from './textBanner';
 import { el } from './dom';
-import { bubble, openHandset, phoneThread } from './handset';
+import { arrivalHome, bubble, deliver, openHandset, phoneThread } from './handset';
 import { townCar } from '../flight/terminal';
 import { luggageArt } from '../flight/luggage';
 import { avenue, taxi } from '../flight/avenue';
@@ -144,25 +145,41 @@ export function journey(host:HTMLElement, story:Journey, checkpoint:()=>void, do
   }
   function notification(){
     stage.classList.add('waiting');
-    const phone=btn(stage,'爸爸 · Dad　 New message',()=>{
+    const dadText = 'I transferred your living expenses. Let me know if you need more.';
+    const phone=textBanner('Dad', dadText, ()=>{
       phone.hidden=true;
       const {screen,close}=openHandset('Dad’s message',()=>{
         if(story.dad) drive();else phone.hidden=false;
       });
-      const thread=phoneThread(screen,'一家人 ❤️');
-      thread.append(bubble('I transferred your living expenses. Let me know if you need more.',{sender:'爸爸 · Dad'}),
-        bubble('Deposit received · +$20,000.00',{sender:'Bank'}));
-      const choices=el('footer',{className:'phone-replies'});thread.append(choices);
-      for(const answer of ['Thank you, Dad ❤️','That’s way too much!','I’ll try to spend responsibly.']){
-        btn(choices,answer,()=>{
-          story.dad=answer;checkpoint();choices.remove();
-          thread.append(bubble(answer,{sent:true}),bubble('Just enjoy your time there. We’re proud of you.',{sender:'爸爸 · Dad'}));
-          const footer=el('footer',{className:'phone-replies'});thread.append(footer);
-          btn(footer,'Back to the window',close).focus();screen.scrollTop=screen.scrollHeight;
+      arrivalHome(screen, () => {
+        const thread = phoneThread(screen, '一家人 ❤️');
+        const choices = el('footer', { className: 'phone-replies' });
+        for (const answer of ['Thank you, Dad ❤️','That’s way too much!','I’ll try to spend responsibly.']) {
+          btn(choices, answer, () => {
+            story.dad = answer;
+            checkpoint();
+            choices.remove();
+            deliver(thread, [
+              bubble(answer, { sent: true }),
+              bubble('Just enjoy your time there. We’re proud of you.', { sender: '爸爸 · Dad' }),
+            ], () => {
+              choices.replaceChildren();
+              thread.append(choices);
+              btn(choices, 'Back to the window', close).focus();
+            });
+          });
+        }
+        deliver(thread, [
+          bubble(dadText, { sender: '爸爸 · Dad' }),
+          bubble('Deposit received · +$20,000.00', { sender: 'Bank' }),
+        ], () => {
+          thread.append(choices);
+          choices.querySelector('button')!.focus({ preventScroll: true });
         });
-      }
-    },'dad-alert');
-    phone.focus({preventScroll:true});
+      });
+    });
+    stage.append(phone);
+    if (matchMedia('(pointer: fine)').matches) phone.focus({preventScroll:true});
   }
   function park(){
     set('park');jazz.pause();

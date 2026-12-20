@@ -1,0 +1,73 @@
+button.text-banner {
+  position: absolute;
+  inset: calc(var(--safe-t, 0px) + 10px) 0 auto;
+  margin-inline: auto;
+  width: min(396px, calc(100% - 24px - var(--safe-l, 0px) - var(--safe-r, 0px)));
+  box-sizing: border-box;
+  z-index: 22;
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding: 13px 16px 13px 12px;
+  border: 1px solid #ffffffba;
+  border-radius: 24px;
+  background: rgb(249 251 253 / 92%);
+  backdrop-filter: blur(22px) saturate(145%);
+  box-shadow: 0 5px 20px #12243433, 0 1px 3px #1224341a;
+  color: #141b23;
+  font: 400 15px/1.28 system-ui, sans-serif;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button.text-banner[hidden] { display: none; }
+.text-banner strong { font-size: 16px; font-weight: 650; }
+.text-banner small { color: #56606d; font-size: 13px; }
+.text-preview {
+  grid-column: 2 / -1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.text-avatar {
+  position: relative;
+  grid-row: 1 / 3;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: linear-gradient(#698eaa, #365672);
+  color: white;
+  font-size: 22px;
+  font-weight: 500;
+}
+.text-avatar .messages-icon {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  right: -2px;
+  bottom: -2px;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1.5px #f8fafc;
+}
+.text-avatar .messages-icon::before { box-shadow: -3px 4px 0 -4px white; }
+button.text-banner:active { background: #e3edf5; }
+button.text-banner:focus-visible { outline: 3px solid #1383e7; outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  button.text-banner {
+    --above-screen: translateY(calc(-100% - var(--safe-t, 0px) - 24px));
+    animation: text-arrive .46s cubic-bezier(.2,.87,.28,1.16) both;
+  }
+  button.text-banner.leaving { animation: text-leave .24s ease-in both; }
+  @keyframes text-leave { to { transform: var(--above-screen); } }
+  @keyframes text-arrive {
+    from { transform: var(--above-screen); }
+    to { transform: translateY(0); }
+  }
+}

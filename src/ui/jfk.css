@@ -50,13 +50,13 @@
 .jfk .terminal { touch-action:none; }
 .jfk .airport-sign { pointer-events:none; }
 .jfk .arrival-note { pointer-events:none; }
-.jfk .actions > button {
+.jfk .actions > button:where(:not(.text-banner)) {
   cursor:pointer; font:inherit; color:#30263e; border:2px solid #30263e;
   border-radius:18px; padding:.6em .95em; background:#ffdc87; box-shadow:0 3px #30263e;
   touch-action:manipulation;
 }
-.jfk .actions > button { position:absolute; right:4%; top:max(4%, env(safe-area-inset-top)); }
-.jfk .actions > .notification, .jfk .actions > .direction {
+.jfk .actions > button:where(:not(.text-banner)) { position:absolute; right:4%; top:max(4%, env(safe-area-inset-top)); }
+.jfk .actions > .direction {
   top:auto; bottom:max(3%,env(safe-area-inset-bottom)); right:50%; transform:translateX(50%);
   width:max-content; max-width:94%; background:#fff6df;
 }
@@ -156,3 +156,12 @@
 }
 .jfk:not(.curb) .actions:has(.belt) .pickup {bottom:31%;width:min(96%,96vh)}
 .jfk:not(.curb) .pickup button {max-width:27vh}
+
+/* Keep the required arrival notification clear of the airport controls. */
+.jfk:has(.text-banner:not([hidden])) .airport-sign { top: calc(var(--safe-t, 0px) + 102px); }
+@media (max-width: 680px) {
+  #opening.jfk:has(.text-banner:not([hidden])) > :is(.airport-sound, .language-toggle) {
+    top: auto;
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+}

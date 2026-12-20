@@ -8,6 +8,7 @@ import { bags, thoughts } from '../content/jfk';
 import { airportArt } from '../flight/concourse';
 import { suitcase, terminal } from '../flight/terminal';
 import './jfk.css';
+import { textBanner } from './textBanner';
 import { openFamilyChat } from './familyChat';
 
 export async function arrive(root: HTMLElement, leave: () => void) {
@@ -135,7 +136,9 @@ export async function arrive(root: HTMLElement, leave: () => void) {
     message();
     if (!replied) {
       chime(790);
-      button(actions,'一家人 ❤️   ·   Mom  “Have you landed?”',chat,'notification').focus({preventScroll:true});
+      const banner = textBanner('Mom', 'Have you landed?', chat);
+      actions.append(banner);
+      if (matchMedia('(pointer: fine)').matches) banner.focus({preventScroll:true});
     } else {
       button(actions,'Baggage claim  ↘',toStairs,'direction');
     }

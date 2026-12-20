@@ -1407,16 +1407,6 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
 .arrival-home img { width: min(70%, 25dvh); image-rendering: pixelated; }
 .arrival-home .app { padding: 12px 24px; border-radius: 24px; background: #ffffff20; }
 .arrival-home .app-label { font-size: 15px; }
-.jfk .actions > .notification::before {
-  content: '';
-  display: inline-block;
-  vertical-align: middle;
-  background: url('/sprites/item_smartphone.png') center / contain no-repeat;
-  width: 32px;
-  height: 32px;
-  image-rendering: pixelated;
-  margin-right: 6px;
-}
 .typing { color: #68737e; letter-spacing: 3px; }
 @media (prefers-reduced-motion: no-preference) {
   .incoming { animation: message-pop .24s ease-out; transform-origin: bottom left; }

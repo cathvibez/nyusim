@@ -939,7 +939,8 @@ async function rideToPark(page) {
   await press(/Get in the rear/);
   await press('Yes, please.');
   if (!await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)) await press('Skip drive');
-  await press(/New message/);
+  await press(/I transferred your living expenses/);
+  await press(/Messages/);
   await press(/Thank you, Dad/);
   await press('Back to the window');
   if (!await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)) await press('Skip drive');
@@ -1106,6 +1107,30 @@ test('phone combines To-do and reminders and keeps Albert inside the handset', a
   await page.getByLabel('Close Albert').tap();
   await page.locator('.app-grid').waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('nyusim.save.v1')), null);
+});
+
+test('a new park text slides in at the top and opens the phone without reading it', async t => {
+  const page = await newPage(t, { viewport: { width: 375, height: 667 }, hasTouch: true, reducedMotion: 'no-preference' });
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('nyusim.save.v1')) localStorage.setItem('nyusim.save.v1', JSON.stringify({
+      seenIntro: true, mapV: 2, day: 2, calendarTimes: true,
+      contacts: { saved: { june: 470 }, texts: [], offered: {}, hinted: {} },
+    }));
+  });
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  const banner = page.locator('.text-banner').filter({ hasText: 'June' });
+  await banner.waitFor();
+  assert.equal(await banner.evaluate(b => getComputedStyle(b).animationName), 'text-arrive');
+  await banner.tap();
+  await page.locator('.messages-icon.has-unread').waitFor();
+  assert.equal(await page.locator('.text-banner').count(), 0);
+  await page.locator('.messages-app').tap();
+  await page.getByText(/Open rehearsal today/).waitFor();
+  await page.getByRole('button', { name: 'Close phone' }).tap();
+  await page.reload();
+  await ready(page, 'classic');
+  assert.equal(await page.locator('.phone-btn.has-unread, .text-banner').count(), 0);
 });
 
 test('Messages keeps unseen texts unread when the phone closes mid-conversation', async t => {

@@ -1,7 +1,6 @@
 // Contacts: people in the Square give you their number once they like you.
 // Saved numbers live in the phone's Messages app, along with the texts they send.
 import { save, session, calendarMinutes, persist } from './state';
-import { localize } from '../ui/language';
 import { toast } from '../ui/dom';
 import { PHOTO_SPOTS, hasPhoto } from '../content/photos';
 
@@ -43,11 +42,20 @@ export function markRead(message: Text) {
   persist();
 }
 
+// Hold deliveries during conversations, travel and loading. Only the inbox is saved.
+const arrivals: Text[] = [];
+export function takeIncomingText() {
+  while (arrivals.length) {
+    const message = arrivals.shift()!;
+    if (!message.read && save.contacts?.texts.includes(message)) return message;
+  }
+}
+
 export function sendText(from: ContactId, text: string) {
-  cs().texts.push({ from, text, at: session.clock });
+  const message = { from, text, at: session.clock };
+  cs().texts.push(message);
+  arrivals.push(message);
   persist();
-  const first = localize(text).split('\n')[0];
-  toast(`💬 ${CONTACT_INFO[from].name}: ${first.length > 60 ? `${first.slice(0, 57)}…` : first}`, 'info', 4500);
 }
 
 /** Should this person offer their number now? Only once per two friendship points after a "Maybe later". */

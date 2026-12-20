@@ -233,7 +233,7 @@ const labels: Record<string, string> = {
   'Landing at JFK': '抵达肯尼迪机场', 'International arrivals': '国际到达', 'Sound off': '声音已关闭', 'Sound on': '声音已开启',
   'Continue to arrivals': '前往到达大厅', Captain: '机长', 'Welcome to New York.': '欢迎来到纽约。',
   'Seat belt sign off': '安全带指示灯已熄灭', 'Flight attendant': '乘务员', 'Enjoy New York, miss!': '祝你在纽约玩得开心！', 'Thank you!': '谢谢！',
-  '一家人 ❤️   ·   Mom  “Have you landed?”': '一家人 ❤️   ·   妈妈 “到了吗？”', 'Family chat': '家庭群聊',
+  'Have you landed?': '到了吗？', now: '刚刚', 'Open phone': '打开手机', 'Family chat': '家庭群聊',
   '妈妈 · Mom': '妈妈', '爸爸 · Dad': '爸爸', Mom: '妈妈', Dad: '爸爸', '宝贝，到了吗？\nHoney, have you landed?': '宝贝，到了吗？',
   'The driver is already waiting for you.': '司机已经在等你了。', 'Remember to send us a picture!': '记得给我们发张照片！',
   'Just landed! Everything went smoothly ❤️': '刚落地！一切顺利 ❤️', 'Good. Now I can finally go to sleep!': '那就好。我终于可以放心睡觉了！',
