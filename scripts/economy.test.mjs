@@ -116,3 +116,227 @@ test('old office waits for completed plans and each new morning, including older
   s.edition='family';
   assert.equal(keepsakeGoal(s,22),undefined);
 });
+
+test('Advising respects class times, missed visits, saved notes and Redo Day', async () => {
+  const { save, session, currentDay, snapshotDayStart, redoDay, advanceToNextDay } = state;
+  const { availability, bookVisit, finishVisit, visitStatus, cancelVisit } = await server.ssrLoadModule('/src/game/advising.ts');
+  save.day = 1;
+  session.clock = 480;
+  save.flags.story = false;
+  save.albert.schedule = ['cs101'];
+  snapshotDayStart();
+  assert.equal(bookVisit({day: 1, start: 570}), false);
+  assert.ok(availability().every(slot => (slot.day - 1) % 7 < 5));
+  assert.equal(bookVisit({day: 1, start: 660}), true);
+  assert.equal(stored.advising.start, 660);
+  save.albert.schedule.push('french');
+  assert.equal(visitStatus(save.advising), 'Class conflict');
+  assert.equal(finishVisit(save.advising, true), undefined);
+  save.albert.schedule.pop();
+  session.clock = 705;
+  assert.equal(visitStatus(save.advising), 'Missed');
+  assert.equal(bookVisit({day: 2, start: 660}), true);
+  assert.equal(finishVisit(save.advising, false), undefined);
+  advanceToNextDay();
+  assert.equal(currentDay(), 2);
+  assert.match(finishVisit(save.advising, false), /Writing as Exploration/);
+  assert.equal(session.clock, 705);
+  assert.equal(visitStatus(stored.advising), 'Completed');
+  assert.equal(finishVisit(save.advising, true), undefined);
+  redoDay();
+  assert.equal(visitStatus(save.advising), 'Confirmed');
+  assert.match(finishVisit(save.advising, true), /Intro to Computer Science/);
+  assert.equal(bookVisit(availability()[0]), true);
+  cancelVisit();
+  assert.equal(stored.advising, undefined);
+});
+
+test('Classroom limits chats to the time before lecture and counts each visit once', async () => {
+  const { classroomSession, seats } = await server.ssrLoadModule('/src/game/classroom.ts');
+  const { CATALOG } = await server.ssrLoadModule('/src/content/courses.ts');
+  const course = CATALOG.find(c => c.id === 'expos');
+  const { save, session } = state;
+  save.flags.story = false;
+  session.clock = course.start - 1.25;
+  const before = save.race.attendance?.expos?.visits ?? 0;
+  const [left, right] = seats[0].neighbors;
+  const friendship = save.friendship[left.id] ?? 0;
+  const room = classroomSession(course, 'Attended', true);
+  room.chat(left.id);
+  room.chat(left.id);
+  assert.equal(session.clock, course.start - 0.25);
+  room.chat(right.id);
+  assert.equal(session.clock, course.start);
+  assert.equal(room.canChat(), false);
+  room.finish();
+  room.finish();
+  assert.equal(save.race.attendance.expos.visits, before + 1);
+  assert.equal(save.friendship[left.id], friendship + 1);
+  assert.equal(session.clock, course.end);
+});
+
+test('Lecture choices change the course average once per meeting and Redo Day restores notes and grades', async () => {
+  const { lectureSession, average } = await server.ssrLoadModule('/src/game/lecture.ts');
+  const { CATALOG } = await server.ssrLoadModule('/src/content/courses.ts');
+  const course = CATALOG.find(c => c.id === 'cs101');
+  const { save, session, snapshotDayStart, redoDay } = state;
+  delete save.grades;
+  session.clock = course.start;
+  const first = lectureSession(course, true);
+  first.record();
+  assert.equal(average(course), undefined);
+  for (let i = 0; i < 3; i++) first.play('notes', true);
+  first.record();
+  first.record();
+  assert.equal(session.clock, course.end);
+  assert.equal(average(course), 'A · 93%');
+  assert.equal(save.grades.cs101.notes.length, 3);
+  snapshotDayStart(course.start);
+  session.clock = course.start;
+  session.stamina = 0;
+  const second = lectureSession(course, true);
+  assert.equal(second.play('answer', false), -3);
+  assert.equal(second.play('text'), -6);
+  assert.equal(second.play('sleep'), -12);
+  assert.equal(session.stamina, 0.35);
+  second.record();
+  assert.equal(average(course), 'C · 74%');
+  redoDay();
+  assert.equal(average(course), 'A · 93%');
+  assert.equal(save.grades.cs101.count, 1);
+  const third = lectureSession(course, true);
+  for (let i = 0; i < 3; i++) third.play('answer', true);
+  assert.equal(third.score, 100);
+});
+
+test('Coursework uses only saved notes, keeps one deadline per unit and rolls back on Redo Day', async () => {
+  const { lectureSession, average } = await server.ssrLoadModule('/src/game/lecture.ts');
+  const { score, units, review, respond, due, notesFor, available, postWork } = await server.ssrLoadModule('/src/game/coursework.ts');
+  const { CATALOG } = await server.ssrLoadModule('/src/content/courses.ts');
+  const course = CATALOG.find(c => c.id === 'cs101');
+  const { save, session, snapshotDayStart, redoDay } = state;
+  const desk = {place:'Bobst', friends:['class-noor']};
+  const room = {place:'classroom'};
+  const before = save.friendship['class-noor'] ?? 0;
+  save.day = 3;
+  save.grades = {};
+  save.coursework = {};
+  session.clock = course.start;
+  const lecture = lectureSession(course, true);
+  lecture.play('notes', true);
+  lecture.play('answer', true);
+  lecture.play('answer', true);
+  lecture.record();
+  const unit = () => units(course).at(-1);
+  assert.equal(due(unit(), 'homework'), 5);
+  assert.equal(due(unit(), 'exam'), 10);
+  assert.equal(available(unit(), 'exam', room), false);
+  assert.equal(notesFor(course).length, 1);
+  snapshotDayStart();
+  review(course, unit(), 1, desk);
+  review(course, unit(), 0, desk);
+  review(course, unit(), 0, desk);
+  assert.equal(session.clock, course.end + 5);
+  for (const answer of ['steps', 'repeat', 'condition']) respond(course, unit(), 'homework', answer, desk);
+  assert.equal(score(unit(), 'homework'), 100);
+  assert.equal(average(course), 'A · 99%');
+  redoDay();
+  assert.deepEqual(unit().reviewed, []);
+  assert.deepEqual(unit().homework, []);
+  assert.equal(save.friendship['class-noor'], before + 1);
+  save.day = 10;
+  session.clock = course.start - 10;
+  postWork(course);
+  assert.equal(units(course).length, 1);
+  assert.equal(score(unit(), 'homework'), 0);
+  review(course, unit(), 0, desk);
+  assert.equal(available(unit(), 'exam', room), false);
+  session.clock = course.start;
+  assert.equal(available(unit(), 'exam', desk), false);
+  respond(course, unit(), 'exam', 'The total distance', room);
+  assert.equal(unit().retry, 'The total distance');
+  const time = session.clock;
+  respond(course, unit(), 'exam', 'An ordered list of turns', room);
+  assert.equal(session.clock, time + 10);
+  respond(course, unit(), 'exam', 'A constant', room);
+  respond(course, unit(), 'exam', 'age < 6', room);
+  assert.equal(score(unit(), 'exam'), 67);
+  assert.equal(average(course), 'D · 63%');
+  assert.equal(available(unit(), 'exam', room), false);
+  save.day++;
+  postWork(course);
+  assert.equal(units(course).length, 2);
+  assert.equal(score(unit(), 'exam'), undefined);
+});
+
+test('Every Albert course has a complete homework set and a matching exam, including missed deadlines', async () => {
+  const { CATALOG } = await server.ssrLoadModule('/src/content/courses.ts');
+  const { newUnit, question, available, score } = await server.ssrLoadModule('/src/game/coursework.ts');
+  const { save, session } = state;
+  for (const course of CATALOG) {
+    const unit = newUnit(2, course);
+    assert.ok(course.days.includes('MTWRFSU'[(unit.slot.day - 1) % 7]));
+    for (const kind of ['homework', 'exam']) for (let i = 0; i < 3; i++) {
+      const q = question(course, unit, kind);
+      assert.ok(q.choices.includes(q.answer));
+      assert.equal(new Set(q.choices).size, kind === 'homework' ? 2 : 3);
+      unit[kind].push(true);
+    }
+  }
+  const unit = newUnit(2, CATALOG[0]);
+  save.day = 8;
+  session.clock = unit.slot.end - 1;
+  assert.equal(available(unit, 'exam', {place:'classroom'}), false);
+  assert.equal(score(unit, 'homework'), 0);
+  assert.equal(score(unit, 'exam'), undefined);
+  session.clock = unit.slot.end;
+  assert.equal(score(unit, 'exam'), 0);
+});
+
+test('Study rooms have clear routes from the door and between all three seats at every table', async () => {
+  const { studyLayout, entrance, approach, chair, distance } = await server.ssrLoadModule('/src/game/studyRoom.ts');
+  for (const library of [false, true]) {
+    const layout = studyLayout(library);
+    assert.equal(layout.spots.length, 3);
+    for (const spot of layout.spots) {
+      assert.ok(!layout.free(spot));
+      for (const side of [-1, 0, 1]) {
+        const end = approach(spot, side);
+        assert.ok(layout.free(end));
+        assert.ok(!layout.free(chair(spot, side)));
+        for (const start of [entrance, ...layout.spots.map(s => approach(s, side))]) {
+          let p = start;
+          for (const q of layout.route(start, end)) {
+            const n = Math.ceil(distance(p,q) * 15);
+            for (let i=1; i<=n; i++) {
+              assert.ok(layout.free({x:p.x+(q.x-p.x)*i/n, z:p.z+(q.z-p.z)*i/n}), spot.name);
+            }
+            p = q;
+          }
+          assert.ok(distance(p,end)<.001, spot.name);
+        }
+      }
+    }
+  }
+});
+
+test('Home activities are reachable without a class and Noor earns friendship once per day', async () => {
+  const { homeSpots, chatWithNoor } = await server.ssrLoadModule('/src/game/dorm.ts');
+  const { studyLayout, entrance, distance } = await server.ssrLoadModule('/src/game/studyRoom.ts');
+  const layout = studyLayout(false);
+  for (const { target } of homeSpots) {
+    assert.ok(layout.free(target));
+    for (const start of [entrance, ...homeSpots.map(s => s.target)]) {
+      const end = layout.route(start, target).at(-1) ?? start;
+      assert.ok(distance(end, target) < .001);
+    }
+  }
+  const before = state.save.friendship['class-noor'] ?? 0;
+  assert.ok(chatWithNoor(0));
+  assert.equal(chatWithNoor(1), false);
+  assert.equal(stored.roommateChat.topic, 1);
+  assert.equal(stored.friendship['class-noor'], before+1);
+  state.advanceToNextDay();
+  assert.ok(chatWithNoor(2));
+  assert.equal(stored.friendship['class-noor'], before+2);
+});

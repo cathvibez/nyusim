@@ -249,6 +249,9 @@ button.danger { background: var(--red); color: #fff; border: none; border-radius
 .alb-result > div { flex: 1; }
 .alb-result .icon { font-size: 20px; }
 .ok { font-weight: 700; color: var(--green); white-space: nowrap; }
+.alb-grades { margin: 10px 0; padding: 10px; background: #f5eefb; border-left: 4px solid #673589; }
+.alb-grades summary { cursor: pointer; font-weight: 600; color: #502075; }
+.alb-grades p { margin: 8px 0 0; }
 .alb-week { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 12px 0; }
 .alb-day { background: #fff; border-radius: 8px; padding: 6px; min-height: 120px; font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
 .alb-day > b { text-align: center; color: #666; }

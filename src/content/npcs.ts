@@ -1,3 +1,7 @@
+import type { StudyPlace } from '../game/coursework';
+import { enrolledCourses } from '../game/schedule';
+import { finishVisit, visitMinutes, visitStatus } from '../game/advising';
+import { currentDay } from '../game/state';
 import { formatMoney } from '../game/money';
 // Content: who lives in the Square, where they stand, and what they say.
 // Dialogue scripts are async functions so branching reads top-to-bottom.
@@ -8,10 +12,9 @@ import { SPEAKERS } from './speakers';
 import { say, endTalk, type Choice, Speaker } from '../ui/dialogue';
 import { save, session, addMoney, bumpFriend, persist, dailyStats } from '../game/state';
 import { toast } from '../ui/dom';
-import { assignment, bedtimeChoices } from './days';
-import { firstSession, attend } from '../game/schedule';
+import { firstSession } from '../game/schedule';
 import { fmtClock } from '../game/state';
-import { daysOn, goToSleep, sleepWarning, setStoryFlag, nextGoal, lunchRushLocked } from '../game/days';
+import { daysOn, setStoryFlag, nextGoal, lunchRushLocked } from '../game/days';
 import { questStep } from '../game/pianoQuest';
 import { ContactId, wantsToOffer, declineOffer, saveNumber, hasNumber } from '../game/contacts';
 
@@ -19,14 +22,15 @@ import { ContactId, wantsToOffer, declineOffer, saveNumber, hasNumber } from '..
 export interface GameHooks {
   openChess(hustlerId: string, mode?: 'practice' | 'final'): void;
   openAlbert(): void;
+  openStudy(place: StudyPlace): void;
   openLunchRush(): void;
   openJazzHands(): void;
+  enterClass(course: import('./courses').Course): void;
   openPianoClass(): void;
   openLookalike(): void;
   openSquirrelWhisperer(): void;
   startHeist(): void;
   heistActive(): boolean;
-  startRace(): void;
   flashScreen(color: number): void;
   playerHasHalalBuff(): boolean;
   raceActive(): boolean;
@@ -74,12 +78,8 @@ async function guardTalk(h: GameHooks) {
     const choice = await say(s, `${course.title} · ${course.room}. ${late ? 'You can still catch the make-up session.' : 'Your first meeting starts at ' + fmtClock(course.start) + '.'}`, [
       { text: 'I’m here for class.', detail: 'Attend first class' }, 'I’ll come back later.',
     ]);
-    if (choice === 0) {
-      await say({ ...SPEAKERS.bobst, name: course.professor }, assignment);
-      attend(late ? { ...course, end: session.clock + 15 } : course, 'Attended', session.clock <= course.start);
-      persist();
-    }
     endTalk();
+    if (choice === 0) h.enterClass(late ? { ...course, end: session.clock + 15 } : course);
     return;
   }
   const f = save.friendship.guard ?? 0;
@@ -543,7 +543,7 @@ async function froshTalk(h: GameHooks) {
 
 // ---------------------------------------------------------------- Orientation Week
 /** Goddard Hall: check in first (needs your NYU ID), then it's where you sleep to end the day. */
-async function dormTalk() {
+async function dormTalk(h: GameHooks) {
   if (daysOn() && !save.flags.goddardCheckin) {
     const next = nextGoal();
     if (next && next.id !== 'checkin') {
@@ -551,16 +551,13 @@ async function dormTalk() {
       endTalk();
       return;
     }
-    await say(SPEAKERS.dorm, 'Welcome to Goddard! NYU ID? ...Perfect. Room 4B. Your roommate already took the bed by the window.');
+    await say(SPEAKERS.dorm, 'Welcome to Goddard! NYU ID? ...Perfect. Room 4B. Your roommate Noor took the teal bed. The purple one is yours.');
     endTalk();
     setStoryFlag('goddardCheckin');
-    toast('🧳 Room 4B · Enter Goddard again to sleep.', 'good', 4000);
+    toast('🧳 Room 4B · Enter Goddard again to go home.', 'good', 4000);
     return;
   }
-  const warn = sleepWarning();
-  const c = await say(SPEAKERS.you, warn ?? 'My roommate’s already asleep. Call it a day?', bedtimeChoices(warn));
-  endTalk();
-  if (c === 0) goToSleep();
+  h.openStudy('Goddard Hall');
 }
 
 /** The NYU ID desk at Kimmel. */
@@ -597,12 +594,36 @@ async function bobstTalk(h: GameHooks) {
     endTalk();
     return;
   }
-  const c = await say(SPEAKERS.bobst, 'Welcome to Bobst. A public computer is open. It has a sticky keyboard and 9% of a semester\'s worth of crumbs.', [
+  const visit = save.advising;
+  const booked = visit && visit.day === currentDay() && visitStatus(visit) === 'Confirmed';
+  const early = booked && session.clock < visit.start;
+  const choices: Choice[] = [
     { text: 'I should get my classes sorted.', detail: 'Log into Albert' },
     'I’ll come back later.',
-  ]);
+  ];
+  if (enrolledCourses().length) choices.splice(1, 0, { text: 'Study at Bobst', detail: 'Notes, homework & friends' });
+  if (booked) choices.unshift({
+    text: early ? 'Wait for Mr. Rivera' : 'Meet Mr. Rivera',
+    detail: 'Study Room 2 · ' + fmtClock(visit.start) + ' – ' + fmtClock(visit.start + visitMinutes),
+  });
+  const c = await say(SPEAKERS.bobst, booked
+    ? 'Academic Advising is upstairs in Study Room 2. The public computer is free, too.'
+    : 'Welcome to Bobst. A public computer is open. It has a sticky keyboard and 9% of a semester\'s worth of crumbs.', choices);
+  if (booked && c === 0) {
+    const topic = await say(SPEAKERS.rivera, 'Come in! I saved us the table by the window. What’s on your mind?', [
+      'Can we look at my classes?', 'How do I balance the workload?',
+    ]);
+    const note = finishVisit(visit, topic === 1);
+    if (note) {
+      const follow = await say(SPEAKERS.rivera, note, ['Thanks, I’ll take a look in Albert.', 'Thanks, see you around!']);
+      endTalk();
+      if (follow === 0) h.openAlbert();
+      return;
+    }
+  }
   endTalk();
-  if (c === 0) h.openAlbert();
+  if (c === (booked ? 1 : 0)) h.openAlbert();
+  else if (c === (booked ? 2 : 1) && enrolledCourses().length) h.openStudy('Bobst');
 }
 
 // ---------------------------------------------------------------- definitions
@@ -712,7 +733,7 @@ export function npcDefs(anchors: {
     },
     {
       id: 'goddard', name: 'Goddard Hall', behavior: 'static', at: () => anchors.goddard, speaker: SPEAKERS.dorm, talk: dormTalk,
-      get verb() { return !daysOn() || save.flags.goddardCheckin ? 'Sleep at' : 'Check in at'; },
+      get verb() { return !daysOn() || save.flags.goddardCheckin ? 'Enter' : 'Check in at'; },
       look: { skin: 0, hair: 0, top: 0, bottom: 0 }, prop: 'desk', sign: '🛏️ GODDARD',
     },
     {

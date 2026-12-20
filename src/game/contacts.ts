@@ -4,9 +4,10 @@ import { save, session, calendarMinutes, persist } from './state';
 import { toast } from '../ui/dom';
 import { PHOTO_SPOTS, hasPhoto } from '../content/photos';
 
-export type ContactId = 'tourist' | 'frosh' | 'halal' | 'guard' | 'june';
+export type ContactId = 'tourist' | 'frosh' | 'halal' | 'guard' | 'june' | 'study';
 
 export const CONTACT_INFO: Record<ContactId, { name: string; emoji: string; color: string }> = {
+  study: { name: 'Study group', emoji: '📚', color: '#6847a2' },
   june: { name: 'June', emoji: '🎻', color: '#167369' },
   tourist: { name: 'Tourist Dad', emoji: '📸', color: '#e76f51' },
   frosh: { name: 'Maya', emoji: '🎒', color: '#2469a1' },
@@ -14,7 +15,7 @@ export const CONTACT_INFO: Record<ContactId, { name: string; emoji: string; colo
   guard: { name: 'Officer Reggie', emoji: '🛡️', color: '#1e2a44' },
 };
 
-export interface Text { from: ContactId; text: string; at: number; read?: boolean }
+export interface Text { sent?: boolean; from: ContactId; text: string; at: number; read?: boolean }
 interface ContactsSave {
   /** Saved numbers: contact id → in-game clock when saved. */
   saved: Record<string, number>;
@@ -81,6 +82,7 @@ export const spotsRevealed = () => hasNumber('tourist');
 export const spotKnown = (id: string) => spotsRevealed() || hasPhoto(id);
 
 const WELCOME: Record<ContactId, () => string> = {
+  study: () => 'Welcome to the group!',
   june: () => 'June here! The cello made it to campus too 🎻',
   tourist: () => `Hi!! It's the dad from the park. Our list:\n${PHOTO_SPOTS.map((p, i) => `${i + 1}. ${p.title}`).join('\n')}\nPictures or it didn't happen! 📸`,
   frosh: () => 'it\'s maya!! I found Silver. now I can\'t find the exit 😭',
@@ -127,3 +129,10 @@ export function checkContactTexts() {
 }
 
 if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__contacts = { saveNumber, sendText, cs, save, session };
+
+export function lectureText(id: ContactId, message: string, reply: string) {
+  const contacts = cs();
+  contacts.saved[id] ??= calendarMinutes();
+  contacts.texts.push({ from: id, text: message, at: session.clock, read: true, sent: true },
+    { from: id, text: reply, at: session.clock, read: true });
+}

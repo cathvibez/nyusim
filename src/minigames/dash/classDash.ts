@@ -1,11 +1,9 @@
 import { localize } from '../../ui/language';
-// Mini-game: Next Class, the arcade dash.
+// Mini-game: Class Dash.
 // A 30–40 second lane runner up a Washington Square path to your building, then the
 // door gauntlet: ID tap (Reggie at Silver / Bobst turnstile) and elevator vs. stairs.
-import { assignment } from '../../content/days';
-import { attend, firstSession, nextMeeting } from '../../game/schedule';
-import { finishActivity, minutes, bedtime } from '../../game/activities';
-import { save, session, addMoney, persist, fmtClock, bumpFriend } from '../../game/state';
+import { finishActivity, minutes } from '../../game/activities';
+import { advanceMinutes, save, session, addMoney, persist, fmtClock, bumpFriend } from '../../game/state';
 import { el, modal, isTouch } from '../../ui/dom';
 
 interface Route { to: string; short: string; course: string; room: string; floor: number; gate: 'reggie' | 'turnstile' | 'none' }
@@ -91,9 +89,7 @@ function buildCourse(): Ob[] {
 }
 
 /** onDone gets the place you ran to (a CLASS_PLACES key) when you finished the run, so the world can put you there. */
-export function openClassDash(onDone: (arrivedAt?: string) => void) {
-  const meeting = nextMeeting();
-  const course = meeting?.offset === 0 ? meeting.course : undefined;
+export function openClassDash(onDone: (arrivedAt?: string, result?: { grade: string; onTime: boolean }) => void, course?: import('../../content/courses').Course) {
   const building = course?.room.split(' ')[0] ?? '';
   const route: Route = course ? {
     short: building, course: course.title + ' · ' + course.professor, room: course.room,
@@ -108,6 +104,7 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
   const classStart = course?.start ?? session.clock + allotted / 60;
   const startClock = Math.max(session.clock, classStart - allotted / 60);
   let gameSec = 0; // game seconds elapsed
+  let result: { grade: string; onTime: boolean } | undefined;
   let arrivedAt: string | undefined; // set once the run is finished
 
   let raf = 0;
@@ -120,7 +117,7 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
     document.removeEventListener('keyup', onKeyUp);
     closed = true;
     for (const d of disposers.splice(0)) d();
-    onDone(arrivedAt);
+    onDone(arrivedAt, result);
   }, { inPlay: () => inPlay, confirmText: () => 'Skip class? Tap again' });
   let inPlay = false;
   let closed = false;
@@ -138,7 +135,7 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
     card.replaceChildren(
       el('div', { className: 'dash-alert' }, [
         el('div', { className: 'dash-notif' }, [
-          el('b', { text: course ? '📅 Albert · Today' : meeting ? `Bonus run · Next class ${meeting.weekday} ${fmtClock(meeting.course.start)}` : '📅 Calendar · now' }),
+          el('b', { text: course ? '📅 Albert · Today' : '📅 Calendar · now' }),
           el('div', { text: `${route.course}` }),
           el('div', { className: 'fine', text: `${route.room} · starts ${fmtClock(classStart)} · ${course ? 'ends ' + fmtClock(course.end) : minutes.class + ' min'}` }),
         ]),
@@ -147,8 +144,8 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
       ]),
       el('div', { className: 'dash-guide', html: '<b>↔ Dodge</b><b>🏃 Hold to run</b><b>☕ Boost</b><b>🥙 Refuel</b>' }),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', text: course ? 'Attend until ' + fmtClock(course.end) : 'GO 🏃', onClick: () => void run() }),
-        el('button', { text: 'Skip class (it\'s fine)', onClick: close }),
+        el('button', { className: 'primary', text: course ? 'Run · attend until ' + fmtClock(course.end) : 'GO 🏃', onClick: () => void run() }),
+        el('button', { text: 'Back to the park', onClick: close }),
       ]),
     );
   };
@@ -609,8 +606,13 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
       addMoney(reward);
     }
     const grade = !onTime ? (spare > -20 ? 'C' : spare > -60 ? 'D' : 'F') : hits === 0 && spare > 15 ? 'S' : spare > 20 ? 'A' : 'B';
-    const welcome = !!firstSession();
-    if (course) attend(course, grade, onTime);
+    if (course) advanceMinutes(startClock + gameSec / 60 - session.clock);
+    if (course && session.clock < course.end) result = { grade, onTime };
+    else if (course) {
+      card.replaceChildren(el('h2', { text: 'Class has ended' }), el('button', { text: 'Head outside', onClick: close }));
+      persist();
+      return;
+    }
     persist();
     const verdict = onTime
       ? spare > 25 ? 'Early?! Who are you? You got the seat by the outlet.' : 'Made it! You slid into your seat as the slides went up.'
@@ -623,7 +625,7 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
           el('p', { className: 'big', text: onTime ? `${Math.floor(spare)}s to spare` : `${Math.floor(-spare)}s late` }),
         ]),
       ]),
-      el('p', { text: welcome ? assignment : verdict }),
+      el('p', { text: course ? (onTime ? 'You made it to the door. Find a seat!' : 'Class has started. Slip in quietly.') : verdict }),
       el('div', { className: 'lr-stats' }, [
         el('div', { className: 'lr-stat' }, [el('b', { text: route.short }), el('span', { text: route.room })]),
         el('div', { className: 'lr-stat' }, [el('b', { text: String(hits) }), el('span', { text: 'Collisions' })]),
@@ -631,8 +633,7 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
       ]),
       el('p', { className: 'fine', text: onTime ? (hits === 0 ? 'Flawless run bonus +$2.' : 'Fewer collisions and more spare time = more money.') : 'Tip: run in open stretches, save stamina for the end, grab ☕.' }),
       el('div', { className: 'btn-row' }, [
-        el('button', { className: 'primary', attrs: bedtime() ? { disabled: '' } : undefined, text: 'Another class', onClick: () => { close(); setTimeout(() => window.dispatchEvent(new CustomEvent('nyusim:race')), 250); } }),
-        el('button', { text: `Head out of ${route.short}`, onClick: close }),
+        el('button', { text: course ? `Enter ${course.room}` : `Head out of ${route.short}`, onClick: close }),
       ]),
     );
   };

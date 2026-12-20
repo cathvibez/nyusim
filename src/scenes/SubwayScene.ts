@@ -1,3 +1,4 @@
+import { playerSheet } from '../world/sprites';
 import { formatMoney } from '../game/money';
 import { localize } from '../ui/language';
 // Playable W 4 St–Washington Sq subway station scene:
@@ -505,7 +506,7 @@ export class SubwayScene extends Phaser.Scene {
     this.downTrain = new TrackTrain(this, 'down');
 
     // 3. Spawn player entering from the W 4 St stairs
-    this.player = new Character(this, 'sub_player', PLAYER_LOOK, 5.2, 13.0, undefined, { kind: 'sheet', key: 'player_walk' });
+    this.player = new Character(this, 'sub_player', PLAYER_LOOK, 5.2, 13.0, undefined, { kind: 'sheet', key: playerSheet(this) });
     this.player.face(1, 0);
 
     // 4. Spawn NPCs (Swipe Guy, Local Commuter, waiting passengers, subway pigeon)

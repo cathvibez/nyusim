@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270" shape-rendering="crispEdges">
+  <defs>
+    <pattern id="books" width="76" height="38" patternUnits="userSpaceOnUse">
+      <path fill="#543944" d="M0 0h76v38H0z"/>
+      <path fill="#27636b" d="M1 7h8v25H1zM53 5h7v27h-7z"/>
+      <path fill="#a84d4c" d="M10 2h6v30h-6zM61 9h9v23h-9z"/>
+      <path fill="#706197" d="M17 4h10v28H17zM43 7h9v25h-9z"/>
+      <path fill="#c78149" d="M29 9l5-2 8 23-5 2zM71 6h4v26h-4z"/>
+      <path fill="#f0c885" d="M2 10h6v2H2zM11 4h4v2h-4zM18 25h8v3h-8zM44 11h7v1h-7zM54 25h5v2h-5zM62 13h7v2h-7z"/>
+      <path fill="#302936" d="M0 30h76v8H0z"/>
+      <path fill="#bd7950" d="M0 32h76v4H0z"/>
+      <path fill="#f0b778" d="M0 32h76v1H0z"/>
+    </pattern>
+    <pattern id="windows" width="13" height="16" patternUnits="userSpaceOnUse">
+      <path fill="#52617b" d="M3 2h7v10H3z"/>
+      <path fill="#f3c888" d="M4 4h5v6H4z"/>
+    </pattern>
+    <g id="stack" stroke="#2e2a3a" stroke-width="2">
+      <path fill="#91533e" d="M0 13h112v227H0z"/>
+      <path fill="url(#books)" d="M6 18h100v204H6z"/>
+      <path fill="#d68c52" d="M-3 9h118v7H-3z"/>
+    </g>
+  </defs>
+  <path fill="#f1c18a" d="M0 0h480v270H0z"/>
+  <path fill="#ba7757" d="M0 0h480v9H0zM0 149h480v121H0z"/>
+  <path fill="#92d0e3" d="M132 24h216v122H132z"/>
+  <path fill="#fff3d9" d="M155 41h9v-5h20v5h10v4h-39zM250 58h14v-6h17v-4h10v6h15v7h-56z"/>
+  <path fill="#ac929b" d="M132 77h20V60h17v13h21v15h36V68h20v13h59V58h19v8h24v80H132z"/>
+  <path fill="#bd7460" d="M132 94h41V76h48v70h-89zM273 86h75v60h-75z"/>
+  <path fill="url(#windows)" d="M132 94h41V76h48v70h-89zM273 86h75v60h-75z"/>
+  <path fill="#678559" d="M132 130h13v-13h16v-8h16v6h21v11h21v-9h11v-9h36v5h18v13h19v-9h45v29H132z"/>
+  <path fill="#99b964" d="M141 124h10v-9h11v-7h15v9h-10v9h-26zM224 118v-8h11v-8h22v6h13v6h-24v5z"/>
+  <path fill="none" stroke="#483141" stroke-width="5" d="M132 24h216v122H132zM204 24v122M276 24v122M132 62h216"/>
+  <path fill="#99583f" stroke="#2e2a3a" stroke-width="2" d="M125 145h230v7H125z"/>
+  <use href="#stack" x="4"/><use href="#stack" x="364"/>
+  <path fill="#603d3e" d="M0 205h480v65H0z"/>
+  <path fill="#d68e58" stroke="#2e2a3a" stroke-width="3" d="M0 199h480v40H0z"/>
+  <path fill="#ffcb85" d="M0 234h480v3H0z"/>
+</svg>

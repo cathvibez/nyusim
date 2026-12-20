@@ -150,63 +150,14 @@ export function openWorldMap(o: WorldMapOpts) {
     zoomAt(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * (e.ctrlKey ? 0.012 : 0.003)), e.clientX - rect.left, e.clientY - rect.top);
   }, { passive: false });
 
-  const poly = (g: CanvasRenderingContext2D, ps: Pt[], dx = 0, dy = 0) => {
-    g.beginPath();
-    ps.forEach((p, i) => { const [x, y] = toScreen(p); i ? g.lineTo(x + dx, y + dy) : g.moveTo(x + dx, y + dy); });
-    g.closePath();
-  };
-  const line = (g: CanvasRenderingContext2D, ps: Pt[]) => {
-    g.beginPath();
-    ps.forEach((p, i) => { const [x, y] = toScreen(p); i ? g.lineTo(x, y) : g.moveTo(x, y); });
-  };
-
   const paint = (g: CanvasRenderingContext2D, w: number, h: number) => {
-    // parchment
-    g.fillStyle = C.paper; g.fillRect(0, 0, w, h);
-    g.lineJoin = 'round'; g.lineCap = 'round';
-
-    // streets: a soft band with a darker edge
-    for (const r of roads) { line(g, r.line); g.strokeStyle = C.streetEdge; g.lineWidth = (r.w + 1.6) * k; g.stroke(); }
-    for (const r of roads) { line(g, r.line); g.strokeStyle = C.street; g.lineWidth = r.w * k; g.stroke(); }
-
-    // the park
-    poly(g, park.poly as Pt[]); g.fillStyle = C.grass; g.fill(); g.strokeStyle = C.grassDark; g.lineWidth = Math.max(2, 1.2 * k); g.stroke();
-    for (const a of areas) {
-      if (a.kind === 'grass') { poly(g, a.poly as Pt[]); g.fillStyle = C.lawn; g.fill(); }
-    }
-    // paths
-    for (const p of paths) { line(g, p.line); g.strokeStyle = C.path; g.lineWidth = Math.max(1.5, Math.min(p.w, 6) * k); g.stroke(); }
-    // fountain
-    for (const a of areas) {
-      if (a.kind !== 'water') continue;
-      poly(g, a.poly as Pt[]); g.fillStyle = C.water; g.fill(); g.strokeStyle = C.waterRing; g.lineWidth = Math.max(2, 1.2 * k); g.stroke();
-    }
-    // trees: chunky blobs, only every other one so it stays readable
-    trees.forEach((t, i) => {
-      if (i % 2) return;
-      const [x, y] = toScreen(t as Pt), r = Math.max(2.5, 2.6 * k);
-      g.fillStyle = C.treeEdge; g.beginPath(); g.arc(x, y + r * 0.25, r, 0, Math.PI * 2); g.fill();
-      g.fillStyle = C.tree; g.beginPath(); g.arc(x, y, r * 0.92, 0, Math.PI * 2); g.fill();
-      g.fillStyle = C.treeHi; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.3, r * 0.4, 0, Math.PI * 2); g.fill();
-    });
-    // buildings: flat roofs with a drop shadow; NYU ones in violet
-    for (const b of buildings) {
-      if (b.kind === 'arch') continue;
-      const s = Math.max(2, 1.2 * k);
-      poly(g, b.poly, s, s); g.fillStyle = C.shadow; g.fill();
-      poly(g, b.poly); g.fillStyle = b.isNYU ? C.nyu : C.roof; g.fill();
-      g.strokeStyle = b.isNYU ? C.nyuEdge : C.roofEdge; g.lineWidth = Math.max(1.5, 0.5 * k); g.stroke();
-    }
-    // the Arch, as a little white landmark
-    poly(g, arch.poly, 2, 2); g.fillStyle = C.shadow; g.fill();
-    poly(g, arch.poly); g.fillStyle = '#fbf6ea'; g.fill(); g.strokeStyle = C.ink; g.lineWidth = 2; g.stroke();
-
+    paintSquare(g, w, h, k, toScreen);
     // a frame and a compass, like a paper map
     g.strokeStyle = C.paperEdge; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
     g.strokeStyle = C.ink; g.lineWidth = 2; g.strokeRect(11, 11, w - 22, h - 22);
     const cx = w - 34, cy = h - 40;
     g.fillStyle = C.ink; g.beginPath(); g.moveTo(cx, cy - 16); g.lineTo(cx + 6, cy); g.lineTo(cx, cy - 4); g.lineTo(cx - 6, cy); g.closePath(); g.fill();
-    g.font = '700 12px Fredoka Variable, system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(document.documentElement.lang === 'zh-CN' ? '北' : 'N', cx, cy + 12);
+    g.font = '700 12px Fredoka Variable, system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('N', cx, cy + 12);
   };
 
   // Keep buttons alive during drags so a moving map doesn't discard keyboard focus.
@@ -361,4 +312,79 @@ function openNyc(host: HTMLElement) {
     stage, note,
   );
   host.append(panel);
+}
+
+function paintSquare(g: CanvasRenderingContext2D, w: number, h: number, k: number, toScreen: (p: Pt) => Pt) {
+  const poly = (g: CanvasRenderingContext2D, ps: Pt[], dx = 0, dy = 0) => {
+    g.beginPath();
+    ps.forEach((p, i) => { const [x, y] = toScreen(p); i ? g.lineTo(x + dx, y + dy) : g.moveTo(x + dx, y + dy); });
+    g.closePath();
+  };
+  const line = (g: CanvasRenderingContext2D, ps: Pt[]) => {
+    g.beginPath();
+    ps.forEach((p, i) => { const [x, y] = toScreen(p); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+  };
+
+  // parchment
+  g.fillStyle = C.paper; g.fillRect(0, 0, w, h);
+  g.lineJoin = 'round'; g.lineCap = 'round';
+
+  // streets: a soft band with a darker edge
+  for (const r of roads) { line(g, r.line); g.strokeStyle = C.streetEdge; g.lineWidth = (r.w + 1.6) * k; g.stroke(); }
+  for (const r of roads) { line(g, r.line); g.strokeStyle = C.street; g.lineWidth = r.w * k; g.stroke(); }
+
+  // the park
+  poly(g, park.poly as Pt[]); g.fillStyle = C.grass; g.fill(); g.strokeStyle = C.grassDark; g.lineWidth = Math.max(2, 1.2 * k); g.stroke();
+  for (const a of areas) {
+    if (a.kind === 'grass') { poly(g, a.poly as Pt[]); g.fillStyle = C.lawn; g.fill(); }
+  }
+  // paths
+  for (const p of paths) { line(g, p.line); g.strokeStyle = C.path; g.lineWidth = Math.max(1.5, Math.min(p.w, 6) * k); g.stroke(); }
+  // fountain
+  for (const a of areas) {
+    if (a.kind !== 'water') continue;
+    poly(g, a.poly as Pt[]); g.fillStyle = C.water; g.fill(); g.strokeStyle = C.waterRing; g.lineWidth = Math.max(2, 1.2 * k); g.stroke();
+  }
+  // trees: chunky blobs, only every other one so it stays readable
+  trees.forEach((t, i) => {
+    if (i % 2) return;
+    const [x, y] = toScreen(t as Pt), r = Math.max(2.5, 2.6 * k);
+    g.fillStyle = C.treeEdge; g.beginPath(); g.arc(x, y + r * 0.25, r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = C.tree; g.beginPath(); g.arc(x, y, r * 0.92, 0, Math.PI * 2); g.fill();
+    g.fillStyle = C.treeHi; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.3, r * 0.4, 0, Math.PI * 2); g.fill();
+  });
+  // buildings: flat roofs with a drop shadow; NYU ones in violet
+  for (const b of buildings) {
+    if (b.kind === 'arch') continue;
+    const s = Math.max(2, 1.2 * k);
+    poly(g, b.poly, s, s); g.fillStyle = C.shadow; g.fill();
+    poly(g, b.poly); g.fillStyle = b.isNYU ? C.nyu : C.roof; g.fill();
+    g.strokeStyle = b.isNYU ? C.nyuEdge : C.roofEdge; g.lineWidth = Math.max(1.5, 0.5 * k); g.stroke();
+  }
+  // the Arch, as a little white landmark
+  poly(g, arch.poly, 2, 2); g.fillStyle = C.shadow; g.fill();
+  poly(g, arch.poly); g.fillStyle = '#fbf6ea'; g.fill(); g.strokeStyle = C.ink; g.lineWidth = 2; g.stroke();
+}
+
+/** A static crop of the park, with the walking route in world meters. */
+export function classMap(route: Pt[]) {
+  const canvas = el('canvas', { className: 'cal-map', attrs: { 'aria-label': 'Walking route to class' } });
+  const w = canvas.width = 540, h = canvas.height = 196;
+  const g = canvas.getContext('2d')!;
+  const xs = route.map(p => p[0]), ys = route.map(p => p[1]);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  const dx = Math.max(...xs) - x, dy = Math.max(...ys) - y;
+  const k = Math.min(4, (w - 70) / dx, (h - 55) / dy);
+  const project = ([px, py]: Pt): Pt => [w / 2 + (px - x - dx / 2) * k, h / 2 + (py - y - dy / 2) * k];
+  paintSquare(g, w, h, k, project);
+  g.beginPath();
+  for (const p of route) g.lineTo(...project(p));
+  g.lineWidth = 11; g.strokeStyle = 'white'; g.stroke();
+  g.lineWidth = 6; g.strokeStyle = '#68179b'; g.stroke();
+  for (const p of [route[0], route[route.length - 1]]) {
+    g.beginPath(); g.arc(...project(p), 11, 0, Math.PI * 2);
+    g.fillStyle = p === route[0] ? '#0876d7' : '#68179b';
+    g.fill(); g.strokeStyle = 'white'; g.lineWidth = 4; g.stroke();
+  }
+  return canvas;
 }

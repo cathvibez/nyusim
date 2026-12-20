@@ -1,3 +1,4 @@
+import { playerSheet } from '../world/sprites';
 import { localize } from '../ui/language';
 // Animated subway car interior cutscene: your student rides the chosen line with scrolling
 // tunnel/bridge views, live LED stop map, swaying straps, PA announcements, and station arrival.
@@ -359,7 +360,7 @@ export class SubwayCutscene extends Phaser.Scene {
 
     // The Player (your actual violet-hoodie NYU student sprite!) right near the center doors
     addShadow(360, 362, 48);
-    this.student = this.add.sprite(360, 360, 'player_walk', DIR_ROW.south * 8).setOrigin(0.5, 0.95).setScale(1.85 / 2);
+    this.student = this.add.sprite(360, 360, playerSheet(this), DIR_ROW.south * 8).setOrigin(0.5, 0.95).setScale(1.85 / 2);
     this.carGroup.add(this.student);
   }
 

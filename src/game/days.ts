@@ -73,8 +73,7 @@ function restoreDayTasks() {
     else delete save.flags[k];
   }
   save.halalOrders = Math.min(save.halalOrders, t.halalOrders);
-  if (currentDay() === 1 && !t.albertRuns) delete save.albert.schedule;
-  if (t.schedule) save.albert.schedule = t.schedule.slice();
+  save.albert.schedule = t.schedule?.slice();
   save.albert.runs = Math.min(save.albert.runs, t.albertRuns);
   persist();
   emit('todo');
@@ -169,7 +168,11 @@ function endDay(canCancel = false) {
       }
       const nd = advanceToNextDay();
       try { if (reveal) await revealMorning(); }
-      finally { release(); }
+      finally {
+        // The first sunrise already has its own wake-up and shade sequence.
+        if (reveal) { save.dormMorning = 'awake'; persist(); }
+        release();
+      }
       const expired = save.subway?.card?.unlimitedEndDay === nd - 1;
       toast(`☀️ Good morning! Day ${nd}${expired ? ' · 7-Day Unlimited expired' : ''}`, 'good', 3400);
     }, canCancel ? release : undefined);

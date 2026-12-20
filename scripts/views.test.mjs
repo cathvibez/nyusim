@@ -361,13 +361,33 @@ test('bench waiting, dorm sleep and reloading share one day across views', async
   await page.getByText('Citi Bike', { exact: true }).tap();
   await page.locator('.hud-prompt').filter({ hasText: 'Enter Goddard Hall' }).waitFor();
   await page.locator('.action-btn').tap();
-  await page.locator('.dlg-choice').filter({ hasText: 'Sleep' }).tap();
+  const tap = name => page.getByRole('button', {name, exact:true}).tap();
+  await tap('Wardrobe');
+  await tap('Cherry & denim');
+  await tap('Done');
+  await tap('Talk to Noor');
+  await tap('Can we keep the string lights?');
+  await page.getByText('Noor · Friendship +1').waitFor();
+  await tap('See you later');
+  await tap('My bed');
+  await tap('Stay up');
+  await tap('My bed');
+  await tap('Sleep until morning');
   await page.getByText('Sleep until 8 AM · Day 2').tap();
-  await clock.filter({ hasText: /Day 2 · 8:0\d AM/ }).waitFor();
+  await tap('Get up');
+  await tap('Calendar');
+  await page.getByText('Your schedule is empty').waitFor();
+  await tap('Close phone');
   await page.reload();
   await ready(page, 'perspective');
+  await tap('Head outside');
+  await clock.filter({ hasText: /Day 2 · 8:0\d AM/ }).waitFor();
   assert.match(await clock.innerText(), /Day 2 · 8:0\d AM/);
   assert.equal(await page.evaluate(() => window.__game.scene.keys.world.saveData.dayStart.clock), 480);
+  assert.deepEqual(await page.evaluate(() => {
+    const world = window.__game.scene.keys.world;
+    return [world.player.sprite.texture.key, world.saveData.friendship['class-noor']];
+  }), ['player_walk_2', 1]);
 });
 
 test('midnight waits for the player and carries a legacy wallet and pass into morning', async t => {
@@ -385,6 +405,8 @@ test('midnight waits for the player and carries a legacy wallet and pass into mo
   assert.equal(await page.locator('.day-end').count(), 1);
   assert.equal(await page.locator('.day-end').getByText('Stay up').count(), 0);
   await page.keyboard.press('Enter');
+  await page.getByRole('button', { name:'Get up' }).click();
+  await page.getByRole('button', { name:'Head outside' }).click();
   await page.locator('.hud-clock').filter({ hasText: /Day 5 · 8:0\d AM/ }).waitFor();
   const save = await page.evaluate(() => window.__game.scene.keys.world.saveData);
   assert.equal(save.dayStart.money, 17.25);
@@ -692,10 +714,19 @@ test('the planner leads from the ID desk through enrollment and sunrise to the B
   if (await page.getByText('Finish Enrolling', {exact:true}).isVisible()) await tap('Finish Enrolling');
   await tap('See my schedule');
   await tap('Log out of Albert');
+  await page.locator('.phone-btn').tap();
+  await page.locator('.app-calendar').tap();
+  await page.locator('.cal-week button').nth(1).tap();
+  const enrolled = await page.evaluate(() => window.__game.scene.keys.world.saveData.albert.schedule);
+  assert.equal(enrolled.length, 1);
+  await page.locator('.cal-event').filter({ hasText: 'Silver' }).tap();
+  assert.equal(await page.locator('.cal-primary').count(), 0);
+  await page.locator('.phone-x').tap();
   await visit('Move into', 'Goddard Hall');
   await next();
   await action();
-  await page.locator('.dlg-choice').filter({ hasText: 'Sleep' }).tap();
+  await page.getByRole('button', { name: 'My bed' }).tap();
+  await tap('Sleep until morning');
   await tap('Sleep until 8 AM · Day 2');
   await chooseMemory(page,'Camera','In my wallet');
   await page.waitForFunction(()=>window.__game.scene.keys.world.saveData.birthdayPhoto?.object==='Camera');
@@ -717,7 +748,7 @@ test('the planner leads from the ID desk through enrollment and sunrise to the B
   assert.deepEqual(await sash.boundingBox(), closed);
   assert.ok(await page.locator('.morning-shade').evaluate(e => e.getBoundingClientRect().bottom <
     document.querySelector('.morning-sash').getBoundingClientRect().top));
-  await page.getByRole('button', { name: 'Head outside' }).waitFor();
+  await page.getByRole('button', { name: 'Get ready' }).waitFor();
   assert.ok(await film.evaluate(v => v.paused && v.currentTime >= 7.75));
   await page.keyboard.press('Enter');
   await page.locator('.morning-room').waitFor({state: 'detached'});
@@ -729,10 +760,17 @@ test('the planner leads from the ID desk through enrollment and sunrise to the B
   await page.reload();
   await ready(page, 'perspective');
   assert.equal(await page.locator('.morning-room').count(), 0);
+  await page.locator('.dorm-calendar').tap();
+  await page.locator('.cal-event').filter({hasText:'Silver'}).first().waitFor();
+  await page.locator('.phone-x').tap();
+  await tap('Head outside');
   await visit('first class', 'Silver');
   await page.getByText(/Attend first class/).tap();
-  await page.locator('.dlg-text').filter({hasText:'DUMBO'}).waitFor();
-  await next();
+  await page.locator('.room-seat').first().tap();
+  await page.locator('.room-action').tap();
+  await page.locator('.room-lesson').filter({hasText:'DUMBO'}).waitFor();
+  await playLecture(page);
+  await tap('Head outside');
   await page.locator('.story-chip').filter({hasText:'Ride to Brooklyn'}).waitFor();
   assert.ok(await page.evaluate(() => window.__game.scene.keys.world.saveData.subway.unlocked));
 });
@@ -1433,3 +1471,294 @@ test('park games gain depth on Day 2 and projected chess squares still accept ta
     await board.waitFor({ state: 'detached' });
   }
 });
+
+test('Morning in Room 4B leads from the wardrobe and Noor to class through Calendar', async t => {
+  const page = await newPage(t, { viewport:{width:375,height:740}, hasTouch:true });
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('nyusim.save.v1')) localStorage.setItem('nyusim.save.v1', JSON.stringify({
+      seenIntro:true, mapV:2, day:2, spot:{x:369,y:147,clock:1439.9},
+      albert:{runs:1,schedule:['cs101'],bestScore:0,bestSchedule:[]},
+    }));
+  });
+  const tap = name => page.getByRole('button', { name, exact:true }).tap();
+  await page.goto(url);
+  await ready(page, 'classic');
+  await tap('Sleep until 8 AM · Day 3');
+  await tap('Get up');
+  await tap('Wardrobe');
+  await tap('Varsity stripes');
+  await tap('Done');
+  await tap('Talk to Noor');
+  await tap('Can we keep the string lights?');
+  await tap('See you later');
+  await tap('Calendar');
+  await page.locator('.cal-event').first().tap();
+  await page.locator('.cal-primary').filter({hasText:'Attend until'}).tap();
+  await page.locator('.room-seat').first().waitFor();
+  assert.equal(await page.locator('.study-room').count(), 0);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('nyusim.save.v1')));
+  assert.equal(saved.dormMorning, undefined);
+  assert.equal(saved.outfit, 1);
+  assert.equal(saved.friendship['class-noor'], 1);
+});
+
+test('Calendar follows Albert, limits attendance to today and remembers an on-time visit', async t => {
+  const page = await newPage(t, { viewport: { width: 320, height: 568 }, hasTouch: true });
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page, true);
+  await page.evaluate(() => { window.__game.scene.keys.world.saveData.albert.schedule = ['cs101', 'expos']; });
+  await page.locator('.phone-btn').tap();
+  await page.getByText('✉ Academic Advising').tap();
+  await page.getByText(/Albert shows 8 credits/).waitFor();
+  await page.getByText('Ask for advice').tap();
+  await page.getByText(/Texts & Ideas: Antiquity meets MW/).waitFor();
+  await page.getByText('Open Albert').tap();
+  await page.getByLabel('Close Albert').tap();
+  await page.locator('.app-calendar').tap();
+  await page.getByText('Tue', { exact: true }).tap();
+  await page.locator('.cal-event').filter({ hasText: 'Writing as Exploration' }).tap();
+  assert.equal(await page.locator('.cal-primary').count(), 0);
+  await page.locator('.cal-today').tap();
+  await page.locator('.cal-event').filter({ hasText: 'Computer Science' }).tap();
+  await page.locator('.cal-map').waitFor();
+  await page.getByText('Attend until 10:45 AM').tap();
+  assert.equal(await page.locator('.dash-card').count(), 0);
+  assert.equal(await page.evaluate(() => window.__game.scene.keys.world.saveData.race.attendance?.cs101), undefined);
+  await page.getByRole('button', {name:/Sit between Maya and Noor/}).tap();
+  await page.getByRole('button', {name:'Talk to Maya'}).tap();
+  await page.locator('.room-replies button').first().tap();
+  await page.getByText('Back to my seat').tap();
+  assert.equal(await page.locator('.room-person').count(), 1);
+  await page.getByRole('button', {name:'Talk to Noor'}).tap();
+  await page.locator('.room-replies button').last().tap();
+  await page.getByText('Back to my seat').tap();
+  await page.getByText('Wait for class').tap();
+  await playLecture(page);
+  await page.getByText('Head outside').tap();
+  assert.equal(await page.evaluate(() => window.__game.scene.keys.world.saveData.friendship['class-noor']), 1);
+  await page.reload();
+  await ready(page, 'classic');
+  await page.locator('.phone-btn').tap();
+  await page.getByText('Albert', { exact: true }).tap();
+  await page.getByText('My Schedule', { exact: true }).tap();
+  await page.locator('.alb-grades summary').filter({ hasText: 'C · 78%' }).tap();
+  await page.getByText(/An algorithm is a sequence of steps/).waitFor();
+  await page.getByLabel('Close Albert').tap();
+  await page.locator('.app-calendar').tap();
+  await page.locator('.cal-event').filter({ hasText: 'Attended' }).tap();
+  await page.getByText('Course average · C · 78%').waitFor();
+  assert.equal(await page.locator('.cal-primary').count(), 0);
+});
+
+test('Calendar offers a dash for the selected late meeting and allows walking in late', async t => {
+  const page = await newPage(t);
+  await page.addInitScript(() => localStorage.setItem('nyusim.save.v1', JSON.stringify({
+    seenIntro: true, mapV: 2, day: 1, spot: { x: 369, y: 147, clock: 569 },
+    albert: { runs: 1, schedule: ['cs101', 'core'], bestScore: 0, bestSchedule: [] },
+  })));
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await page.locator('.calendar-alert').click();
+  await page.getByText('Run to class').click();
+  await page.locator('.dash-card').filter({ hasText: 'Computer Science' }).waitFor();
+  await page.getByText('Back to the park').click();
+  await page.keyboard.press('p');
+  await page.locator('.app-calendar').click();
+  await page.locator('.cal-event').first().click();
+  await page.locator('.cal-secondary').click();
+  await page.locator('.room-seat').last().click();
+  await page.getByText('Join lecture').waitFor();
+  assert.equal(await page.locator('.room-person').count(), 0);
+  await page.getByText('Join lecture').click();
+  await playLecture(page, true);
+  await page.getByText('Head outside').click();
+  const record = await page.evaluate(() => window.__game.scene.keys.world.saveData.race.attendance);
+  assert.deepEqual(record.cs101, { day: 1, grade: 'Late', visits: 1 });
+  assert.equal(record.core, undefined);
+  const data = await page.evaluate(() => window.__game.scene.keys.world.saveData);
+  assert.deepEqual(data.grades.cs101, { total: 58, latest: 58, count: 1, notes: ['An algorithm is a sequence of steps.'] });
+  assert.equal(data.contacts.texts.filter(t => t.from === 'study').length, 2);
+});
+
+test('Advising email books a free slot, survives reload and leads to Mr. Rivera at Bobst', async t => {
+  const page = await newPage(t, { viewport: { width: 375, height: 740 }, hasTouch: true });
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page, true);
+  await page.evaluate(() => {
+    const save = window.__game.scene.keys.world.saveData;
+    save.albert.schedule = ['cs101'];
+    save.settings.textSpeed = 'instant';
+  });
+  const tap = text => page.getByText(text, { exact: true }).tap();
+  await page.locator('.phone-btn').tap();
+  await page.locator('.advisor-mail').tap();
+  await tap('Schedule appointment');
+  assert.equal(await page.locator('.visit-slot').first().innerText(), '11:00 AM');
+  await page.locator('.visit-slot').first().tap();
+  await tap('Book appointment');
+  await page.getByText('Academic Advising · Confirmed').waitFor();
+  await page.reload();
+  await ready(page, 'classic');
+  await page.locator('.phone-btn').tap();
+  await page.locator('.app-calendar').tap();
+  await page.locator('.cal-event.visit-event').tap();
+  await tap('Show Bobst on map');
+  await page.locator('.wm-pin[aria-label="Bobst"]').tap();
+  await tap('Citi Bike');
+  await page.locator('.world-map').waitFor({state:'detached'});
+  await page.locator('.action-btn').tap();
+  await page.locator('.dlg-choice').filter({hasText:'Wait for Mr. Rivera'}).tap();
+  await page.locator('.dialogue[aria-label="Mr. Rivera"] .dlg-choice').first().tap();
+  await page.getByText(/Writing as Exploration meets/).waitFor();
+  await page.locator('.dlg-choice').last().tap();
+  await page.locator('.phone-btn').tap();
+  await page.locator('.app-calendar').tap();
+  await page.locator('.cal-event.visit-event').filter({hasText:'Completed'}).tap();
+  await page.locator('.calendar').getByText(/Writing as Exploration meets/).waitFor();
+  assert.equal(await page.getByText('Show Bobst on map').count(), 0);
+});
+
+test('Advising can move to another day or cancel without changing the park save', async t => {
+  const page = await newPage(t, { viewport: {width: 320, height: 568}, hasTouch: true });
+  await page.goto(url + 'phone.html?screen=advising');
+  const tap = text => page.getByText(text, { exact: true }).tap();
+  await tap('Schedule appointment');
+  await page.locator('.visit-slot').first().tap();
+  await tap('Book appointment');
+  await tap('Manage appointment');
+  await tap('Reschedule');
+  await page.locator('.visit-slot').last().tap();
+  await tap('Confirm new time');
+  await page.getByText(/Meet at Bobst on Day/).waitFor();
+  await tap('‹ Back');
+  assert.equal(await page.locator('.cal-event.visit-event').count(), 1);
+  await page.locator('.cal-event.visit-event').tap();
+  await tap('Manage appointment');
+  await tap('Cancel appointment');
+  await tap('Cancel appointment');
+  await page.getByText('Schedule appointment').waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem('nyusim.save.v1')), null);
+});
+
+test('Coursework restores a homework draft and a studied exam retry across reloads', async t => {
+  const page = await newPage(t, { viewport: { width: 320, height: 568 }, hasTouch: true });
+  await page.addInitScript(() => {
+    if (localStorage.getItem('nyusim.save.v1')) return;
+    localStorage.setItem('nyusim.save.v1', JSON.stringify({
+      seenIntro: true, mapV: 2, day: 3, spot: { x: 369, y: 147, clock: 480 },
+      albert: { runs: 1, schedule: ['cs101'], bestScore: 0, bestSchedule: [] },
+      grades: { cs101: { total: 81, latest: 81, count: 1, notes: ['An algorithm is a sequence of steps.'] } },
+    }));
+  });
+  const tap = name => page.getByRole('button', { name, exact: true }).tap();
+  async function calendar() {
+    await ready(page, 'classic');
+    await page.locator('.phone-btn').tap();
+    await page.locator('.app-calendar').tap();
+  }
+  await page.goto(url + '?free');
+  await calendar();
+  await page.locator('.work-link').tap();
+  await page.locator('.work-entry.homework').tap();
+  async function visit(place) {
+    assert.equal(await page.locator('.study-card, .work-sheet').count(), 0);
+    await page.getByText('Show ' + place + ' on map').tap();
+    await page.locator('.wm-pin[aria-label="' + place + '"]').tap();
+    await page.getByText('Citi Bike', {exact:true}).tap();
+    await page.locator('.world-map').waitFor({state:'detached'});
+    await page.locator('.action-btn').tap();
+    if (place === 'Bobst') await page.locator('.dlg-choice').filter({hasText:'Study at Bobst'}).tap();
+    await page.locator('.study-canvas').waitFor();
+    assert.equal(await page.locator('.study-spot').count(), 3);
+    await tap(place === 'Bobst' ? 'Window table' : 'My desk');
+    await tap('Invite Maya');
+    await tap('Invite Noor');
+    await tap('Study with Maya & Noor');
+    await page.getByRole('group', {name:'3 seated · 3 in the room'}).waitFor();
+    await page.locator('.desk-book').tap();
+  }
+  await visit('Goddard Hall');
+  await tap('Quiz me');
+  await tap('An algorithm');
+  await page.getByText('✓ Second try earned').waitFor();
+  await tap('Back to my notebook');
+  await tap('Start homework');
+  await tap('Ask Maya for a hint');
+  await page.locator('.desk-talk').filter({hasText:'recipe'}).waitFor();
+  await page.locator('.work-notes summary').tap();
+  await page.getByText('An algorithm is a sequence of steps.', {exact:true}).waitFor();
+  await tap('steps');
+  await page.reload();
+  await calendar();
+  await page.getByText('Fri', {exact:true}).tap();
+  await page.locator('.work-entry.homework').tap();
+  await visit('Bobst');
+  await tap('Resume homework');
+  await tap('repeat');
+  await tap('Next question');
+  await tap('condition');
+  await tap('View grade');
+  await page.getByText(/Homework · 100%/).waitFor();
+  await tap('Leave');
+  await calendar();
+  await page.locator('.work-link').tap();
+  await page.locator('.work-entry.exam').tap();
+  assert.equal(await page.getByText('Start exam').count(), 0);
+  await page.evaluate(() => {
+    // The live world writes its checkpoint on pagehide.
+    window.__game.scene.keys.world.saveData.day = 10;
+  });
+  await page.reload();
+  await calendar();
+  await page.locator('.work-entry.exam').tap();
+  async function classroom() {
+    assert.equal(await page.locator('.work-sheet').count(), 0);
+    await tap('Go to exam');
+    await page.locator('.cal-primary').tap();
+    await page.locator('.room-seat').first().tap();
+  }
+  await classroom();
+  await tap('Start exam');
+  await tap('The total distance');
+  await page.getByText(/earned another try/).waitFor();
+  await page.reload();
+  await calendar();
+  await page.locator('.work-entry.exam').tap();
+  await classroom();
+  await tap('Resume exam');
+  assert.ok(await page.getByText('The total distance').isDisabled());
+  await tap('An ordered list of turns');
+  await tap('Next question');
+  await tap('A loop');
+  await tap('Next question');
+  await tap('age < 6');
+  await tap('View grade');
+  await page.getByText('Exam · A · 100%').waitFor();
+  await page.getByText('Course average · A · 94%').waitFor();
+  await tap('Head outside');
+  const data = await page.evaluate(() => window.__game.scene.keys.world.saveData);
+  assert.equal(data.grades.cs101.count, 1);
+  assert.equal(data.race.attendance.cs101.day, 10);
+  assert.equal(data.friendship['class-noor'], 1);
+});
+
+async function playLecture(page, distracted = false) {
+  const press = name => page.getByRole('button', { name, exact: true }).click();
+  await press('Start lecture');
+  await press('Take notes');
+  await page.locator('.lecture-options button').first().click();
+  await press('Continue');
+  if (distracted) {
+    await press('Text friends');
+    await press('Coffee after class?');
+    await page.getByText(/meet you by the fountain/).waitFor();
+  } else {
+    await press('Answer question');
+    await page.locator('.lecture-options button').last().click();
+  }
+  await press('Continue');
+  await press('Fall asleep');
+  await press('View grade');
+}

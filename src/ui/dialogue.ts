@@ -6,6 +6,7 @@ import { session, save } from '../game/state';
 
 export interface Speaker {
   name: string;
+  room?: 'bobst';
   color: string; // portrait accent
   emoji?: string; // tiny portrait glyph
   compact?: boolean; // keep objects and player thoughts inline
@@ -42,6 +43,7 @@ export function say(speaker: Speaker, text: string, choices: Choice[] = []): Pro
   const stage = speaker.portrait && !speaker.compact ? el('div', { className: 'dlg-stage' }) : undefined;
   const line = speechCard(speaker, textEl, undefined, stage);
   b.classList.toggle('spotlight', !!stage);
+  b.classList.toggle('bobst-study', speaker.room === 'bobst');
   if (stage) {
     b.replaceChildren(stage, el('div', { className: 'dlg-panel' }, [line, choiceWrap]));
   } else {

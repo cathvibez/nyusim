@@ -10,7 +10,15 @@ It's orientation week. Free roam starts with $40 by the Washington Square Park f
 
 ![The playable 2.5D view from the fountain toward Washington Square Arch](docs/concepts/game-2.5d.jpg)
 
+## Room 4B
+
+[Wake up in Room 4B](./phone.html?screen=morning) or [try the dorm at night](./phone.html?screen=dorm) with a disposable save. Each new morning starts at home. Get up, open Calendar to check your schedule, and choose a class to attend or **Head outside** to explore. Closing Calendar keeps you in the dorm. After check-in, enter Goddard Hall to walk around at home. Tap the moon over the purple bed to sleep, the wardrobe to change outfits or the speech bubble to talk to Noor. Your first chat each day builds friendship. Once enrolled, pick a desk to study together.
+
 ## Phone workshop
+
+Try the [homework](./phone.html?screen=homework) and [exam](./phone.html?screen=exam) previews. In the game, finish a lecture and open **Calendar → Homework & exams**. Homework is open-note and due by midnight two days later. Choose a desk in Room 4B or enter Bobst and choose **Study**. Tap the floor to walk or use the arrow keys. Pick a desk and work alone or invite up to two friends. They walk in and sit beside you to quiz you on your notes and give homework hints. Use **Change seats** to move to another table. Each new card takes five minutes and earns a second try on the matching exam topic. The first scheduled class at least six days after the lecture becomes the exam. Travel to class from Calendar, take a seat and finish before the bell. A missed or unfinished exam earns zero. Each answer saves automatically. Lectures, homework and exams count for 30%, 20% and 50% of the course grade once all three have scores.
+
+Try [booking an advising appointment](./phone.html?screen=advising). In the park, open the Academic Advising email after registering, book a time, then use Calendar to find Bobst. Enter Bobst to meet Mr. Rivera and save his advice.
 
 Open [the phone workshop](./phone.html) to try Home, Maya’s conversation and the JFK family chat side by side. Open [Albert on the phone](./phone.html?screen=albert) to practice registration. Change the viewport to check narrow or landscape layouts. Reset previews starts all three over. The workshop uses disposable sample data and leaves the game save untouched.
 
@@ -25,7 +33,7 @@ After the first morning, use **Classic / 2.5D** at the top of the screen to chan
 
 In 2.5D, stop near Goddard Hall, Silver, Kimmel or Bobst and choose **View** followed by the building name. The camera looks across the street from the park. Zoom in for a closer look. Start walking or choose **Back to park** to return to the north-facing camera.
 
-In either view, walk along the sidewalk near a campus entrance. Press **E** or tap the door icon when **Enter** appears. Goddard opens your dorm conversation, Silver brings you to Reggie, Kimmel has the ID desk and Bobst has the public computer.
+In either view, walk along the sidewalk near a campus entrance. Press **E** or tap the door icon when **Enter** appears. Goddard takes you to Room 4B after check-in, Silver brings you to Reggie, Kimmel has the ID desk and Bobst has the public computer.
 
 | Action | Keyboard and mouse | Touch |
 | --- | --- | --- |
@@ -42,7 +50,7 @@ Open **Map** and pick a destination to compare travel times on foot, running or 
 - **At the fountain**, meet Piano Guy or help Ari get a pair of AirPods back from a squirrel. Check **Phone → Lost & Found** for clues to eight missing items.
 - **At the Arch**, enter the look-alike contest and take your first Polaroid.
 - **At W 4 St station**, look for the green globe lamps. Your view follows you underground. Get through the turnstiles, check the arrivals board and walk or tap through an open train door to hunt for your DUMBO photo.
-- **On the phone**, try **Next Class** for a race against the clock or **Albert** for registration day. The Bobst computer also runs Albert.
+- **On the phone**, use **Calendar** to attend class and **Albert** to register. A dash is available when walking would make you late. The Bobst computer also runs Albert.
 
 ### A day in the Square
 

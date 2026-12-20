@@ -18,6 +18,7 @@ export const SPEAKERS = {
   dorm: { name: 'Goddard Hall front desk', color: '#57068c', emoji: '🛏️' },
   idDesk: { name: 'NYU ID desk', color: '#57068c', emoji: '🪪' },
   leader: { name: 'Jess (orientation leader)', color: '#8900e1', emoji: '💜', portrait: 'sprites/portrait_jess.png' },
+  rivera: { name: 'Mr. Rivera', room: 'bobst', color: '#216659', portrait: 'sprites/portrait_business.png' },
   bobst: { name: 'Bobst public computer', color: '#a9533e', emoji: '🖥️', portrait: 'sprites/portrait_bobst.png', compact: true },
   host: { name: 'Contest Host (megaphone)', color: '#e76f51', emoji: '🎤', portrait: 'sprites/portrait_host.png' },
   ari: { name: 'Ari', color: '#e76f51', emoji: '🎧', portrait: 'sprites/portrait_ari.png' },

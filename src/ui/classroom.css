@@ -1,0 +1,104 @@
+dialog.classroom {
+  --line: #2e2a3a;
+  position: fixed; inset: 0; margin: auto; width: fit-content; height: fit-content;
+  max-width: 100vw; max-height: 100dvh; background: #fff4dd; color: var(--line); padding: 0;
+  border: 3px solid var(--line); border-radius: 19px; box-shadow: 0 6px var(--line);
+  font: 16px/1.25 var(--font); overscroll-behavior: contain;
+}
+.classroom::backdrop { background: #181225dc; }
+.room-layout { width: min(670px, 96vw, calc((100dvh - 225px) * 1.04)); min-width: min(96vw, 315px); }
+.room-heading { padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #443254; color: #fff3dc; }
+.room-heading small,.room-panel small { display: block; font: 13px/1.4 system-ui; }
+.room-heading strong { flex: none; color: #ffdc87; }
+.room-stage { width: 100%; aspect-ratio: 360/346; position: relative; }
+.room-stage canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.room-targets { position: absolute; inset: 0; }
+.room-targets button {
+  position: absolute; transform: translate(-50%,-50%); width: 15%; height: 19%;
+  cursor: pointer; background: none; border: 0; padding: 0; border-radius: 10px;
+}
+.room-targets button:focus-visible,.room-targets button:hover { outline: 3px solid #ffe38a; background: #fff1a522; }
+.room-targets span {
+  display: grid; place-items: center; position: absolute; top: -4%; left: 50%; translate: -50% -30%;
+  background: #ffdd72; border: 2px solid #2e2a3a; color: #34293b; border-radius: 50%;
+  font: bold clamp(15px, 2.6vh, 24px)/1 system-ui; width: 1.5em; height: 1.5em; box-shadow: 0 2px #2e2a3a;
+}
+.room-person span { top: -6%; translate: -50% -100%; font-size: clamp(12px, 2vh, 18px); background: #fff7d9; border-radius: 12px; width: 2.25em; color: #673588; }
+.room-person span::after { content: ''; position: absolute; bottom: -6px; left: 40%; width: 8px; height: 8px; background: #fff7d9; transform: rotate(45deg); border: solid #2e2a3a; border-width: 0 2px 2px 0; }
+@media (prefers-reduced-motion:no-preference) { .room-targets span { animation: desk-float 1.3s ease-in-out infinite alternate; } }
+@keyframes desk-float { to { transform: translateY(-4px); } }
+.room-panel { border-top: 3px solid var(--line); padding: 12px 15px; min-height: 135px; display: flex; flex-direction: column; justify-content: center; gap: 5px; }
+.room-panel > b { font-size: 19px; }
+.room-panel button { border: 2px solid var(--line); background: #fffdf6; padding: 8px 12px; font: 600 15px/1.15 var(--font); border-radius: 13px; color: var(--line); min-height: 42px; cursor: pointer; box-shadow: 0 2px var(--line); }
+.room-panel button:hover,.room-panel button:focus-visible { background: #ffe7a7; }
+.room-panel .room-action { background: #673589; color: white; margin-top: 4px; }
+.room-panel .room-action:is(:hover,:focus-visible) { background: #8749a9; }
+.room-panel .room-leave { background: none; border: 0; box-shadow: none; color: #78566a; align-self: flex-start; padding-left: 0; }
+.room-chat b { margin-right: 8px; color: #692f89; }
+.room-replies { display: flex; gap: 7px; padding-top: 4px; }
+.room-replies button { flex: 1; }
+dialog.classroom:focus { outline: none; }
+.room-portraits { display: none; }
+@media (min-aspect-ratio: 7/5) and (min-height: 530px) {
+  .room-portraits { display: flex; justify-content: center; align-items: center; background: repeating-linear-gradient(#fff5dd 0 25px, #c7d4d1 25px 26px); overflow: hidden; }
+  .room-photo { flex: 0 1 55%; margin: -4%; border: 2px solid #452b40; background: #fffdf1; padding: 7px; transform: rotate(-6deg); text-align: center; box-shadow: 2px 4px #66374233; }
+  .room-photo:nth-child(2) { transform: rotate(7deg) translateY(12%); }
+  .room-photo > div { aspect-ratio: 1; overflow: hidden; background: #a4ced1; display: flex; justify-content: center; align-items: flex-start; }
+  .room-photo:nth-child(2) > div { background: #edb782; }
+  .room-photo img { height: 100%; image-rendering: pixelated; }
+  .room-photo img.room-full { height: 195%; }
+  .room-photo b { display: block; padding-top: 6px; font-size: 15px; }
+}
+@media (min-aspect-ratio: 7/5) {
+  .room-layout { display: grid; grid-template-columns: min(65vw, 96dvh, 810px) min(30vw, 330px); grid-template-rows: auto 1fr auto; width: auto; }
+  .room-stage { grid-row: 1 / 4; grid-column: 1; border-right: 3px solid #2e2a3a; align-self: center; }
+  .room-heading { flex-wrap: wrap; }
+  .room-panel { grid-row: 3; grid-column: 2; justify-content: flex-end; gap: 10px; }
+  .room-replies { flex-direction: column; }
+}
+@media (max-height: 480px) { .room-panel { font-size: 14px; padding: 8px; } .room-heading { padding: 7px; gap: 3px; } }
+.room-stage canvas[hidden] { display: none; }
+.lecture-tools { display: grid; grid-template-columns: repeat(4,1fr); gap: 5px; }
+.lecture-tools button { padding: 6px 2px; font-size: 14px; background: #fffaf0; }
+.lecture-tools span { display: block; font: 30px/1.3 system-ui; margin-bottom: 3px; }
+.lecture-tools button:is(:hover,:focus-visible) span { transform: rotate(-8deg) translateY(-3px); }
+.room-panel .lecture-message { background: #d8ebfc; border-radius: 16px 16px 3px 16px; align-self: flex-end; }
+@media (min-aspect-ratio: 7/5) {
+  .lecture-tools { grid-template-columns: repeat(2,1fr); }
+}
+@media (max-height: 630px) and (max-aspect-ratio: 7/5) {
+  .room-panel:has(.room-lesson,.lecture-message) { gap: 3px; padding: 6px 10px; font-size: 14px; }
+}
+.room-panel:has(.writing) {
+  background: linear-gradient(90deg, transparent 9px,#d7828180 9px 11px,transparent 11px),
+    repeating-linear-gradient(#fffdf3 0 24px,#adced7 24px 25px);
+}
+.room-panel:has(.writing) .room-lesson { font: italic 18px/25px Georgia, serif; color: #284687; }
+.lecture-options.writing button { color: #284687; background: #ffed9e; border-radius: 3px; }
+.lecture-options.writing button:is(:hover,:focus-visible) { background: #ffcf75; }
+.lecture-speech { font: 16px/1.3 Georgia, serif; color: #513753; }
+@media (max-height: 630px) {
+  .lecture-speech { font-size: 14px; }
+  .room-panel:has(.lecture-tools) { gap: 3px; }
+  .lecture-tools span { font-size: 23px; }
+}
+.taking-exam .room-portraits { display: none; }
+.taking-exam .room-panel { justify-content: flex-start; overflow-y: auto; max-height: 50dvh; padding: 4px 12px 10px; }
+.taking-exam .work-sheet { margin: 3px 0 6px; padding-block: 9px; }
+.taking-exam .work-sheet h3,.taking-exam .work-sheet p { margin: 5px 0; }
+.taking-exam .work-sheet button { display: block; width: 100%; margin: 5px 0; }
+@media (max-aspect-ratio: 7/5) {
+  .taking-exam .room-stage { width: min(100%,35dvh); margin: auto; }
+}
+@media (min-aspect-ratio: 7/5) {
+  .taking-exam .room-panel { grid-row: 2 / 4; max-height: calc(95dvh - 90px); align-self: center; }
+}
+
+.taking-exam .work-option::before { display: none; }
+.taking-exam .work-option:disabled { opacity: .55; }
+@media(max-height:480px) and (orientation:landscape) {
+  .taking-exam .work-sheet { padding: 6px 7px 6px 17px; }
+  .taking-exam .work-sheet h3 { display: none; }
+  .taking-exam .work-sheet p { font-size: 15px; line-height: 19px; }
+  .taking-exam .work-sheet button { font-size: 14px; padding: 5px; min-height: 36px; }
+}

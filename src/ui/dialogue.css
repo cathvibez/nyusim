@@ -230,3 +230,8 @@
   .dlg-panel .dlg-choices:not(:empty) { margin-top: 6px; gap: 4px; }
   .dlg-panel .dlg-choice { padding-block: 5px; }
 }
+
+.dialogue.bobst-study {
+  background: linear-gradient(transparent 48%, #23183170), url('./bobstStudy.svg') center / cover;
+  image-rendering: pixelated;
+}

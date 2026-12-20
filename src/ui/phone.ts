@@ -1,13 +1,17 @@
-import { formatMoney } from '../game/money';
-import { languageButton } from './language';
-import { callDue } from '../content/orientation';
 import { painting } from './parkBoards';
 import { spread } from './keepsake';
 import { weekendProof } from './evening';
+import { advisorMail, visitTime } from './advising';
+import { weekdays } from '../game/schedule';
+import { openCalendar, schoolDate, type CalendarActions } from './calendar';
+import type { Course } from '../content/courses';
+import { formatMoney } from '../game/money';
+import { languageButton } from './language';
 import { issue } from './photoDesk';
 import { printDue } from '../content/prints';
 import { printMessage } from './prints';
 import { printArt } from './printArt';
+import { callDue } from '../content/orientation';
 import { familyCall } from './orientation';
 import { birthday, objects } from '../flight/birthday';
 import { parkTracks } from '../content/parkMusic';
@@ -19,24 +23,25 @@ import { PHOTO_SPOTS, photoCount, hasPhoto, polaroidHtml } from '../content/phot
 import { COLLECTIBLES, foundCount, isFound, SET_TITLE } from '../content/collectibles';
 import { el } from './dom';
 import { openHandset, bubble, phoneThread, messagesApp, deliver } from './handset';
-import { save, session, resetSave, fmtClock, fmtDayClock } from '../game/state';
+import { save, session, resetSave, fmtClock, fmtDayClock, currentDay } from '../game/state';
 import { CONTACT_INFO, savedContacts, textsFrom, unreadCount, markRead, spotKnown, spotsRevealed, type ContactId } from '../game/contacts';
 import { daysOn, todoLeft, setStoryFlag } from '../game/days';
 import { reminders, overdueCount, isOverdue, dueLabel } from '../game/reminders';
 
-export interface PhoneApps {
-  conversation?: ContactId;
+export interface PhoneApps extends Omit<CalendarActions, 'mail' | 'bobst' | 'studyRoute'> {
   music: ParkMusic;
-  race(): void;
+  conversation?: ContactId;
+  selected?: Course | 'advising';
   map(pin?: string): void;
 }
 
-export function openPhone(apps: PhoneApps) {
+export function openPhone(apps: PhoneApps, backToRoom?: () => void) {
   session.busy = true;
   let registration: ReturnType<typeof openAlbert> | undefined;
   const { screen, close } = openHandset('Phone', () => {
     apps.music.onChange = undefined;
     session.busy = false;
+    backToRoom?.();
   }, exit => registration ? registration.requestExit(exit) : exit());
   if (daysOn() && save.flags.todoIntro) setStoryFlag('phoneSeen');
 
@@ -78,11 +83,12 @@ export function openPhone(apps: PhoneApps) {
     const due = overdueCount() + (save.flags.todoIntro ? todoLeft() : 0);
     app('★', 'To-do', '#d39022', () => todoPage(), due ? String(due) : undefined);
     grid.lastElementChild!.classList.add('app-todo');
-    app('🗓️', 'Albert', '#57068c', () => {
-      screen.replaceChildren();
-      registration = openAlbert(() => { registration = undefined; home(); }, screen);
-    }, daysOn() || save.albert.runs ? undefined : '!');
-    app('⏱️', 'Next Class', '#e63946', () => { close(); apps.race(); });
+    app('🗓️', 'Albert', '#57068c', albert, daysOn() || save.albert.runs ? undefined : '!');
+    app('', 'Calendar', '#fff', () => calendar());
+    const icon = grid.lastElementChild!;
+    icon.classList.add('app-calendar');
+    icon.setAttribute('aria-label', 'Calendar');
+    icon.firstElementChild!.append(el('small', { text: weekdays[(currentDay() - 1) % 7] }), String(schoolDate(currentDay()).getUTCDate()));
     grid.append(messagesApp(unreadCount() > 0, () => {
       const pending = savedContacts().filter(id => unreadCount(id));
       if (pending.length === 1) thread(pending[0]);
@@ -93,13 +99,41 @@ export function openPhone(apps: PhoneApps) {
     app('⚙️', 'Settings', '#6c757d', settings);
     app('💿', 'Credits', '#dc795b', credits);
     screen.append(grid);
+    if (save.advising || save.albert.runs || save.albert.schedule?.length) {
+      screen.append(el('button', { className: 'rem-widget advisor-mail', onClick: mail }, [
+        el('b', { text: '✉ Academic Advising' }),
+        el('small', { text: save.advising ? visitTime(save.advising) : 'Checking in on your schedule' }),
+      ]));
+    }
   };
+
+  function mail() {
+    const body = el('div', { className: 'calendar' });
+    page('Mail', body);
+    advisorMail(body, () => calendar('advising'), albert);
+  }
+
+  function albert() {
+    screen.replaceChildren();
+    registration = openAlbert(() => { registration = undefined; backToRoom ? calendar() : home(); }, screen);
+  }
+
+  function calendar(selected?: Course | 'advising') {
+    openCalendar(screen, backToRoom ? close : home, albert, {
+      mail,
+      studyRoute: pin => { close(); apps.map(pin); },
+      bobst: () => { close(); apps.map('Bobst'); },
+      walkMinutes: apps.walkMinutes,
+      routeMap: apps.routeMap,
+      attend: (course, run) => { close(); apps.attend(course, run); },
+    }, selected);
+  }
 
   const page = (title: string, body: HTMLElement) => {
     screen.scrollTop = 0;
     screen.innerHTML = '';
     screen.append(
-      el('div', { className: 'phone-page-head' }, [el('button', { className: 'back', text: '‹ Back', onClick: home }), el('b', { text: title })]),
+      el('div', { className: 'phone-page-head' }, [el('button', { className: 'back', text: '‹ Back', onClick: backToRoom ? () => calendar() : home }), el('b', { text: title })]),
       body,
     );
   };
@@ -167,7 +201,7 @@ export function openPhone(apps: PhoneApps) {
     const texts = textsFrom(id);
     if (!texts.length) body.append(el('p', { className: 'fine', text: `${info.name} hasn’t texted yet.` }));
     const pending = texts.filter(t => !t.read);
-    const render = (t: typeof texts[number]) => bubble(t.text, { time: fmtClock(t.at) });
+    const render = (t: typeof texts[number]) => bubble(t.text, { time: fmtClock(t.at), sent: t.sent });
     body.append(...texts.filter(t => t.read).map(render));
     if (pending.length) deliver(body, pending.map(render), undefined, i => markRead(pending[i]));
   };
@@ -245,7 +279,9 @@ export function openPhone(apps: PhoneApps) {
     page('Settings', body);
   };
 
-  if (apps.conversation) thread(apps.conversation);
+  if (backToRoom) calendar();
+  else if (apps.conversation) thread(apps.conversation);
+  else if (apps.selected) calendar(apps.selected);
   else home();
   return close;
 }

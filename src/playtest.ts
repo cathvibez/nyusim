@@ -1,3 +1,5 @@
+import { openClassroom } from './ui/classroom';
+import { CATALOG } from './content/courses';
 import { formatMoney } from './game/money';
 import { morningWindow } from './ui/morning';
 // Standalone Vite development page. Each tab has its own practice save.
@@ -39,10 +41,15 @@ const games: Record<string, () => void> = {
   chess: () => openChess('teddy', done, query.has('free') ? 'practice' : undefined),
   albert: () => openAlbert(done),
   lunch: () => openLunchRush(done),
+  classroom: () => {
+    const course = CATALOG.find(c => c.id === query.get('course')) ?? CATALOG[1];
+    const late = query.has('late');
+    session.clock = course.start + (late ? 3 : -10);
+    openClassroom(course, late ? 'Late' : 'Attended', !late, done);
+  },
   dash: () => openClassDash(done),
   jazz: () => openJazzHands(done),
   piano: () => openPianoClass(done),
   squirrel: () => openSquirrelWhisperer(done),
 };
-window.addEventListener('nyusim:race', games.dash);
 games[game]?.();

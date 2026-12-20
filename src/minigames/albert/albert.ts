@@ -1,3 +1,5 @@
+import { units, score, kinds, due } from '../../game/coursework';
+import { average } from '../../game/lecture';
 // Mini-game 1: the Albert course registration rush.
 // Plan a cart → survive Duo → wait for 9:00:00 → check boxes, Enroll, Finish Enrolling
 // while seats evaporate, the wheel spins, and the group chat melts down.
@@ -382,6 +384,22 @@ export function openAlbert(onDone: () => void, handset?: HTMLElement) {
       return;
     }
     main.append(el('h2', { text: courses.reduce((total, c) => total + c.credits, 0) + ' credits' }), timetable(courses));
+    for (const course of courses) {
+      const grade = save.grades?.[course.id];
+      if (!grade) continue;
+      const work = units(course);
+      main.append(el('details', { className: 'alb-grades' }, [
+        el('summary', { text: course.title + ' · ' + average(course) }),
+        el('p', { text: 'Lectures graded · ' + grade.count + '   /   Latest · ' + grade.latest + '%' }),
+        ...work.flatMap((unit, i) => kinds.map(kind => {
+          const result = score(unit, kind);
+          const name = kind === 'exam' ? 'Exam' : 'Homework';
+          return el('p', { text: name + ' ' + (i+1) + ' · ' + (result === undefined ? 'Day ' + due(unit, kind) : result + '%') });
+        })),
+        ...grade.notes.map(text => el('p', { text: '✎ ' + text })),
+        el('p', { text: 'Study your notes at Goddard Hall or Bobst.' }),
+      ]));
+    }
   }
 
   function timetable(courses: Course[]) {
@@ -431,7 +449,7 @@ export function openAlbert(onDone: () => void, handset?: HTMLElement) {
       el('h2', { text: `${title}` }),
       el('p', { className: 'big', text: `Score ${score} · ${credits} credits` }),
       timetable(enrolled),
-      el('p', { text: enrolled.length ? 'Saved to Next Class. Day 1 is Monday.' : 'Your previous schedule is unchanged.' }),
+      el('p', { text: enrolled.length ? 'Saved to Calendar. Day 1 is Monday.' : 'Your previous schedule is unchanged.' }),
       el('ul', { className: 'alb-notes', html: notes.map((n) => `<li>${n}</li>`).join('') + waitlisted.map((w) => `<li>🕒 Waitlist #${w.pos}: ${w.course.title}${w.pos <= 5 ? ' (looking good)' : ' (pray)'}</li>`).join('') }),
       el('p', { className: 'fine', text: reward > 0 ? `+$${reward}: your parents were so relieved they Venmo'd you.` : 'No reward. Albert wins this round.' }),
       el('div', { className: 'alb-footer' }, [el('button', { className: 'alb-btn primary', text: 'Log out of Albert', onClick: close })]),

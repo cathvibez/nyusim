@@ -45,7 +45,7 @@ export async function morningWindow(open: () => Promise<void>, setWindow: (activ
     cancelAnimationFrame(raf);
     film.pause();
     phase = beat;
-    const label = beat === 'peek' ? 'Keep looking' : 'Head outside';
+    const label = beat === 'peek' ? 'Keep looking' : 'Get ready';
     line.textContent = morningThoughts[beat];
     cue.textContent = label + '  ›';
     prompt.setAttribute('aria-label', label);

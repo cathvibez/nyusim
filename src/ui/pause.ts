@@ -22,7 +22,7 @@ const KEYS: [string, string][] = [
   ['Shift (hold)', 'Run (uses energy)'],
   ['E / Space', 'Talk, interact, advance dialogue'],
   ['1–9', 'Pick a dialogue choice'],
-  ['P', 'Phone (Albert, Next Class, To-do)'],
+  ['P', 'Phone (Albert, Calendar, To-do)'],
   ['M', 'Map overview'],
   ['+ / − / wheel', 'Zoom'],
   ['Esc', 'Pause / resume · quit a mini-game (press twice mid-round)'],
@@ -33,7 +33,7 @@ const TOUCH: [string, string][] = [
   ['🏃 button (tap)', 'Run on / off (uses energy)'],
   ['💬 button', 'Talk / interact'],
   ['Tap dialogue', 'Advance text'],
-  ['Phone button', 'Albert, Next Class, To-do'],
+  ['Phone button', 'Albert, Calendar, To-do'],
   ['⏸ button', 'Pause / resume'],
   ['✕ Quit (in mini-games)', 'Leave; tap twice mid-round'],
 ];

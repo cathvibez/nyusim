@@ -1,12 +1,19 @@
-import { textBanner } from '../ui/textBanner';
-import { localizeLabel } from '../ui/language';
+import { playerSheet } from '../world/sprites';
+import { openStudy } from '../ui/study';
+import { examOn } from '../game/coursework';
 import { parkBark, parkTalk } from '../content/park';
+import { localizeLabel } from '../ui/language';
+import { textBanner } from '../ui/textBanner';
 import { printDue, printGoal } from '../content/prints';
 import { choosePrint, printMessage } from '../ui/prints';
 import { callDue, weekGoal } from '../content/orientation';
 import { familyCall, openMeeting } from '../ui/orientation';
 import Phaser from 'phaser';
-import { CLASS_PLACES } from '../content/courses';
+import { openClassroom } from '../ui/classroom';
+import { visitStatus } from '../game/advising';
+import { canAttend, classTrip, meetingsOn } from '../game/schedule';
+import { currentDay, fmtClock } from '../game/state';
+import { CLASS_PLACES, type Course } from '../content/courses';
 import { bootProgress } from '../ui/boot';
 import { BIKE_SPEED, REAL_WALK_SPEED, REAL_RUN_SPEED, S, WALK_SPEED, SPRINT_SPEED, PLAYER_RADIUS, INTERACT_RANGE, TIME_SCALE, COLORS, CHAR_SCALE } from '../config';
 import { MapRenderer, BenchSpot } from '../world/mapRenderer';
@@ -27,15 +34,15 @@ import { session, save, advanceMinutes, persist, writeCheckpoint, emit, Settings
 import { chooseWait, waitOptions } from '../ui/dayCycle';
 import { Hud } from '../ui/hud';
 import { ParkMusic } from '../game/parkMusic';
-import { openPhone } from '../ui/phone';
+import { openPhone, type PhoneApps } from '../ui/phone';
 import { checkReminders } from '../game/reminders';
-import { checkContactTexts, CONTACT_INFO, takeIncomingText, spotsRevealed, type ContactId } from '../game/contacts';
+import { checkContactTexts, CONTACT_INFO, takeIncomingText, spotsRevealed } from '../game/contacts';
 import { hasPhoto } from '../content/photos';
 import { morningWindow } from '../ui/morning';
 import { sideByNpc } from '../content/days';
 import { nextGoal, initDays, checkDay, daysOn, setStoryFlag, lunchRushLocked } from '../game/days';
 import { toast, uiRoot, isTouch, modal, el } from '../ui/dom';
-import { openWorldMap } from '../ui/worldMap';
+import { classMap, openWorldMap } from '../ui/worldMap';
 import { findPath } from '../world/pathfind';
 import { RaceController } from '../game/race';
 import { openChess } from '../minigames/chess/chessGame';
@@ -158,9 +165,19 @@ export class WorldScene extends Phaser.Scene {
 
     this.hooks = {
       openChess: (id, mode) => this.runModal((done) => openChess(id, done, mode)),
+      openStudy: place => this.runModal(done => {
+        const close = openStudy(place, () => {
+          this.events.off('shutdown', close);
+          if (this.sys.isActive()) this.player.sprite.setTexture(playerSheet(this), this.player.sprite.frame.name);
+          this.input.keyboard?.resetKeys();
+          done();
+        }, undefined, this.phoneApps());
+        this.events.once('shutdown', close);
+      }),
       openAlbert: () => this.runModal((done) => openAlbert(done)),
       openLunchRush: () => this.runModal((done) => openLunchRush(done)),
       openJazzHands: () => this.runModal((done) => openJazzHands(done)),
+      enterClass: course => this.enterClass(course),
       openPianoClass: () => this.runModal((done) => openPianoClass(done)),
       openLookalike: () => this.runModal((done) => openLookalike(done)),
       openSquirrelWhisperer: () => this.runModal((done) => openSquirrelWhisperer(done)),
@@ -168,7 +185,6 @@ export class WorldScene extends Phaser.Scene {
       snapPhoto: (id) => this.runModal((done) => openSnap(id, done)),
       startHeist: () => this.heist.start([this.player.x, this.player.y]),
       heistActive: () => this.heist.active,
-      startRace: () => this.race.start(),
       flashScreen: (c) => this.flashScreen(c),
       playerHasHalalBuff: () => performance.now() < session.halalBuffUntil,
       raceActive: () => this.race.active,
@@ -186,7 +202,7 @@ export class WorldScene extends Phaser.Scene {
       && !collision.hitsCircle(spot.x, spot.y, PLAYER_RADIUS)) {
       start = [spot.x, spot.y];
     }
-    this.player = new Character(this, 'player', PLAYER_LOOK, start[0], start[1], undefined, { kind: 'sheet', key: 'player_walk' });
+    this.player = new Character(this, 'player', PLAYER_LOOK, start[0], start[1], undefined, { kind: 'sheet', key: playerSheet(this) });
     this.ambient = new Ambient(this);
     this.lost = new Collectibles(this);
     this.events.on('show-on-map', (label: string) => this.showOnMap(label));
@@ -642,11 +658,18 @@ export class WorldScene extends Phaser.Scene {
     // The player's sheet texel → screen pixel ratio decides whether people are drawn pixel-crisp.
     setPeopleCrisp(this, this.player.sprite.scaleY * this.cameras.main.zoom >= 0.9);
     const dt = Math.min(dms / 1000, 0.05);
+    // Wait for the first park frame and any sunrise sequence before taking
+    // ownership of input. Do this before the clock or story can advance.
+    if (save.dormMorning && !this.modalOpen && !session.busy && !this.overview) {
+      this.dismissText();
+      this.hooks.openStudy('Goddard Hall');
+    }
     this.updateTextBanner(dms);
     if (!session.busy && !this.overview) {
       const ff = this.walk?.ff;
       if (!ff && !this.heist.active) advanceMinutes(Math.min(dms, 250) * TIME_SCALE / 60000);
       checkReminders();
+      if (!ff && !this.heist.active) this.checkCalendar();
       checkContactTexts();
       this.storyTriggers();
       if(session.busy)return;
@@ -1437,16 +1460,92 @@ export class WorldScene extends Phaser.Scene {
     }
     if (this.firstFrame || this.traveling || this.walk?.ff) return;
     const message = takeIncomingText();
-    if (message) this.showText(CONTACT_INFO[message.from].name, message.text, () => this.phone(message.from));
+    if (message) this.showText(CONTACT_INFO[message.from].name, message.text, () => this.phone({ conversation: message.from }));
   }
 
-  private phone(conversation?: ContactId) {
+  private alertMinute = -1;
+  private calendarAlerts = new Set<string>();
+
+  private checkCalendar() {
+    const day = currentDay();
+    const minute = day * 1440 + Math.floor(session.clock);
+    if (this.incoming || minute === this.alertMinute) return;
+    if (minute < this.alertMinute || Math.floor(this.alertMinute / 1440) !== day) this.calendarAlerts.clear();
+    this.alertMinute = minute;
+    const visit = save.advising;
+    if (visit?.day === day && visitStatus(visit) === 'Confirmed' && visit.start - session.clock <= 15) {
+      const key = 'advising-' + visit.start;
+      if (!this.calendarAlerts.has(key)) {
+        this.calendarAlerts.add(key);
+        const alert = this.showText('Calendar · Academic Advising',
+          'Mr. Rivera · Bobst Library · ' + fmtClock(visit.start), () => this.phone({ selected: 'advising' }));
+        alert.classList.add('calendar-alert');
+        alert.querySelector('.text-avatar')?.replaceChildren('📅');
+        return;
+      }
+    }
+    const course = meetingsOn(day).find(c => canAttend(c) && c.start >= Math.floor(session.clock));
+    if (!course || course.start - session.clock > 15) return;
+    const walk = this.classWalk(course);
+    const leave = course.start - session.clock <= walk + 1;
+    const key = course.id + (leave ? '-leave' : '-soon');
+    if (this.calendarAlerts.has(key)) return;
+    this.calendarAlerts.add(key);
+    const label = leave && walk ? 'Calendar · Time to leave' : 'Calendar · ' + fmtClock(course.start);
+    const banner = this.showText(label, (examOn(course, day) ? 'Exam · ' : '') + course.title + ' · ' + course.room + ' · ' + walk + ' min walk', () => this.phone({ selected: course }));
+    banner.classList.add('calendar-alert');
+    banner.querySelector('.text-avatar')?.replaceChildren('📅');
+  }
+
+  private classWalk(course: Course) {
+    const dest = this.classDestination(course.room.split(' ')[0]);
+    if (!dest) return 5;
+    const distance = Math.hypot(this.player.x - dest[0], this.player.y - dest[1]);
+    return distance < 6 ? 0 : Math.ceil(tripMinutes(distance * 1.15, 'walk')) + 2;
+  }
+
+  private phone(destination: Pick<PhoneApps, 'conversation' | 'selected'> = {}) {
     if (session.busy || this.overview) return;
-    openPhone({
-      conversation,
+    openPhone({ ...this.phoneApps(), ...destination });
+  }
+
+  private phoneApps(): PhoneApps {
+    return {
       music: this.music,
-      race: () => this.hooks.startRace(),
+      walkMinutes: course => this.classWalk(course),
+      routeMap: course => {
+        const dest = this.classDestination(course.room.split(' ')[0]);
+        if (!dest) return;
+        const from: Pt = [this.player.x, this.player.y];
+        const route = findPath(from, this.freeSpotNear(dest), this.pathFree(undefined, false), MAP_W, MAP_H);
+        if (route) return classMap([from, ...route]);
+      },
+      attend: (course, run) => {
+        if (this.heist.active) { toast('Finish the squirrel chase first.'); return; }
+        if (!canAttend(course)) return;
+        this.stopWalk();
+        const trip = classTrip(course, this.classWalk(course));
+        if (run && trip.dash) return this.race.start(course);
+        if (trip.arrival >= trip.end) return;
+        advanceMinutes(trip.arrival - session.clock);
+        this.arriveAtClass(course.room.split(' ')[0]);
+        this.enterClass({ ...course, end: trip.end });
+      },
       map: pin => pin ? this.showOnMap(pin) : this.toggleOverview(),
+    };
+  }
+
+  enterClass(course: Course, grade?: string, onTime = session.clock <= course.start) {
+    this.stopWalk();
+    this.dismissText();
+    this.runModal(done => {
+      const close = openClassroom(course, grade ?? (onTime ? 'Attended' : 'Late'), onTime, () => {
+        this.events.off('shutdown', close);
+        this.input.keyboard?.resetKeys();
+        this.hud.stick.x = this.hud.stick.y = 0;
+        done();
+      });
+      this.events.once('shutdown', close);
     });
   }
 
@@ -1507,8 +1606,7 @@ export class WorldScene extends Phaser.Scene {
 
   doorOf(b: Building, d = 1.6) { return this.doorOutside(b, d); }
 
-  /** Put the player outside the building a class dash ran to (see CLASS_PLACES). */
-  arriveAtClass(place: string) {
+  private classDestination(place: string): Pt | undefined {
     const where = CLASS_PLACES[place];
     if (!where) return;
     let spot: Pt;
@@ -1544,7 +1642,15 @@ export class WorldScene extends Phaser.Scene {
       if (nx * (parkCenter[0] - best.p[0]) + ny * (parkCenter[1] - best.p[1]) < 0) { nx = -nx; ny = -ny; }
       spot = [best.p[0] + nx * (best.w / 2 + 1.5), best.p[1] + ny * (best.w / 2 + 1.5)];
     }
+    return spot;
+  }
+
+  arriveAtClass(place: string) {
+    const spot = this.classDestination(place);
+    if (!spot) return;
     this.teleportPlayer(this.freeSpotNear(spot, this.pathFree()));
+    this.rememberSpot();
+    persist();
     this.input.keyboard?.resetKeys();
     this.hud.stick.x = this.hud.stick.y = 0;
   }

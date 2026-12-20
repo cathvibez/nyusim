@@ -1,4 +1,6 @@
 // Pixel-art sprite pack (Nano Banana set, see public/sprites). Loading + post-processing.
+import { dressed } from './outfit';
+import { save } from '../game/state';
 import Phaser from 'phaser';
 
 const BASE = 'sprites/';
@@ -32,6 +34,21 @@ export function postprocessSprites(scene: Phaser.Scene) {
 
 /** People and the tourist dad's walk: drawn close to 1:1 in Classic, so smoothing them only blurs. */
 const PEOPLE = [...Object.keys(SHEETS), ...IMAGES.filter((k) => k.startsWith('npc_'))];
+export function playerSheet(scene: Phaser.Scene) {
+  if (!save.outfit) return 'player_walk';
+  const key = 'player_walk_' + save.outfit;
+  if (!scene.textures.exists(key)) {
+    const source = scene.textures.get('player_walk').getSourceImage() as HTMLImageElement;
+    const sheet = dressed(source);
+    if (!(sheet instanceof HTMLCanvasElement)) return 'player_walk';
+    const texture = scene.textures.addCanvas(key, sheet)!;
+    scene.textures.addSpriteSheet(key, texture, { frameWidth: WALK_FRAME, frameHeight: WALK_FRAME });
+    if (peopleCrisp) texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    if (!PEOPLE.includes(key)) PEOPLE.push(key);
+  }
+  return key;
+}
+
 let peopleCrisp: boolean | undefined;
 
 /** Nearest-pixel people while they show at about their own size or bigger. Zoomed far out,

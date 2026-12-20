@@ -1,3 +1,6 @@
+import { outfits } from '../content/dorm';
+import { CATALOG } from '../content/courses';
+import { examSlot } from './term';
 // Persistent game state (localStorage) + a tiny event bus shared by Phaser and the DOM UI.
 import { MORNING, MIDNIGHT } from '../config';
 import type { Reminder } from './reminders';
@@ -15,6 +18,10 @@ export interface MetroCard {
 
 export interface DaySnapshot {
   park?: import('../content/park').ParkStory;
+  coursework?: SaveData['coursework'];
+  grades?: SaveData['grades'];
+  advising?: import('./advising').Appointment;
+  attendance?: SaveData['race']['attendance'];
   prints?: import('../content/prints').PrintStory;
   day: number;
   clock: number;
@@ -28,7 +35,14 @@ export interface DaySnapshot {
 }
 
 export interface SaveData {
+  outfit: number;
+  /** Present until the student leaves Room 4B. Older saves resume outdoors. */
+  dormMorning?: 'bed' | 'awake';
+  roommateChat?: { day: number; topic: number };
   park?: import('../content/park').ParkStory;
+  coursework?: Record<string, import('./coursework').Unit[]>;
+  grades?: Record<string, import('./lecture').GradeRecord>;
+  advising?: import('./advising').Appointment;
   week?: import('../content/orientation').WeekRecord;
   birthdayPhoto?: import('../flight/birthday').Memory;
   money: number;
@@ -68,7 +82,7 @@ export interface SaveData {
   /** One bounded, player-framed JPEG. Older albums keep the illustrated postcard. */
   brooklynPhoto?: { day: number; minute: number; jpeg: string };
   /** Phone contacts: saved numbers, their texts, offers and one-off hints. */
-  contacts?: { saved: Record<string, number>; texts: { from: 'tourist' | 'frosh' | 'halal' | 'guard' | 'june'; text: string; at: number; read?: boolean }[]; offered: Record<string, number>; hinted: Record<string, boolean> };
+  contacts?: { saved: Record<string, number>; texts: import('./contacts').Text[]; offered: Record<string, number>; hinted: Record<string, boolean> };
   settings: Settings;
   /** Where the player was standing and what time it was, so a reload resumes in place. */
   spot?: { x: number; y: number; clock: number };
@@ -103,6 +117,7 @@ const KEY = weekPreview ? 'nyusim.weekPreview.'+weekPreview : storyPreview ? 'ny
 const storage = () => practice || storyPreview || weekPreview ? sessionStorage : localStorage;
 
 const fresh = (): SaveData => ({
+  outfit: 0,
   money: 40,
   day: 1,
   friendship: {},
@@ -139,6 +154,7 @@ function load(): SaveData {
       const parsed = JSON.parse(raw);
       const s: SaveData = { ...fresh(), ...parsed, settings: { ...DEFAULT_SETTINGS, ...parsed.settings } };
       if ((parsed.mapV ?? 1) < 2) { if (s.spot) s.spot.x += 150; s.mapV = 2; } // spot is in meters
+      if (!Number.isInteger(s.outfit) || !outfits[s.outfit]) s.outfit = 0;
       s.day = Math.max(1, Math.floor(s.day ?? 1));
       // Migrate legacy minute-based unlimitedUntil to day-based unlimitedStartDay/EndDay
       const c = s.subway?.card;
@@ -159,6 +175,24 @@ function load(): SaveData {
         for (const id of Object.keys(numbers)) numbers[id] += offset;
         s.calendarTimes = true;
       }
+      // Earlier saves scheduled remote exams, sometimes on non-teaching days.
+      const legacyGrades = !s.coursework && s.grades;
+      for (const course of CATALOG) {
+        if (legacyGrades && legacyGrades[course.id]) {
+          const slot = examSlot(course, s.day);
+          (s.coursework ??= {})[course.id] = [{ posted: s.day, slot, reviewed: [], homework: [], exam: [] }];
+        }
+        for (const records of [s.coursework, s.dayStart?.coursework]) {
+          for (const unit of records?.[course.id] ?? []) {
+            if (unit.slot) continue;
+            const slot = examSlot(course, unit.posted);
+            // Keep historical results on their original dates.
+            if (unit.exam.length === 3 || unit.posted + 6 < s.day) slot.day = unit.posted + 6;
+            unit.slot = slot;
+          }
+        }
+      }
+      if (legacyGrades && s.dayStart) s.dayStart.coursework = { ...s.coursework };
       return s;
     }
   } catch {
@@ -303,6 +337,10 @@ export function snapshotDayStart(clock = session.clock) {
   save.today = newStats();
   save.dayStart = {
     day: save.day,
+    advising: save.advising && { ...save.advising },
+    coursework: { ...save.coursework },
+    grades: { ...save.grades },
+    attendance: { ...save.race.attendance },
     clock,
     money: save.money,
     park: save.park && {...save.park},
@@ -316,6 +354,7 @@ export function snapshotDayStart(clock = session.clock) {
 /** Advance to the start of the next day (8:00 AM) and snapshot wallet/MetroCard for the new day. */
 export function advanceToNextDay(): number {
   save.day = currentDay() + 1;
+  save.dormMorning = 'bed';
   session.clock = MORNING;
   session.stamina = 1;
   session.halalBuffUntil = 0;
@@ -333,6 +372,12 @@ export function redoDay(): DaySnapshot {
   }
   const snap = save.dayStart!;
   session.clock = snap.clock;
+  if (snap.day > 1 && snap.clock === MORNING) save.dormMorning = 'bed';
+  save.advising = snap.advising && { ...snap.advising };
+  save.coursework = { ...snap.coursework };
+  save.grades = { ...snap.grades };
+  save.race.attendance = snap.attendance ? { ...snap.attendance } :
+    Object.fromEntries(Object.entries(save.race.attendance ?? {}).filter(([, entry]) => entry.day !== currentDay()));
   save.today = newStats();
   session.halalBuffUntil = 0;
   save.money = snap.money;
