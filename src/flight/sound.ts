@@ -57,8 +57,19 @@ export function score(ctx:AudioContext, time:number, voice:Promise<ArrayBuffer>)
   }
   noise(0,duration,190,.9,engine);
   noise(0,duration,480,.65,engine);
-  noise(23.38,32.05,2900,.06);
-  noise(29.75,32,625,.15);
+  // The overhead speaker opens just before the greeting. Leave the engine
+  // audible through the pauses, with a little ventilation and PA hiss.
+  if(time<32.15) {
+    const cabin=ctx.createGain();
+    cabin.connect(mix);
+    const at=(t:number)=>start+Math.max(0,t-time);
+    cabin.gain.setValueAtTime(0,at(23.38));
+    cabin.gain.linearRampToValueAtTime(1,at(23.46));
+    cabin.gain.setValueAtTime(1,at(32.02));
+    cabin.gain.linearRampToValueAtTime(0,at(32.15));
+    noise(23.38,32.15,920,.075,cabin);
+    noise(23.38,32.15,3600,.032,cabin);
+  }
 
   function tone(hz:number,volume:number,beat:number,decay:number,output=mix) {
     if(decay && beat<time) return;
@@ -93,13 +104,25 @@ export function score(ctx:AudioContext, time:number, voice:Promise<ArrayBuffer>)
     if(offset>=decoded.duration) return;
     const captain=ctx.createBufferSource();
     captain.buffer=decoded;
-    const radio=ctx.createBiquadFilter();
-    radio.type='bandpass';
-    radio.frequency.value=1330;
-    radio.Q.value=.6;
+    // Small ceiling speaker heard from a seat several rows away.
+    const speaker=ctx.createBiquadFilter();
+    speaker.type='bandpass';
+    speaker.frequency.value=920;
+    speaker.Q.value=.78;
+    const muffled=ctx.createBiquadFilter();
+    muffled.type='lowpass';
+    muffled.frequency.value=1850;
+    muffled.Q.value=-3;
     const boost=ctx.createGain();
-    boost.gain.value=1.6;
-    captain.connect(radio).connect(boost).connect(mix);
+    boost.gain.value=1.65;
+    captain.connect(speaker).connect(muffled).connect(boost).connect(mix);
+    // Short reflections blend into consonants without repeating words.
+    for(const [seconds,level] of [[.014,.34],[.031,.22],[.053,.12]]) {
+      const delay=ctx.createDelay(.06), reflection=ctx.createGain();
+      delay.delayTime.value=seconds;
+      reflection.gain.value=level;
+      boost.connect(delay).connect(reflection).connect(mix);
+    }
     captain.start(ctx.currentTime+Math.max(0,-offset),Math.max(0,offset));
     sources.push(captain);
   }).catch(()=>{ /* The same announcement is always captioned. */ });
