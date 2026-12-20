@@ -129,6 +129,7 @@
 .intro-head .language-toggle::after { content: ''; position: absolute; inset: -8px -4px; }
 :lang(zh-CN) .intro h1 { font-size: min(7.5vw, 32px); }
 .jfk > .language-toggle { position: absolute; top: max(1.5%, env(safe-area-inset-top)); right: max(2%, env(safe-area-inset-right)); }
-.phone-body .language-toggle { display: block; margin-bottom: 12px; }
+.phone-body .language-toggle { display: block; margin-bottom: 12px; color: #16354c; background: #e2ecf3; }
+.phone-body .language-toggle:hover { background: #cfe5ff; }
 /* Keep the trolley's full-width packing board clear. Return to the hall to switch. */
 .jfk:has(.pack) > .language-toggle { display: none; }

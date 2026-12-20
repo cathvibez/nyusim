@@ -8,9 +8,9 @@ import { PHOTO_SPOTS, hasPhoto } from '../content/photos';
 export type ContactId = 'tourist' | 'frosh' | 'halal' | 'guard' | 'june';
 
 export const CONTACT_INFO: Record<ContactId, { name: string; emoji: string; color: string }> = {
-  june: { name: 'June', emoji: '🎻', color: '#724090' },
+  june: { name: 'June', emoji: '🎻', color: '#167369' },
   tourist: { name: 'Tourist Dad', emoji: '📸', color: '#e76f51' },
-  frosh: { name: 'Maya', emoji: '🎒', color: '#8900e1' },
+  frosh: { name: 'Maya', emoji: '🎒', color: '#2469a1' },
   halal: { name: 'Sami', emoji: '🥙', color: '#c0392b' },
   guard: { name: 'Officer Reggie', emoji: '🛡️', color: '#1e2a44' },
 };

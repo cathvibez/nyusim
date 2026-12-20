@@ -39,7 +39,7 @@
 .show-score .current {background:#ffc555;transform:translateY(-3px)}
 .performing .cellist em {animation:bow .65s ease-in-out infinite alternate}
 @keyframes bow {to{transform:translateX(-38%) rotate(-18deg)}}
-.home-ringing {display:grid;justify-items:center;gap:1.2em;padding:3em 0;color:#642471}
+.home-ringing {display:grid;justify-items:center;gap:1.2em;padding:3em 0;color:#243d50}
 .home-ringing b {display:grid;place-items:center;background:#ffe0cd;border-radius:50%;height:4em;width:4em;font-size:1.6em}
 .call-photo {width:92%;align-self:center;border:7px solid #fff7e9;box-shadow:0 3px 8px #49285938;image-rendering:pixelated}
 @media(max-height:540px){.square-frame{font-size:13px}.square-art{height:25vh}.square-frame header{padding:.35em 1em}.square-frame p{margin:.45em 1em}.square-controls{padding-bottom:1em}.show-keys button{padding-top:1em}.square-frame .square-later{top:.55em}}
