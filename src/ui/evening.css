@@ -1,0 +1,32 @@
+.evening .square-frame{width:min(94vw,570px)}
+.evening-stage{background:#9d6149}
+.evening-pad{display:grid;grid-template-columns:1fr 1fr;gap:.85em;padding:1em 1.3em 1.3em;background:repeating-linear-gradient(#fff8df 0 25px,#e5ddcc 25px 26px);border-left:6px solid #bd5962}
+.evening-pad section{display:contents}
+.evening-pad section>b{grid-column:span 2;color:#685071;font:700 .84em monospace;letter-spacing:.08em;text-transform:uppercase}
+.evening-pad .booking{display:grid;justify-items:center;align-content:center;gap:2px;position:relative;padding:.65em .18em;border-radius:3px;background:#f6c0ad;box-shadow:2px 4px #58395040;border:2px solid transparent;transform:rotate(-1deg)}
+.evening-pad .booking:nth-child(3){transform:rotate(1deg)}
+.booking.photo,.booking.copy{background:#b1dfcf}
+.booking.home{background:#cfb9eb}
+.booking img{height:clamp(32px,6vh,56px);image-rendering:pixelated}
+.booking[aria-pressed=true]{border-color:#402c50;box-shadow:0 3px #402c50;transform:none}
+.booking[aria-pressed=true]:after{content:'✓';position:absolute;top:-7px;right:-6px;background:#402c50;color:white;border-radius:50%;width:1.55em;line-height:1.55}
+.evening-stage output{display:block;padding:.5em;text-align:center;background:#493653;color:#ffe2a1}
+.evening-stage:has(>.weekend-proof),.evening-home{padding:1em;background:linear-gradient(135deg,#563854,#925854)}
+.weekend-proof{display:grid;text-align:center;color:#3f3042;background:#fff6dc;margin:auto;padding:12px;gap:4px;width:min(100%,38vh,320px);font:700 19px Georgia,serif;box-shadow:3px 5px #34243755;transform:rotate(-1deg)}
+.weekend-proof strong{border-block:3px double;font-size:1.25em}
+.weekend-proof small{font:700 10px monospace;letter-spacing:.15em}
+.weekend-proof .print-art{height:auto;aspect-ratio:1.6}
+.album .weekend-proof{margin:1em auto}
+.evening-home{display:grid;justify-items:center;gap:1em;color:#fff6dc}
+.evening-home canvas{width:min(95%,48vh);image-rendering:pixelated;transform:rotate(-2deg);border:6px solid #fff6dc}
+@media(max-height:540px) and (orientation:landscape){
+  .evening .square-frame{display:grid;grid-template-columns:55% 45%;width:min(94vw,780px)}
+  .evening header{grid-column:1/-1}
+  .evening-stage{grid-row:2/4;align-content:center}
+  .evening .square-art{height:55vh}
+  .evening .square-controls{align-content:center}
+  .evening-pad{gap:.5em;padding:.5em 1em}
+  .evening-pad .booking{padding:.35em}
+  .weekend-proof{font-size:14px;width:52vh}
+}
+.evening .square-controls button[aria-pressed=true]{background:#65448b;color:#fff}

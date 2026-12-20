@@ -1,3 +1,8 @@
+import { parkBark, parkTalk } from '../content/park';
+import { printDue, printGoal } from '../content/prints';
+import { choosePrint, printMessage } from '../ui/prints';
+import { callDue, weekGoal } from '../content/orientation';
+import { familyCall, openMeeting } from '../ui/orientation';
 import Phaser from 'phaser';
 import { CLASS_PLACES } from '../content/courses';
 import { bootProgress } from '../ui/boot';
@@ -16,7 +21,7 @@ import {
 } from '../world/mapData';
 import { Pt, centroid } from '../world/geometry';
 import { npcDefs, NpcDef, GameHooks } from '../content/npcs';
-import { session, save, advanceMinutes, persist, emit, Settings } from '../game/state';
+import { session, save, advanceMinutes, persist, writeCheckpoint, emit, Settings } from '../game/state';
 import { chooseWait, waitOptions } from '../ui/dayCycle';
 import { Hud } from '../ui/hud';
 import { ParkMusic } from '../game/parkMusic';
@@ -635,6 +640,7 @@ export class WorldScene extends Phaser.Scene {
       checkReminders();
       checkContactTexts();
       this.storyTriggers();
+      if(session.busy)return;
       if (ff) this.fastForwardStep(dt, ff);
       else this.movePlayer(dt);
       this.lost.update(this.player.x, this.player.y);
@@ -780,7 +786,7 @@ export class WorldScene extends Phaser.Scene {
       n.barkCd -= dt;
       if (!speaking && def.barks && n.barkCd <= 0 && dist < 5 && !session.busy) {
         speaking = true;
-        ch.say(def.barks[Math.floor(Math.random() * def.barks.length)]);
+        ch.say(parkBark(def.id) ?? def.barks[Math.floor(Math.random() * def.barks.length)]);
         n.barkCd = 10 + Math.random() * 12;
       }
       if (session.busy && def.behavior !== 'wander') { ch.moving = false; ch.update(dt); continue; }
@@ -943,9 +949,48 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  private lastInvite='';
+  private venue?: {pin:string;point:Pt};
+  private meetingPoint(pin:string){
+    if(this.venue?.pin!==pin){
+      const point=this.destinations().find(d=>d.label===pin)?.p;
+      if(!point)return;
+      this.venue={pin,point};
+    }
+    return this.venue.point;
+  }
+  private nearMeeting(pin:string){
+    const point=this.meetingPoint(pin);
+    return point && Math.hypot(point[0]-this.player.x,point[1]-this.player.y)<6;
+  }
+
+  private welcomeWeek(){
+    if(this.walk || this.traveling || this.sitting || this.race.active || this.heist.active)return false;
+    if(callDue() && this.lastInvite!=='home'){
+      this.lastInvite='home';
+      this.runModal(familyCall);
+      return true;
+    }
+    if(printDue() && this.lastInvite!=='photos'){
+      this.lastInvite='photos';
+      this.runModal(printMessage);
+      return true;
+    }
+    const goal=printGoal()??weekGoal();
+    if(!goal?.pin)return false;
+    if(!this.nearMeeting(goal.pin)){
+      if(this.lastInvite===goal.id)this.lastInvite='';
+      return false;
+    }
+    if(this.lastInvite===goal.id)return false;
+    this.lastInvite=goal.id;
+    this.runModal(goal.id.startsWith('after-')?choosePrint:openMeeting);
+    return true;
+  }
+
   /** Retain the original Jess and Silver encounters for orientation preview saves. */
   private storyTriggers() {
-    if (!daysOn() || session.busy) return;
+    if (!daysOn() || session.busy || this.welcomeWeek()) return;
     const a = (this.anchorCache ??= this.anchors());
     const px = this.player.x, py = this.player.y;
     if (!save.flags.todoIntro) {
@@ -973,6 +1018,8 @@ export class WorldScene extends Phaser.Scene {
       this.player.moving = false;
       const side = sideByNpc[n.def.id];
       if (daysOn() && side && !(side === 'lunchrush' && lunchRushLocked())) setStoryFlag('met_' + side);
+      if (!this.hooks.raceActive() && !this.hooks.heistActive() &&
+          parkTalk(n.def, this.hooks, open => this.runModal(open))) return;
       n.def.talk(this.hooks);
       return;
     }
@@ -1045,6 +1092,7 @@ export class WorldScene extends Phaser.Scene {
     if (session.busy || this.overview) return null;
     const goal = nextGoal();
     if (goal) {
+      if((goal.id.startsWith('week-')||goal.id.startsWith('after-')) && goal.pin)return this.meetingPoint(goal.pin)??null;
       const a = (this.anchorCache ??= this.anchors());
       switch (goal.id) {
         case 'nyu_id': return a.idDesk;
@@ -1174,6 +1222,12 @@ export class WorldScene extends Phaser.Scene {
 
   /** Open the map centered on one destination, with its pin pulsing (e.g. "Show me" the station). */
   showOnMap(label: string) {
+    if(!session.busy && label===printGoal()?.pin && this.nearMeeting(label)){
+      this.runModal(choosePrint);return;
+    }
+    if(!session.busy && label===weekGoal()?.pin && this.nearMeeting(label)){
+      this.runModal(openMeeting);return;
+    }
     if (this.overview) this.toggleOverview();
     this.mapFocus = label;
     this.toggleOverview();
@@ -1235,7 +1289,7 @@ export class WorldScene extends Phaser.Scene {
   private rememberSpot() {
     if (this.race.active) return;
     save.spot = { x: Math.round(this.player.x * 10) / 10, y: Math.round(this.player.y * 10) / 10, clock: session.clock };
-    try { localStorage.setItem('nyusim.save.v1', JSON.stringify(save)); } catch { /* ignore */ }
+    writeCheckpoint();
   }
 
   // ---------------------------------------------------------------- pause

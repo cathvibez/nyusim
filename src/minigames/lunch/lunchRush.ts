@@ -1,3 +1,4 @@
+import { kitchenLead } from '../../content/park';
 import { speechCard, scriptedLine } from '../../ui/speech';
 import { SPEAKERS } from '../../content/speakers';
 // Mini-game: Lunch Rush at Sami's Halal Cart (unified diegetic counter + live customer queue + coin/bill till).
@@ -1002,13 +1003,14 @@ export function openLunchRush(onDone: () => void) {
     save.lunch.runs += 1;
     save.lunch.bestTips = Math.max(save.lunch.bestTips, earned);
     save.lunch.served += served;
+    const lead = kitchenLead(served);
     if (served >= 5) bumpFriend('halal');
     persist();
     const title = earned >= 25 ? 'Honorary cousin 🏆' : earned >= 16 ? 'Cart royalty' : earned >= 8 ? 'Decent hustle' : served > 0 ? 'Rough lunch' : 'Sami is worried';
     card.replaceChildren(
       el('div', { className: 'lr-awning' }),
       el('div', { className: 'lr-brief' }, [
-        el('div', {}, [el('h2', { text: title }), scriptedLine(SPEAKERS.halal, `${earned >= 16 ? 'You are hired. Unofficially.' : earned >= 8 ? 'Not bad! Better than my cousin.' : 'First day — everybody burns the rice.'}`)]),
+        el('div', {}, [el('h2', { text: title }), scriptedLine(SPEAKERS.halal, lead ?? `${earned >= 16 ? 'You are hired. Unofficially.' : earned >= 8 ? 'Not bad! Better than my cousin.' : 'First day — everybody burns the rice.'}`)]),
       ]),
       el('div', { className: 'lr-stats' }, [
         stat('Tips', `$${earned.toFixed(2)}`), stat('Served', String(served)), stat('Mistakes', String(wrong)), stat('Left line', String(walked)), stat('Streak', String(bestCombo)),

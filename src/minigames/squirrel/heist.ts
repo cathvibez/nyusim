@@ -1,3 +1,4 @@
+import { parkOpen } from '../../content/park';
 import { SPEAKERS } from '../../content/speakers';
 // Mini-game: AirPod Heist. A squirrel steals Ari's AirPods; chase it through the park.
 // Runs in the open world: the squirrel darts tree to tree, and you have to sprint to catch it.
@@ -143,7 +144,7 @@ export class SquirrelHeist {
     bumpFriend('ari');
     persist();
     this.scene.flashScreen(0x2a9d8f);
-    await say(SPEAKERS.ari, `YOU GOT MY ${loot.toUpperCase()} BACK?! In ${time.toFixed(1)} seconds?! Here, $${reward}. And I'm never eating a granola bar near a tree again.`, ['You’re welcome. I need to sit down.']);
+    await say(SPEAKERS.ari, `YOU GOT MY ${loot.toUpperCase()} BACK?! In ${time.toFixed(1)} seconds?! Here, $${reward}. ${parkOpen() && !save.park?.trial ? 'Wait, I have an idea. Talk to me again when you catch your breath.' : 'No more granola bars near trees.'}`, ['You’re welcome. I need to sit down.']);
     endTalk();
   }
 

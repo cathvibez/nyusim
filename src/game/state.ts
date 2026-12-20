@@ -14,6 +14,8 @@ export interface MetroCard {
 }
 
 export interface DaySnapshot {
+  park?: import('../content/park').ParkStory;
+  prints?: import('../content/prints').PrintStory;
   day: number;
   clock: number;
   money: number;
@@ -26,6 +28,8 @@ export interface DaySnapshot {
 }
 
 export interface SaveData {
+  park?: import('../content/park').ParkStory;
+  week?: import('../content/orientation').WeekRecord;
   birthdayPhoto?: import('../flight/birthday').Memory;
   money: number;
   /** Current in-game day (starts at Day 1). */
@@ -93,8 +97,10 @@ export const DEFAULT_SETTINGS: Settings = { view: 'classic', textSpeed: 'normal'
 const phonePreview = location.pathname.endsWith('/phone.html');
 const practice = import.meta.env.DEV && location.pathname.endsWith('/playtest.html');
 const storyPreview = import.meta.env.DEV && new URLSearchParams(location.search).has('story');
-const KEY = storyPreview ? 'nyusim.storyPreview' : practice ? 'nyusim.practice' : 'nyusim.save.v1';
-const storage = () => practice || storyPreview ? sessionStorage : localStorage;
+const weekParam=new URLSearchParams(location.search).get('week');
+const weekPreview=/^(?:[2-9]|1[0-9])$/.test(weekParam??'') ? Number(weekParam) : 0;
+const KEY = weekPreview ? 'nyusim.weekPreview.'+weekPreview : storyPreview ? 'nyusim.storyPreview' : practice ? 'nyusim.practice' : 'nyusim.save.v1';
+const storage = () => practice || storyPreview || weekPreview ? sessionStorage : localStorage;
 
 const fresh = (): SaveData => ({
   money: 40,
@@ -158,6 +164,33 @@ function load(): SaveData {
   } catch {
     /* ignore corrupted saves */
   }
+  if(weekPreview) {
+    const s=fresh();
+    s.day=weekPreview;s.money=20040;s.seenIntro=true;s.calendarTimes=true;
+    s.flags={story:true,todoIntro:true,phoneSeen:true,firstClass:true,nyuId:true,goddardCheckin:true,parkUnlocked:true,arrivedBrooklyn:true,jfkTransfer:true};
+    s.albert.schedule=['expos'];s.halalOrders=1;
+    s.photos={dumbo:Date.now()};s.subway={unlocked:true};
+    s.contacts={saved:{june:1},texts:[],offered:{},hinted:{june_rehearsal:true}};
+    s.birthdayPhoto={object:'Camera',place:'wallet'};
+    s.week={choices:{}};
+    for(let day=2;day<Math.min(10,weekPreview);day++)s.week.choices[day]=day===3?1:0;
+    if(weekPreview>=11)s.week.call='plan';
+    if(weekPreview>=12){
+      s.week.prints={route:'share',day:11};
+      if(weekPreview>=13)Object.assign(s.week.prints,{photo:'close',photoDay:12});
+      if(weekPreview>=14)Object.assign(s.week.prints,{pan:94,submitted:13});
+      if(weekPreview>=15){
+        Object.assign(s.week.prints,{sentTo:'june',collected:14});
+        s.money+=65;
+      }
+      if(weekPreview>=16)Object.assign(s.week.prints,{early:'june',late:'home',planned:15});
+      if(weekPreview>=17)Object.assign(s.week.prints,{firstChoice:0,lastChoice:0,finishedEvening:16});
+      if(weekPreview>=18)Object.assign(s.week.prints,{memory:'chair',asked:17});
+    }
+    if(weekPreview>=19)Object.assign(s.week.prints!,{edition:'family'});
+    if(weekPreview>4)s.week.tune=[0,2,4,3];
+    return s;
+  }
   const params = new URLSearchParams(location.search);
   const story = !practice && !params.has('free') && !params.has('view') && params.get('dayretry') !== '0';
   return { ...fresh(), calendarTimes: true, flags: story ? { story: true, todoIntro: true } : {} };
@@ -167,13 +200,19 @@ export const save: SaveData = load();
 
 let resetting = false;
 
-export function persist() {
+// Position checkpoints use the same storage target without refreshing the HUD.
+export function writeCheckpoint() {
   if (resetting) return;
   try {
     if (!phonePreview) storage().setItem(KEY, JSON.stringify(save));
   } catch {
     /* storage may be unavailable (private mode) */
   }
+}
+
+export function persist() {
+  if (resetting) return;
+  writeCheckpoint();
   emit('state');
 }
 
@@ -266,6 +305,8 @@ export function snapshotDayStart(clock = session.clock) {
     day: save.day,
     clock,
     money: save.money,
+    park: save.park && {...save.park},
+    prints: save.week?.prints && {...save.week.prints},
     card: cloneCard(save.subway?.card),
     hadFoundCard: !!save.collectibles?.metrocard,
     spot: save.spot ? { x: save.spot.x, y: save.spot.y } : undefined,
@@ -295,6 +336,8 @@ export function redoDay(): DaySnapshot {
   save.today = newStats();
   session.halalBuffUntil = 0;
   save.money = snap.money;
+  save.park=snap.park && {...snap.park};
+  if(save.week)save.week.prints=snap.prints && {...snap.prints};
   save.subway ??= {};
   if (snap.card) save.subway.card = cloneCard(snap.card)!;
   else delete save.subway.card;

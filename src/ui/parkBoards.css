@@ -1,0 +1,22 @@
+.park-study .square-frame {width:min(94vw,510px)}
+.park-work {margin:0 5% 1em}
+.park-paint {display:block;width:100%;image-rendering:pixelated;box-shadow:0 0 0 3px #392c43}
+.park-study .park-paint {touch-action:none;cursor:crosshair;max-width:68vh;margin:auto}
+.park-palette {display:flex;justify-content:space-between;margin-top:1em}
+.park-palette button {width:12%;aspect-ratio:1;padding:0;max-width:46px}
+.park-palette [aria-pressed=true] {outline:3px solid #8e52a4;outline-offset:2px}
+.park-tray {display:grid;grid-template-columns:1fr 1fr;gap:.65em}
+.park-tray button {padding:.85em .15em;border-radius:9px}
+.park-tray [aria-pressed=true] {background:#365e55;color:#fff7dd}
+.park-route,.park-list {background:#372f47;color:#ffe7b4;padding:.75em;text-align:center;line-height:1.8;border-radius:8px;margin:.85em 0}
+.park-route {display:flex;padding:.4em;gap:3px}
+.park-route div {flex:1;background:#554763;border-radius:4px}
+.park-route b {display:block;font:2em/1.2 Georgia,serif}
+.park-study .park-chess {background:conic-gradient(#855534 25%,#eec491 0 50%,#855534 0 75%,#eec491 0) 0 0/25% 50%;border:5px solid #523627;box-shadow:0 4px #342332;padding:1em .6em;gap:1em .6em}
+.park-chess button {background:#ffefcf;box-shadow:0 5px #392c43}
+.park-chess button[aria-pressed=true] {background:#382d45;box-shadow:0 2px #271c2a;transform:translateY(3px)}
+.park-list {background:#b97e58;padding:.45em}
+.park-claim {display:flex;align-items:center;justify-content:space-around;margin:.4em 0;background:#fff7dd;color:#392c43;border-radius:5px;box-shadow:0 3px #795037;font-size:clamp(12px,3.5vw,17px)}
+.park-claim b {font-size:1.4em;background:white;border:2px solid #493951;line-height:1;border-radius:5px;padding:.1em .2em;margin:.3em 0}
+.park-claim mark {background:#ffdb73;color:inherit;padding:0 .2em}
+.park-claim strong {border-left:2px dashed #b97e58;padding-left:.45em}
