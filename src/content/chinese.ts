@@ -4,6 +4,18 @@ import { templates } from './chineseTemplates';
 // English is the source language. Leave unknown lines and proper names intact.
 const labels: Record<string, string> = {
   ...dialogue,
+  'Mom’s photo':'妈妈的照片','Mom’s luggage photo':'妈妈拍的行李照','Match the last three digits':'核对行李牌末三位',
+  'Three red bows. Check the tag numbers!':'三个红蝴蝶结。记得核对行李牌！','Wrong stub. Catch it on the next lap.':'票根不对。等下一圈吧。',
+  'Same ribbon, different owner!':'蝴蝶结一样，主人不一样！','Silver roller':'银色拉杆箱','Ivory trunk':'象牙白大箱子','Rose suitcase':'玫瑰色行李箱',
+  'Let it pass':'放回去','Back to belt':'回到转盘','Lift bag':'提起行李','Lift when the handle hits green.':'把手进入绿色区域时提起行李。',
+  'Missed the handle. It’ll come back around.':'没抓住把手。下一圈再试！',
+  'Balanced':'平衡','Pulls left':'向左偏','Pulls right':'向右偏','Top-heavy':'重心偏高','Low load':'重心低',
+  'Strap':'绑紧','Unstrap':'解开','Move strap':'换绑带位置','Strap off.':'绑带已解开。','Secured for the turns.':'绑好了，拐弯也放心。',
+  'Tap the wobbling bag to strap it down.':'点选晃动的行李，再用绑带固定。','Ready to roll.':'可以出发了。','One strap for the whole load.':'整车只有一条绑带。',
+  'Next stop, passenger pickup!':'下一站，接机区！','Baggage carts':'行李车区','Floor seam':'地板接缝',
+  'Steer left':'左转','Steer right':'右转','Brake':'刹车','Release':'松开','Repack':'重新装车',
+  'Bumped the barrier. Tap the gap to try again.':'撞到围栏了。点空隙再试一次。','Steer through the gap.':'从空隙中穿过。',
+  'Brake for the seam.':'过接缝时踩刹车。','Follow the opening.':'跟着空隙走。','Tap the floor to continue.':'点地面继续。','Tap the gap or drag the trolley.':'点空隙或拖动行李车。',
   'Citi Bike': '共享单车', '📸 Tourist Dad': '📸 游客爸爸', '🛡️ Officer Reggie': '🛡️ Reggie 警官',
   '妈妈　·　宝宝，长大了想做什么呀？': '妈妈',
   'York St': '约克街', 'High St': '高街', 'B’way–Lafayette': '百老汇–拉法叶街',
@@ -250,8 +262,11 @@ const labels: Record<string, string> = {
   'New York is so pretty!!!': '纽约好美啊！！！', 'I want to see it through your eyes. Send lots of pictures!': '我也想看看你眼里的纽约，多发点照片！',
   'I tied red ribbons around all three handles. Don’t forget your luggage!': '三个箱子的提手上我都系了红丝带。别忘了拿行李！',
   'Take your time. There’s no rush.': '慢慢来，不着急。', 'Collect my luggage  →': '去取行李 →',
-  'Baggage claim  ↘': '行李提取 ↘', 'Your flight   ·   Carousel 04': '你的航班 · 04 号转盘', 'Baggage claim   ·   04': '行李提取 · 04',
-  'Airport staff': '机场工作人员', 'Down the escalator, then look for carousel 04.': '乘扶梯下楼，找 04 号转盘。',
+  'Baggage claim  ↘': '行李提取 ↘', 'Boarding pass': '登机牌', 'Find my flight →': '查找我的航班 →',
+  'Flight': '航班', 'From': '出发地', 'Carousel': '转盘', 'Suite': '座位', 'Cabin': '舱位',
+  'First class': '头等舱', 'Passenger': '乘客', 'Shanghai': '上海', 'Seoul': '首尔',
+  'Baggage claim board': '行李提取信息屏',
+  'Airport staff': '机场工作人员', 'Down the escalator. Match your flight number to the baggage claim board.': '乘扶梯下楼，在行李提取信息屏上查找你的航班号。',
   Traveler: '旅客', 'My first time in New York, too. I’ve already taken fifty pictures.': '我也是第一次来纽约，已经拍了五十张照片了。',
   Coffee: '咖啡', 'Duty Free': '免税店', 'Baggage service': '行李服务', 'NYU student with coffees': '拿着咖啡的纽约大学学生',
   'The barista slides two iced coffees across the counter.': '咖啡师从柜台那头推来两杯冰咖啡。',
@@ -260,8 +275,8 @@ const labels: Record<string, string> = {
   'Take a coffee': '接过咖啡', 'Keep walking': '继续走', '“Seven, four, one…” The clerk points behind the counter. A cello case, lying flat.': '“七、四、一……”工作人员指向柜台后面，那里平放着一个大提琴盒。',
   'There it is!': '在那儿！', 'Oh, thank God. I’ve got an audition on Thursday.': '谢天谢地！我周四还要试演呢。', 'You go to NYU?': '你也在纽约大学上学？',
   'Starting today. You too?': '今天刚入学。你也是？', 'Exchange numbers': '交换号码', 'June · NYU saved. I hand her coffee back.': '已保存联系人 June · NYU。我把咖啡还给她。',
-  'You’re on 04 too? I’ll be right here.': '你也在 04 号转盘？我就在这儿。', 'That’s a different flight. I need carousel 04.': '这是别的航班。我要找 04 号转盘。',
-  '‹ Hall': '‹ 大厅', 'Three red ribbons. Carousel 04.': '三条红丝带。04 号转盘。', 'Next bags →': '下一批行李 →',
+  'I’ll wait here while you find your bags.': '你去取行李吧，我在这儿等你。', 'That’s a different flight. Let me check the number again.': '这是别的航班。我再核对一下航班号。',
+  '‹ Hall': '‹ 大厅', 'Next bags →': '下一批行李 →',
   'There’s one.': '找到一个。', 'Why did I pack this much?': '我怎么带了这么多东西？', 'Okay. I think that’s everything.': '好了，应该都拿齐了。',
   'Oops. Definitely not mine.': '哎呀，这肯定不是我的。', 'Wait… are you moving here permanently?': '等等……你要在这儿定居吗？',
   'My mom said I should pack light.': '我妈还让我轻装出行呢。', 'Reply →': '回复 →', 'Pack trolley →': '装上推车 →',
@@ -329,6 +344,7 @@ function compound(s: string): string | undefined {
   }
   if (s.includes('\n')) return s.split('\n').map(chinese).join('\n');
   if (/^\d+\. /.test(s)) return s.replace(/^(\d+\. )(.+)$/, (_, n, line) => n + phrase(line));
+  if (/^Baggage claim +· +0[345]$/.test(s)) return '行李提取 · '+s.slice(-2);
   if (/^Prof\. /.test(s)) return s.slice(6) + '教授';
   if (/^(Mon|Tue|Wed|Thu|Fri) [!\d]$/.test(s)) return phrase(s.slice(0, 3)) + s.slice(3);
   if (/^\d+(?:\.\d+)? (?:sec|min)$/.test(s)) return s.replace(' sec', '秒').replace(' min', '分钟').replace(' ms', '毫秒');
@@ -382,6 +398,8 @@ function phrase(s: string): string {
     .replace(/^Clue (\d+)$/, '线索 $1')
     .replace(/^Found (\d+) \/ (\d+)$/, '已找到 $1 / $2')
     .replace(/^Carousel (\d+)$/, '$1 号转盘')
+    .replace(/^(.+) slipped at the seam. Brake next time!$/, (_, bag) => phrase(bag)+'在接缝处掉了，下次记得刹车！')
+    .replace(/^(.+) slipped off!$/, (_, bag) => phrase(bag)+'滑下来了！')
     .replace(/^(.+) with red ribbon$/, (_, bag) => '系着红丝带的' + phrase(bag))
     .replace(/^Luggage trolley · (\d+) of 3$/, '行李推车 · $1 / 3')
     .replace(/^Redo Day (\d+)(\??)$/, (_, n, q) => '重玩第 ' + n + ' 天' + (q ? '？' : ''))

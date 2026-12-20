@@ -71,3 +71,19 @@
 .pack .june canvas {position:absolute;bottom:0;left:28%;width:80%;height:auto}
 .pack.rolling.assisted .floor {visibility:visible}
 @media(prefers-reduced-motion:reduce){.pack .rack{transition:none}}
+
+.pack .load-meter {display:flex;align-items:center;gap:.7em;color:#fff6df;background:#332941;border-radius:15px;padding:.38em .9em;font-size:.9em}
+.pack .load-meter i {width:min(28vw,170px);height:.55em;background:linear-gradient(90deg,#eb826b,#ffd37b 33%,#8ad6ad 44% 56%,#ffd37b 67%,#eb826b);border-radius:6px;position:relative}
+.pack .load-meter i::after {content:'';position:absolute;left:var(--tilt);top:50%;transform:translate(-50%,-50%);width:6px;height:1.15em;background:white;border:2px solid #30263e;border-radius:4px;transition:left .25s}
+.strapped::after {content:'';position:absolute;inset:0 44%;background:linear-gradient(#e69734 42%,#363148 42% 47%,#ffe09b 47% 55%,#363148 55% 60%,#e69734 60%);border:2px solid #3a2a39;box-shadow:inset 2px 0 #ffc76b;pointer-events:none}
+.pack .at-risk {outline:2px dashed #ffbf42;border-radius:6px;animation:loose-case 1.6s infinite;transform-origin:center bottom}
+@keyframes loose-case {0%,30%,100% {rotate:0deg}10% {rotate:4deg}20% {rotate:-4deg}}
+@media(prefers-reduced-motion:reduce){.pack .at-risk{animation:none}}
+.pack:has(.load-meter:not([hidden])) {gap:1vh}
+.pack:has(.load-meter:not([hidden])) header {margin-bottom:0}
+@media(max-width:540px),(max-height:520px) {
+  .pack .tools {gap:4px;font-size:12px}
+  .pack .tools button {padding:.55em .5em}
+  .pack:has(.load-meter:not([hidden])) .pack-stage {gap:1vh;margin:0}
+  .pack .tip {padding:.45em .6em}
+}

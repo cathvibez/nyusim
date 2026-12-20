@@ -29,15 +29,10 @@ export function without(stack:Placement[],id:number) {
   for(const p of stack) if(p.id!==id) result.push(drop(result,p.id,p.x,p.turned)!);
   return result;
 }
-export function balance(stack:Placement[]) {
-  let torque=0, weight=0;
-  for(const p of stack) {
-    torque+=(p.x+size(p.id,p.turned).w/2-columns/2)*luggage[p.id].weight;
-    weight+=luggage[p.id].weight;
-  }
-  return torque/Math.max(1,weight);
+export function balance(stack:Placement[],hooked=false) {
+  return handling(stack,hooked).lean;
 }
-export function risk(stack:Placement[]) {
+export function risk(stack:Placement[],hooked=false) {
   for(const p of stack) {
     if(!p.y) continue;
     const supports=stack.filter(b=>b.y+size(b.id,b.turned).h===p.y && overlaps(p,b));
@@ -47,10 +42,48 @@ export function risk(stack:Placement[]) {
     if(center<=Math.min(...supports.map(b=>b.x)) || center>=Math.max(...supports.map(b=>b.x+size(b.id,b.turned).w)))
       return {id:p.id,message:'That edge needs more support.'};
   }
-  const lean=balance(stack);
-  if(Math.abs(lean)>.85) {
-    const load=stack.filter(p=>(p.x+size(p.id,p.turned).w/2-3)*lean>0)
+  const lean=balance(stack,hooked);
+  if(stack.length && Math.abs(lean)>.85) {
+    const load=stack.filter(p=>(p.x+size(p.id,p.turned).w/2-columns/2)*lean>0)
       .sort((a,b)=>luggage[b.id].weight-luggage[a.id].weight)[0];
-    return {id:load.id,message:'The trolley tips. Move some weight toward the other wheel.'};
+    if(load)return {id:load.id,message:'The trolley tips. Move some weight toward the other wheel.'};
   }
+}
+
+// The hanging purse is outside the left wheel. A strap steadies the selected
+// case but cannot move its weight or fix an unsupported packing arrangement.
+export function handling(stack:Placement[],hooked:boolean,strap?:number) {
+  let moment=hooked?-3.5:0, mass=hooked?1:0, high=0, exposure=0;
+  let loose:number|undefined;
+  for(const p of stack) {
+    const {w,h}=size(p.id,p.turned), weight=luggage[p.id].weight;
+    const height=p.y+h/2, side=p.x+w/2-columns/2;
+    mass+=weight;
+    moment+=weight*side;
+    high+=weight*Math.max(0,height-1.5)*(strap===p.id ? .45 : 1);
+    const vulnerability=p.y*(1+Math.abs(side)*.18)/Math.sqrt(weight);
+    if(p.id!==strap && vulnerability>exposure) {exposure=vulnerability;loose=p.id;}
+  }
+  const lean=moment/Math.max(1,mass);
+  const sway=high/Math.max(1,mass);
+  return {lean,sway,mass,loose,exposure,drift:lean*22,response:1.9+mass*.048+sway*.85};
+}
+
+// Corridor coordinates are percentages of the floor width. Integrate in
+// small steps so touch and keyboard use the same wheel inertia at any FPS.
+export type Wheels = {x:number;velocity:number;tilt:number};
+export function rollCart(w:Wheels,load:ReturnType<typeof handling>,steer:number,brake:boolean,dt:number) {
+  const target=(steer*43+load.drift)*(brake ? .47 : 1);
+  const change=(target-w.velocity)*(1-Math.exp(-dt*(brake?8:12/load.response)));
+  w.velocity+=change;
+  w.x=Math.max(10,Math.min(90,w.x+w.velocity*dt));
+  if(w.x===10 || w.x===90) w.velocity=0;
+  const tilt=load.lean*5-(target-w.velocity)*(.055+load.sway*.12);
+  w.tilt+=(tilt-w.tilt)*(1-Math.exp(-dt*6));
+}
+
+export function dislodged(load:ReturnType<typeof handling>,tilt:number,seam:boolean,braking:boolean) {
+  if(braking)return;
+  const shock=load.exposure+Math.abs(tilt)*.2+Math.max(0,load.sway-.65);
+  if(shock>(seam?4.8:3.7))return load.loose;
 }

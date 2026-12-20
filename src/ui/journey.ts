@@ -1,3 +1,5 @@
+import type { AirportProgress } from './trolley';
+import { trolleyRun } from './trolleyRun';
 import { textBanner } from './textBanner';
 import { el } from './dom';
 import { bubble, deliver, openHandset, phoneThread } from './handset';
@@ -10,7 +12,7 @@ export const livingExpenses=20000;
 export type Journey = { reply?:string; dad?:string; step?:'drivers'|'curb'|'ride'|'park' };
 
 export function journey(host:HTMLElement, story:Journey, checkpoint:()=>void, done:()=>void,
-  muted:()=>boolean, sound:HTMLElement, isolated:boolean) {
+  muted:()=>boolean, sound:HTMLElement, isolated:boolean, load:AirportProgress, repack:()=>void, chime:(hz:number)=>void) {
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const stage=el('section',{className:'ride'});
   host.replaceChildren(stage);
@@ -195,5 +197,7 @@ export function journey(host:HTMLElement, story:Journey, checkpoint:()=>void, do
   else if(story.step==='ride')drive();
   else if(story.step==='curb')curb();
   else if(story.step==='drivers')drivers();
-  else doors();
+  else if(load.stack.length && !load.porter) {
+    trolleyRun(stage,load,drivers,()=>{sound.removeEventListener('click',sync);repack();},chime);
+  } else doors();
 }

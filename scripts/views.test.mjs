@@ -1159,9 +1159,70 @@ test('park soundtrack rotates, responds to phone credits and remembers mute', as
   await playing('george-street-shuffle');
 });
 
+async function readBoardingPass(page) {
+  const pass=page.locator('.flight-pass');
+  await pass.waitFor();
+  const flight=await pass.locator('.pass-info strong').innerText();
+  assert.match(flight,/^[A-Z]{2} \d{3}$/);
+  assert.doesNotMatch(await pass.innerText(),/carousel/i);
+  await page.getByRole('button',{name:/Find my flight/}).click();
+  const rows=page.locator('.flight-board tbody tr');
+  assert.equal(await rows.count(),3);
+  const row=rows.filter({hasText:flight});
+  assert.equal(await row.count(),1);
+  const number=await row.locator('td').last().innerText();
+  assert.match(number,/^0[345]$/);
+  return number;
+}
+
+async function findCase(page,name) {
+  const bag=page.locator('.pickup').getByRole('button',{name});
+  for(let lap=0;lap<12;lap++){
+    // Cases move continuously. Aim at the visible handle without waiting
+    // for a stationary DOM element, then wait for the next bag to arrive.
+    if(await bag.count()){
+      const box=await bag.boundingBox();
+      if(box){await page.mouse.click(box.x+box.width/2,box.y+box.height/2);return;}
+    }
+    await page.getByRole('button',{name:/Next bags/}).click();
+    if(!await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches))
+      await page.waitForTimeout(420);
+  }
+  assert.fail('Missing bag on belt: '+name);
+}
+
+async function collectCase(page,name,code) {
+  await findCase(page,name);
+  await page.locator('.claim-tickets button').filter({hasText:code}).click();
+  if(await page.locator('.claim-lift').count()){
+    // The pointer may already be leaving the green zone on a busy frame.
+    // Lift on the inward crossing, with time left for a real button click.
+    await page.waitForFunction(()=>{
+      const grip=document.querySelector('.claim-lift .ready i');
+      return grip && Math.abs(parseFloat(grip.style.left)-50)<7;
+    });
+    await page.getByRole('button',{name:'Lift bag'}).click();
+  }
+  await page.locator('.claim-check').waitFor({state:'detached'});
+}
+
+async function steerTrolley(page) {
+  const floor=page.locator('.push-floor');
+  for(const [leg,x] of [32,68,36,50].entries()){
+    await page.locator('.passage[data-leg="'+leg+'"]').waitFor();
+    const box=await floor.boundingBox();
+    await floor.click({position:{x:box.width*x/100,y:box.height*.4}});
+    if(leg===2)await page.getByRole('button',{name:'Brake'}).click();
+    if(leg===3)await page.getByRole('button',{name:'Brake'}).click();
+    await page.clock.runFor(leg===2?7600:3700);
+  }
+}
+
 async function rideToPark(page) {
   const press=name=>page.getByRole('button',{name}).click();
-  await press(/Push trolley through/);
+  await page.getByRole('button',{name:/Push trolley through/}).waitFor();
+  if(await page.locator('.push-floor').count())await steerTrolley(page);
+  else await press(/Push trolley through/);
   await press('Driver for LIN');
   await press(/Can we stop for coffee/);
   await press(/Get in the rear/);
@@ -1215,19 +1276,19 @@ test('homepage plays the flight on each visit and resumes the airport checkpoint
   await page.keyboard.down('ArrowRight');
   await page.clock.runFor(6600);
   await page.keyboard.up('ArrowRight');
-  await tap('Carousel 03');
+  const number=await readBoardingPass(page);
+  await tap('Carousel '+(number==='03'?'05':'03'));
   await page.getByText(/different flight/).waitFor();
-  await tap('Carousel 04');
-  await tap('Green suitcase');
+  await tap('Carousel '+number);
+  await findCase(page,'Green suitcase');
   await page.getByText(/Definitely not mine/).waitFor();
-  await tap(/Silver suitcase/);
+  await collectCase(page,/Silver suitcase/,'481');
   assert.equal(await page.locator('#game canvas').count(), 0);
   await page.reload();
   await page.locator('.trolley canvas').waitFor();
-  await tap(/Cream trunk/);
-  await tap(/Next bags/);
-  await tap(/Next bags/);
-  await tap(/Pink suitcase/);
+  assert.ok((await page.locator('.airport-sign').innerText()).endsWith(number));
+  await collectCase(page,/Cream trunk/,'726');
+  await collectCase(page,/Pink suitcase/,'835');
   assert.equal(await page.locator('.trolley canvas').count(), 3);
   await tap(/Pack trolley/);
   for(const col of [5,1,1,3]) await page.getByRole('button',{name:'Column '+col}).press('Enter');
@@ -1292,14 +1353,13 @@ test('JFK preview supports touch and preserves an existing day', async t => {
   await page.getByText(/Sleep in the car/).waitFor();
   await tap(/Collect my luggage/);
   await tap(/Baggage claim/);
-  await tap('Carousel 04');
-  await tap(/Cream trunk/);
-  await tap(/Silver suitcase/);
-  await tap(/Next bags/);
-  await tap(/Blue suitcase/);
+  const number=await readBoardingPass(page);
+  await tap('Carousel '+number);
+  await collectCase(page,/Cream trunk/,'726');
+  await collectCase(page,/Silver suitcase/,'481');
+  await findCase(page,'Blue suitcase');
   await page.getByText(/Definitely not mine/).waitFor();
-  await tap(/Next bags/);
-  await tap(/Pink suitcase/);
+  await collectCase(page,/Pink suitcase/,'835');
   await tap(/Pack trolley/);
   await tap('Hire a porter');
   await tap(/Pay \$10/);
@@ -1419,19 +1479,81 @@ test('phone workshop shares one shell across home, contacts and JFK without touc
   assert.equal(await page.evaluate(()=>localStorage.getItem('nyusim.save.v1')),null);
 });
 
+test('JFK board keeps its assignment when checking the phone again and reloading the hall',async t=>{
+  const page=await newPage(t,{viewport:{width:568,height:320},hasTouch:true},true);
+  await page.addInitScript(()=>{
+    localStorage.setItem('nyusim.flightSeen.v1','landed');
+    if(!sessionStorage.getItem('nyusim.jfk.v1'))
+      sessionStorage.setItem('nyusim.jfk.v1',JSON.stringify({phase:'belts',replied:true}));
+  });
+  await page.goto(url);
+  const next=page.locator('.pass-wallet button');
+  await next.waitFor();
+  assert.ok(await next.evaluate(button=>button.parentElement.scrollHeight<=button.parentElement.clientHeight+1));
+  const number=await readBoardingPass(page);
+  const table=page.locator('.flight-board tbody');
+  const board=await table.innerText();
+  await page.getByRole('button',{name:'Boarding pass'}).tap();
+  assert.equal(await readBoardingPass(page),number);
+  await page.reload();
+  assert.equal(await table.innerText(),board);
+  await page.keyboard.press('p');
+  assert.equal(await readBoardingPass(page),number);
+  await page.getByRole('button',{name:'Carousel '+number}).tap();
+  await page.locator('.belt').waitFor();
+});
+
+test('JFK cases travel together, pause for inspection and resume after release',async t=>{
+  const page=await newPage(t,{viewport:{width:1000,height:600},hasTouch:true});
+  await page.clock.install();
+  await page.goto(url+'?jfk=claim');
+  const number=await readBoardingPass(page);
+  await page.getByRole('button',{name:'Carousel '+number}).tap();
+  await page.clock.pauseAt(new Date(Date.now()+1000));
+  const positions=()=>page.locator('.pickup button:visible').evaluateAll(nodes=>
+    nodes.map(node=>({name:node.ariaLabel,x:node.getBoundingClientRect().left})));
+  const before=await positions();
+  await page.clock.runFor(480);
+  const moved=await positions();
+  const steps=before.flatMap(a=>{
+    const b=moved.find(item=>item.name===a.name);
+    // Ignore luggage still sliding down the chute at the far right.
+    return b && a.x<650 ? [a.x-b.x] : [];
+  });
+  assert.ok(steps.length>=2 && steps.every(d=>d>20 && Math.abs(d-steps[0])<1));
+  const tagged=page.locator('.pickup').getByRole('button',{name:/red ribbon/}).first();
+  await tagged.tap();
+  await page.locator('.claim-closeup').waitFor();
+  await page.clock.runFor(600);
+  assert.deepEqual(await positions(),moved);
+  await page.locator('.release').tap();
+  await page.clock.runFor(500);
+  assert.notDeepEqual(await positions(),moved);
+  await page.getByRole('button',{name:/‹ Hall/}).tap();
+  assert.equal(await page.locator('.belt').count(),0);
+});
+
 test('baggage hall lets you leave, meet June and get help without changing your save', async t => {
   const page=await newPage(t,{viewport:{width:390,height:844},hasTouch:true,reducedMotion:'reduce'});
   await page.goto(url+'?jfk=claim');
   const tap=name=>page.getByRole('button',{name}).tap();
-  await tap('Carousel 04');
-  await tap(/Silver suitcase/);
+  const number=await readBoardingPass(page);
+  await tap('Carousel '+number);
+  await findCase(page,/Silver roller/);
+  assert.ok((await page.locator('.claim-closeup strong').innerText()).includes('JFK · '+number));
+  await page.locator('.claim-tickets button').filter({hasText:'481'}).tap();
+  await page.getByText('Same ribbon, different owner!').waitFor();
+  assert.equal(await page.locator('.trolley canvas').count(),0);
+  await collectCase(page,/Silver suitcase/,'481');
   await tap(/‹ Hall/);
   await tap(/NYU student/);
   await tap('Keep walking');
   await tap(/NYU student/);
-  for(const name of ['Take a coffee','There it is','You go to NYU','Exchange numbers','Carousel 04']) await tap(name);
+  for(const name of ['Take a coffee','There it is','You go to NYU','Exchange numbers','Carousel '+number]) await tap(name);
   assert.equal(await page.locator('.trolley canvas').count(),1);
-  for(const name of ['Cream trunk','Next bags','Next bags','Pink suitcase','Reply','Pack trolley','Ask the student']) await tap(name);
+  await collectCase(page,/Cream trunk/,'726');
+  await collectCase(page,/Pink suitcase/,'835');
+  for(const name of ['Reply','Pack trolley','Ask the student']) await tap(name);
   await page.getByText(/My turn to hold/).waitFor();
   await tap('Hand her the bag');
   await tap('Hire a porter');
@@ -1977,4 +2099,25 @@ test('skipping the first flight still starts the JFK arrival', async t => {
   await page.locator('#skip-flight').tap();
   await page.locator('canvas.terminal').waitFor();
   assert.equal(await page.locator('#opening iframe, #skip-flight, #game canvas').count(), 0);
+});
+
+test('a hard trolley impact unloads the exposed bag, then a strap follows it into arrivals',async t=>{
+  const page=await newPage(t,{viewport:{width:390,height:844},hasTouch:true,reducedMotion:'reduce'});
+  await page.clock.install();
+  await page.goto(url+'?jfk=trolley');
+  const tap=name=>page.getByRole('button',{name}).tap();
+  const place=col=>page.getByRole('button',{name:'Column '+col}).press('Enter');
+  for(const col of [5,1,1,3])await place(col);
+  await tap('Hang handbag');
+  await place(5);await place(1);
+  await tap('Push trolley');await page.clock.runFor(500);
+  await tap('Steer right');await page.clock.runFor(4100);
+  assert.equal(await page.locator('.floor .piece').count(),1);
+  await page.locator('.floor [aria-label="Fragile gift"]').waitFor();
+  await place(1);await tap('Fragile gift');await tap('Strap');
+  await tap('Push trolley');await page.clock.runFor(500);
+  await page.locator('.push-rack .strapped[data-bag="6"]').waitFor();
+  await tap('Repack');
+  assert.equal(await page.locator('.cargo .strapped').count(),1);
+  assert.equal(await page.locator('.cargo .piece').count(),6);
 });

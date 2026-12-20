@@ -380,3 +380,25 @@ test('Sami mixes payment methods, early drinks and countable cash change', async
     }
   }
 });
+
+test('packing changes wheel drift, high loads sway and a strap protects one bag',async()=>{
+  const {drop,handling,rollCart,dislodged}=await server.ssrLoadModule('/src/game/trolley.ts');
+  const stack=[];
+  for(const [id,x] of [[0,4],[1,0],[2,0],[3,2],[5,4],[6,0]]) {
+    const next=drop(stack,id,x,false);
+    assert.ok(next);stack.push(next);
+  }
+  const loose=handling(stack,true),secured=handling(stack,true,6);
+  assert.equal(dislodged(loose,0,true,false),6);
+  assert.equal(dislodged(secured,0,true,false),undefined);
+  assert.equal(dislodged(loose,8,true,true),undefined);
+  assert.ok(secured.sway<loose.sway);
+  const run=x=>{
+    const wheels={x:50,velocity:0,tilt:0};
+    const load=handling([drop([],0,x,false)],false);
+    for(let i=0;i<60;i++)rollCart(wheels,load,0,false,1/60);
+    return wheels;
+  };
+  assert.ok(run(0).x<run(2).x && run(2).x<run(4).x);
+  assert.equal(run(2).x,50);
+});

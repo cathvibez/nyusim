@@ -1,0 +1,84 @@
+/* Suspended arrivals display above the shops. All three rows have the
+   same treatment so reading the flight number is the only clue. */
+.flight-board {
+  position:absolute;top:4%;left:50%;transform:translateX(-50%);
+  width:min(95%,58vh,570px);min-width:min(95%,330px);display:flex;
+  font:700 clamp(12px,2.1vh,20px)/1.1 system-ui,sans-serif;
+  background:#242337;color:#fff4d8;border:3px solid #19172a;
+  border-radius:4px;box-shadow:0 4px #51485e;
+}
+.flight-board::before,.flight-board::after {
+  content:'';position:absolute;bottom:100%;height:10vh;width:5px;background:#28243c;left:10%;
+}
+.flight-board::after {left:90%}
+.flight-board table {flex:1;border-collapse:collapse;text-align:left;white-space:nowrap}
+.flight-board :is(th,td) {padding:.23em .55em}
+.flight-board thead {background:#ffce72;color:#28243c;font-size:.86em}
+.flight-board tbody tr:nth-child(2) {background:#38364c}
+.flight-board tbody th,.flight-board td:last-child {font:bold 1.1em/1 monospace;letter-spacing:.035em}
+.flight-board :is(td,th):last-child {text-align:center}
+.flight-board td:last-child {color:#ffd276}
+.pass-shortcut {
+  border:none;border-left:2px solid #171629;background:#563478;color:#fff4dc;
+  cursor:pointer;font:inherit;font-size:.86em;padding:.3em .55em;display:grid;place-items:center;
+}
+.pass-shortcut i {
+  display:grid;place-items:center;font:normal 1.45em system-ui;color:#563478;
+  width:1.42em;height:2.05em;border:2px solid #171629;border-radius:.3em;
+  background:linear-gradient(#28243c 9%,#ffdc82 9% 88%,#28243c 88%);
+}
+.pass-shortcut span {max-width:5.5em}
+.pass-shortcut:hover,.pass-shortcut:focus-visible {background:#7946a5}
+@media(max-aspect-ratio:1/1) {
+  .flight-board {top:max(7.5%,47px);font-size:clamp(12px,3.6vw,2.1vh)}
+}
+@media(max-height:480px) {
+  .flight-board {top:1%;font-size:11px}
+  .flight-board :is(th,td) {padding:.14em .5em}
+  .jfk .concourse .kiosks {top:32%;height:13vh}
+  .jfk .concourse .kiosks button {height:13vh}
+}
+.pass-wallet.phone-screen {
+  background:linear-gradient(165deg,#3d315e,#19182d);gap:14px;
+  justify-content:safe center;font:600 15px/1.15 system-ui,sans-serif;
+}
+.flight-pass {color:#302541;background:#fff8e9;border-radius:18px;overflow:hidden;flex:none}
+.flight-pass header,.pass-route {display:flex;align-items:center;justify-content:space-between}
+.flight-pass header {padding:13px 16px;background:#563478;color:#fff4d8;font-size:13px}
+.flight-pass header b {font:italic bold 20px Georgia,serif}
+.pass-sky {
+  height:clamp(68px,15vh,112px);display:grid;place-items:center;overflow:hidden;
+  background:radial-gradient(circle at 75% 67%,#fff6ce 0 13%,transparent 13.5%),linear-gradient(#9677c5,#ffa99b 65%,#ffdc9b);
+}
+.pass-sky canvas {height:100%;width:78%;object-fit:contain;transform:rotate(-6deg)}
+.pass-route {padding:14px 18px 10px}
+.pass-route b {display:block;font-size:2em;letter-spacing:.04em}
+.pass-route div:last-child {text-align:right}
+.pass-route>span {font-size:1.55em;color:#8c669c}
+.pass-info {display:grid;grid-template-columns:1.12fr 1fr;gap:14px 5px;padding:12px 18px 20px;align-items:end}
+.pass-info span {display:block;color:#6b6076;font-size:.8em;margin-bottom:5px}
+.pass-info strong {display:inline-block;background:#ffdc86;padding:3px 6px;border-radius:5px;font:bold 1.33em monospace;white-space:nowrap}
+.pass-info b {display:block;font-size:1.08em;line-height:1.55}
+.flight-pass footer {border-top:2px dashed #c3b4b5;padding:18px 23px;position:relative}
+.flight-pass footer::before,.flight-pass footer::after {content:'';position:absolute;top:-10px;left:-9px;width:18px;height:18px;border-radius:100%;background:#251f3d}
+.flight-pass footer::after {left:auto;right:-9px}
+.flight-pass footer i {display:block;height:39px;background:repeating-linear-gradient(90deg,#272237 0 2px,transparent 2px 5px,#272237 5px 6px,transparent 6px 8px,#272237 8px 12px,transparent 12px 14px,#272237 14px 17px,transparent 17px 21px)}
+.pass-wallet>button {flex:none;background:#ffda83;border:0;color:#302541;border-radius:24px;font:inherit;min-height:44px;cursor:pointer}
+@media(max-height:570px) {
+  .pass-wallet.phone-screen {gap:8px;padding:9px;font-size:14px}
+  .flight-pass header {padding:8px 14px}
+  .pass-route,.pass-info {padding:7px 14px;row-gap:6px}
+  .flight-pass footer {padding:9px 20px}
+  .flight-pass footer i {height:22px}
+}
+@media(max-height:460px) {
+  .pass-sky,.flight-pass footer {display:none}
+  .pass-route b {font-size:1.35em}
+}
+@media(max-height:350px) {
+  .pass-wallet.phone-screen {gap:5px;padding:6px 10px;font-size:13px}
+  .flight-pass header {padding:4px 14px}
+  .flight-pass header b {font-size:16px}
+  .pass-info,.pass-route {padding:4px 14px;row-gap:3px}
+  .pass-info span {margin-bottom:1px}
+}

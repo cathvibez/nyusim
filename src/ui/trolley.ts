@@ -1,10 +1,10 @@
 import { formatMoney } from '../game/money';
 import { luggageArt } from '../flight/luggage';
-import { balance, columns, drop, gift, luggage, porterFee, purse, risk, rows, shopping, size, without, type Placement } from '../game/trolley';
+import { handling, columns, drop, gift, luggage, porterFee, purse, risk, rows, shopping, size, without, type Placement } from '../game/trolley';
 import { el } from './dom';
 import './trolley.css';
 
-export type AirportProgress = { met:boolean; helped:boolean; porter:boolean; hooked:boolean; stack:Placement[] };
+export type AirportProgress = { met:boolean; helped:boolean; porter:boolean; hooked:boolean; strap?:number; stack:Placement[] };
 export function loadTrolley(host:HTMLElement, state:AirportProgress, money:number, save:()=>void,
   exit:()=>void, back:()=>void, chime:(hz:number)=>void) {
   const board=el('section',{className:'pack'});
@@ -17,6 +17,7 @@ export function loadTrolley(host:HTMLElement, state:AirportProgress, money:numbe
       </div>
       <div class="floor"></div>
     </div>
+    <div class="load-meter"><span></span><i></i><b></b></div>
     <div class="tip" role="status"></div>
     <div class="tools"></div><div class="helpers"></div>`;
   host.replaceChildren(board);
@@ -48,6 +49,7 @@ export function loadTrolley(host:HTMLElement, state:AirportProgress, money:numbe
     save(); selected=remaining(); turned=false; paint(line);
   }
   function unload(id:number) {
+    if(state.strap===id) delete state.strap;
     state.stack=without(state.stack,id);
     if(id===purse) state.hooked=false;
   }
@@ -57,7 +59,7 @@ export function loadTrolley(host:HTMLElement, state:AirportProgress, money:numbe
     if(!p) {tip.textContent='Too tall here. Try turning the bag or shifting it over.';chime(166);return;}
     if(id===purse) state.hooked=false;
     state.stack=[...stack,p];
-    const issue=risk(state.stack);
+    const issue=state.stack.length>1?risk(state.stack,state.hooked):undefined;
     chime(issue?143:386+state.stack.length*38);
     update(issue?.message);
   }
@@ -140,9 +142,15 @@ export function loadTrolley(host:HTMLElement, state:AirportProgress, money:numbe
       if(!next) {tip.textContent='No room to turn here. Take it off first.';return;}
       state.stack=[...rest,next];save();
     }
-    turned=!turned; paint(risk(state.stack)?.message);
+    turned=!turned; paint(risk(state.stack,state.hooked)?.message);
   });
   const remove=action(get('.tools'),'Take off',()=>{unload(selected);update();});
+  const strap=action(get('.tools'),'Strap',()=>{
+    if(!state.stack.some(p=>p.id===selected))return;
+    if(state.strap===selected)delete state.strap;
+    else state.strap=selected;
+    save();chime(490);paint(state.strap===undefined?'Strap off.':'Secured for the turns.');
+  });
   const push=action(get('.tools'),'Push trolley →',()=>test(false));
   action(get('.helpers'),'‹ Hall',back);
   const student=action(get('.helpers'),'Ask the student',()=>{
@@ -156,15 +164,15 @@ export function loadTrolley(host:HTMLElement, state:AirportProgress, money:numbe
   });
   function test(hired:boolean) {
     if(busy) return;
-    const issue=risk(state.stack);
+    const issue=risk(state.stack,state.hooked);
     if(!hired && remaining()!==-1){tip.textContent='There’s still luggage on the floor.';return;}
     busy=true;
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
     if(hired) {
       const overflow=luggage.flatMap((_,i)=>packed(i)?[]:[i]);
       // The porter also takes any case that would fall at the seam.
-      while(risk(state.stack)) {
-        const id=risk(state.stack)!.id;
+      while(risk(state.stack,state.hooked)) {
+        const id=risk(state.stack,state.hooked)!.id;
         overflow.push(id);unload(id);
       }
       paint();
@@ -186,13 +194,26 @@ export function loadTrolley(host:HTMLElement, state:AirportProgress, money:numbe
       },reduced?0:740);
       return;
     }
-    tip.textContent=hired?'The porter follows with the second trolley.':state.helped?'June straightens the bear’s ear. “See you in the Square?”':'All seven made it across!';
+    tip.textContent=hired?'The porter follows with the second trolley.':state.helped?'June straightens the bear’s ear. “See you in the Square?”':'Next stop, passenger pickup!';
     chime(720);
     window.setTimeout(exit,reduced?350:1750);
   }
+  function instruction() {
+    if(selected<0) return state.strap===undefined?'Tap the wobbling bag to strap it down.':'Ready to roll.';
+    const bag=luggage[selected];
+    const hint=packed(selected)?'One strap for the whole load.':
+      selected===purse?'Hang it on the hook or place it.':
+      selected===gift?'Keep heavy cases off the gift.':'Drag it or tap a column.';
+    return bag.name+' · '+bag.weight+' kg · '+hint;
+  }
   function paint(line='') {
     floor.replaceChildren();cargo.replaceChildren();
-    const lean=balance(state.stack);
+    const {lean,sway,loose}=handling(state.stack,state.hooked,state.strap);
+    const meter=get('.load-meter');
+    meter.hidden=state.stack.length===0;
+    get('.load-meter i').style.setProperty('--tilt',Math.max(4,Math.min(96,50+lean*41))+'%');
+    get('.load-meter span').textContent=Math.abs(lean)<.14?'Balanced':lean<0?'Pulls left':'Pulls right';
+    get('.load-meter b').textContent=sway>.72?'Top-heavy':'Low load';
     rack.style.transform='rotate('+Math.max(-3,Math.min(3,lean*1.8))+'deg)';
     get('.wheels').style.setProperty('--dip',Math.min(5,Math.abs(lean)*3)+'px');
     get('.wheels').classList.toggle('left',lean<0);
@@ -207,7 +228,10 @@ export function loadTrolley(host:HTMLElement, state:AirportProgress, money:numbe
       cargo.append(slot);
     }
     for (const p of state.stack) {
-      const b=piece(p.id,p);b.dataset.item=String(p.id);cargo.append(b);
+      const b=piece(p.id,p);b.dataset.item=String(p.id);
+      b.classList.toggle('strapped',state.strap===p.id);
+      b.classList.toggle('at-risk',p.id===loose && remaining()===-1 && state.strap===undefined);
+      cargo.append(b);
     }
     luggage.forEach((_,i)=>{if(!packed(i)) floor.append(piece(i));});
     if(state.helped) {
@@ -218,10 +242,12 @@ export function loadTrolley(host:HTMLElement, state:AirportProgress, money:numbe
     get('header span').textContent=count+' / 7';
     rotate.disabled=selected<0 || state.hooked && selected===purse || luggage[selected].w===luggage[selected].h;
     remove.disabled=selected<0 || !packed(selected);
+    strap.disabled=!state.stack.some(p=>p.id===selected);
+    strap.textContent=state.strap===selected?'Unstrap':state.strap===undefined?'Strap':'Move strap';
     student.hidden=state.helped;
-    porter.hidden=state.porter || (count===7 && !risk(state.stack));
+    porter.hidden=state.porter || (count===7 && !risk(state.stack,state.hooked));
     push.classList.toggle('loaded',count===7);
-    tip.textContent=line || (selected<0?'Ready to cross the seam?':luggage[selected].name+' · '+(selected===purse?'Hang it on the hook or place it.':selected===gift?'Keep heavy cases off the gift.':'Drag it or tap a column.'));
+    tip.textContent=line || instruction();
   }
   update();
   if(state.porter) test(true);

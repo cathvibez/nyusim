@@ -20,8 +20,15 @@
 .airport-sign strong { font: 900 1.55em system-ui; background: #ffce72; color: #292139; padding: .26em .55em; margin-right: .7em; }
 .airport-sign::before, .airport-sign::after { content: ''; position: absolute; bottom: 100%; height: 10vh; width: .28em; background: #28243c; left: 9%; }
 .airport-sign::after { left: 91%; }
-.belt { width:min(144vw,138vh); aspect-ratio:2; top:68%; transform:translate(-50%,-74%); pointer-events:none }
-.jfk:not(.curb) .actions:has(.belt) .pickup { bottom:32%; width:min(92%,90vh) }
+.jfk .belt { bottom:22%; width:100%; pointer-events:none }
+.jfk .belt > canvas { height:auto; max-height:44.45vh }
+.jfk .belt .pickup { inset:0; width:100%; transform:none; clip-path:inset(0); }
+.jfk .belt .pickup button {
+  position:absolute; min-height:44px; pointer-events:auto; transform:translate(-50%,-50%);
+  border-radius:12%; transition:none;
+}
+.jfk .belt .pickup button:hover { background:#fff5cf22; box-shadow:inset 0 0 0 2px #fff5cf99 }
+.jfk .belt .pickup button:active { background:#fff5cf55 }
 .pickup { bottom: 31%; display: flex; justify-content: space-between; align-items: end; width: min(94%, 92vh); }
 .pickup button { position: relative; width: min(30%, 19vh); padding: 0; border: 0; background: transparent; cursor: pointer; touch-action: manipulation; transition: transform .18s; }
 .pickup button canvas { height: auto; }
@@ -62,11 +69,8 @@
 }
 .jfk .actions > .direction { background:#ffdc87; }
 .jfk .actions > .advance { font-size:.8em; background:#fff6dfde; }
-.jfk .actions > .more { top:40%; font-size:.85em; }
+.jfk .actions > .more { top:25%; font-size:.85em; }
 .jfk button:focus-visible { outline:3px solid #fff; outline-offset:3px; }
-.jfk:not(.curb) .pickup { width:min(96%, 94vh); }
-.jfk:not(.curb) .pickup > * { flex:1; display:grid; justify-items:center; }
-.jfk:not(.curb) .pickup canvas { width:calc(100% * var(--size)); }
 .jfk:not(.curb) .arrival-note { width:min(55%,26em); right:3%; left:auto; transform:none; }
 .jfk .arrival-note { font-size:clamp(12px,2.1vh,18px); }
 .jfk:not(.curb) .actions:not(:has(.trolley)) + .arrival-note { bottom:14%; width:min(90%,26em); left:50%; transform:translateX(-50%); }
@@ -81,7 +85,7 @@
 .jfk .trolley canvas { width:35%; height:auto; animation:pop-in .35s ease-out; }
 @keyframes pop-in { from {transform:translateY(-65%)} 65% {transform:translateY(2%)} 85% {transform:translateY(-9%)} }
 @media(max-height:520px) {
-  .jfk .actions > .more { top:35%; }
+
 }
 @media(prefers-reduced-motion:reduce) {
   .jfk *, .jfk .trolley canvas { animation:none; transition:none; }
@@ -154,8 +158,6 @@
   .jfk .student {left:85%;top:88%}
   .jfk .traveler {margin-top:4vh}
 }
-.jfk:not(.curb) .actions:has(.belt) .pickup {bottom:31%;width:min(96%,96vh)}
-.jfk:not(.curb) .pickup button {max-width:27vh}
 
 /* Keep the required arrival notification clear of the airport controls. */
 .jfk:has(.text-banner:not([hidden])) .airport-sign { top: calc(var(--safe-t, 0px) + 102px); }
@@ -164,4 +166,39 @@
     top: auto;
     bottom: max(12px, env(safe-area-inset-bottom));
   }
+}
+
+.jfk .actions > .claim-stubs {top:21%;left:50%;right:auto;transform:translateX(-50%) rotate(-2deg);display:flex;align-items:center;gap:.55em;background:#fff6de;padding:.45em .7em;border-radius:6px;font-size:clamp(12px,1.9vh,17px)}
+.claim-stubs strong {max-width:4em;color:#70416d}
+.claim-stubs span {display:grid;justify-items:center;font:bold 1.1em monospace}
+.claim-stubs span.found {color:#17614a;opacity:.6}
+.jfk .claim-stubs canvas {width:2.75em;height:2.3em;object-fit:contain}
+.claim-check {margin:auto;width:min(86vw,24em);text-align:center;color:#2e2a3a;background:#fff4da;border:3px solid;border-radius:18px;box-shadow:0 5px #2e2a3a;padding:1em;font:inherit}
+.claim-check::backdrop {background:#221b35aa}
+.claim-closeup {position:relative;width:min(50vw,36vh);margin:1em auto 1.6em}
+.jfk .claim-closeup canvas {height:auto}
+.claim-closeup strong {position:absolute;bottom:-.65em;right:-1em;background:#fffdf5;border:2px solid;padding:.45em .6em .45em 1em;transform:rotate(-7deg);font:bold 1.15em monospace;box-shadow:inset .5em 0 #fbba59,0 3px #2e2a3a}
+.claim-tickets {display:flex;justify-content:center;gap:.6em;margin:.8em 0}
+.claim-check button {font:inherit;color:inherit;background:#ffda82;border:2px solid;border-radius:18px;cursor:pointer;padding:.5em 1em;box-shadow:0 3px #2e2a3a}
+.claim-tickets button {display:grid;justify-items:center;flex:1;padding:.45em .25em;background:#fffdf5;border-radius:6px;font:bold 1.3em monospace}
+.jfk .claim-tickets canvas {height:min(11vh,19vw);width:100%;object-fit:contain;padding-bottom:.3em;border-bottom:2px dashed #b8a29c;margin-bottom:.35em}
+.claim-tickets button:disabled {cursor:default;box-shadow:none}
+.claim-tickets button:enabled:hover,.claim-tickets button:focus-visible {background:#ffdb83;outline:3px solid #76459b}
+@media(max-width:600px) {
+  .jfk .actions > .to-hall {top:20%;left:2%}
+  .jfk .actions > .more {top:20%;right:2%}
+  .jfk .actions > .claim-stubs {top:calc(20% + 48px)}
+}
+@media(max-height:480px) {
+  .claim-check {font-size:12px;padding:.6em}
+  .jfk .actions > .claim-stubs {font-size:11px}
+}
+.claim-lift > div {position:relative;margin:2em 6% 1em;height:1em;border:3px solid #30263e;border-radius:.4em;background:linear-gradient(90deg,#e9ac73 calc(50% - var(--span)),#6ec29a 0 calc(50% + var(--span)),#e9ac73 0)}
+.claim-lift i {position:absolute;top:50%;transform:translate(-50%,-50%);width:1em;height:1.45em;border:4px solid #30263e;box-shadow:inset 0 0 0 2px #fff1b7;border-radius:5px}
+.claim-lift button {min-height:44px;min-width:60%;margin-bottom:1em}
+.claim-lift .ready+button {background:#89dfb5}
+
+@media(max-width:600px) and (max-height:735px) {
+  .jfk .actions > .claim-stubs {top:19%;font-size:11px}
+  .jfk .actions > :is(.to-hall,.more) {top:29%;padding:.32em .68em}
 }
