@@ -1,3 +1,4 @@
+import { localize } from '../ui/language';
 import { ink, pixels } from './pixels';
 
 // Two repeating strips move at different speeds outside the back seat.
@@ -7,7 +8,7 @@ export function avenue(far=false) {
   const c=canvas.getContext('2d')!;
   const {rect,poly}=pixels(c);
   const label=(s:string,x:number,y:number)=>{
-    c.fillStyle='#fff4cb';c.font='bold 9px monospace';c.fillText(s,x,y);
+    c.fillStyle='#fff4cb';c.font='bold 9px monospace';c.fillText(localize(s),x,y);
   };
   if(far) {
     for(let i=0;i<48;i++){

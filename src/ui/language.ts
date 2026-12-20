@@ -4,6 +4,8 @@ const key = 'nyusim.language';
 let zh = false;
 try { zh = localStorage.getItem(key) === 'zh-CN'; } catch { /* Session only. */ }
 
+export function currentLanguage() { return zh ? 'zh-CN' : 'en'; }
+
 export function localize(text: string) {
   return zh ? chinese(text) : text;
 }
@@ -25,6 +27,11 @@ function paint(node: Node) {
 
 function render(node: Node) {
   if (node instanceof Text) return paint(node);
+  if (node instanceof SVGSVGElement) {
+    // City names are SVG text, while the pins above the map are HTML.
+    node.querySelectorAll('text').forEach(label => label.childNodes.forEach(render));
+    return;
+  }
   if (!(node instanceof HTMLElement) || node.translate === false) return;
   for (const name of ['aria-label', 'aria-description', 'title', 'placeholder', 'alt']) {
     const attr = node.getAttributeNode(name);
@@ -64,7 +71,7 @@ const observer = new MutationObserver(records => {
 export function applyLanguage() {
   observer.disconnect();
   for (const [label, source] of canvasLabels) label.setText(localize(source));
-  document.documentElement.lang = zh ? 'zh-CN' : 'en';
+  document.documentElement.lang = currentLanguage();
   document.title = zh ? 'NYU Sim · 华盛顿广场生存记' : 'NYU Sim: Survive the Square';
   document.querySelectorAll<HTMLButtonElement>('.language-toggle').forEach(updateButton);
   document.querySelectorAll(overlays).forEach(observeOverlay);

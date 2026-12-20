@@ -580,7 +580,7 @@ export class SubwayScene extends Phaser.Scene {
     for (const wx of [18, 29.5, 41]) {
       g.fillStyle(0x111111, 1).fillRoundedRect(wx * S - 28, 0.9 * S, 56, 15, 2);
       g.lineStyle(1.2, 0xffffff, 0.85).strokeRoundedRect(wx * S - 26, 0.9 * S + 2, 52, 11, 1);
-      this.add.text(wx * S, 0.9 * S + 7.5, 'W 4 ST', {
+      this.add.text(wx * S, 0.9 * S + 7.5, localize('W 4 ST'), {
         fontFamily: 'Helvetica, Arial, sans-serif', fontSize: '9px', fontStyle: '700', color: '#ffffff', resolution: 2,
       }).setOrigin(0.5).setDepth(2);
     }
@@ -653,7 +653,7 @@ export class SubwayScene extends Phaser.Scene {
     const signY = 6.0 * S;
     g.fillStyle(0x111111, 1).fillRoundedRect(signX - 46, signY - 12, 92, 24, 3);
     g.lineStyle(1.2, 0xffffff, 0.85).lineBetween(signX - 44, signY - 8, signX + 44, signY - 8);
-    this.add.text(signX - 41, signY - 1, 'W 4 St', {
+    this.add.text(signX - 41, signY - 1, localize('W 4 St'), {
       fontFamily: 'Helvetica, Arial, sans-serif', fontSize: '8.5px', fontStyle: '700', color: '#ffffff', resolution: 2,
     }).setOrigin(0, 0.5).setDepth(3);
     LINES.forEach((l, i) => {
@@ -776,7 +776,7 @@ export class SubwayScene extends Phaser.Scene {
       g.lineStyle(1.5, 0x2e2a3a, 1).strokeRect(X - 6, Y - 34, 12, 38);
       // Black/white W 4 ST column plaque
       g.fillStyle(0x111111, 1).fillRect(X - 11, Y - 26, 22, 9);
-      this.add.text(X, Y - 21.5, 'W 4', {
+      this.add.text(X, Y - 21.5, localize('W 4'), {
         fontFamily: 'Helvetica, Arial, sans-serif', fontSize: '6.5px', fontStyle: '700', color: '#ffffff',
       }).setOrigin(0.5).setDepth(92);
     }

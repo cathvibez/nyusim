@@ -1,3 +1,4 @@
+import { localize } from '../../ui/language';
 import * as THREE from 'three';
 import { S } from '../../config';
 import { save } from '../../game/state';
@@ -169,7 +170,7 @@ export class ThreeStation implements StationRenderer {
       g.font = `600 ${14 * k}px "Fredoka Variable", sans-serif`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText(up ? (label ? '▲ Uptown' : '▲') : (label ? '▼ Downtown' : '▼'), x, y);
+      g.fillText(localize(up ? (label ? '▲ Uptown' : '▲') : (label ? '▼ Downtown' : '▼')), x, y);
     }
   }
 

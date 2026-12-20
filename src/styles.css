@@ -276,6 +276,7 @@ button.danger { background: var(--red); color: #fff; border: none; border-radius
   .alb-table td:nth-child(3) { grid-area: room; color: #62586a; }
   .alb-table td:nth-child(4) { grid-area: credits; text-align: right; }
   .alb-table td:nth-child(4)::after { content: ' cr'; }
+  :lang(zh-CN) .alb-table td:nth-child(4)::after { content: ' 学分'; }
   .alb-table td[data-seats] { grid-area: seats; }
   .alb-table td:last-child { grid-area: action; text-align: right; }
   .alb-btn { min-height: 44px; white-space: normal; }

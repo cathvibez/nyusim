@@ -8,7 +8,7 @@ export const BUILD = __BUILD__;
 
 /** "Build 1a2b3c4 · Dec 17" for the Pause menu and bug reports. */
 export function buildLabel() {
-  const day = new Date(BUILD.built).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const day = new Date(BUILD.built).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   return `Build ${BUILD.sha} · ${day}`;
 }
 

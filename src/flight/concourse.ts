@@ -1,3 +1,4 @@
+import { localize } from '../ui/language';
 import { ink, ivory, gold, pixels, shapes } from './pixels';
 import { layer } from './sky';
 import { aircraft } from './aircraft';
@@ -44,7 +45,7 @@ export async function airportArt() {
   rect('#513f62',193,60,95,14);
   hall.fillStyle=gold;
   hall.font='bold 10px monospace';
-  hall.fillText('ARRIVALS',199,71);
+  hall.fillText(localize('ARRIVALS'),199,71);
   hall.font='9px monospace';
   ['PVG   07:10  04','LHR   07:18  06','HKG   07:23  05','ICN   07:50  03'].forEach((s,i)=>{
     hall.fillStyle=i===0?gold:ivory;
@@ -64,7 +65,7 @@ export async function airportArt() {
   rect(ink,681,99,144,27);
   hall.fillStyle=gold;
   hall.font='bold 14px system-ui';
-  hall.fillText('↘  Baggage claim',689,118);
+  hall.fillText(localize('↘  Baggage claim'),689,118);
 
   function person(c:CanvasRenderingContext2D, image:HTMLImageElement,x:number,y:number,h:number,row=0,step=0) {
     const {round}=c.imageSmoothingEnabled ? shapes(c) : pixels(c);
@@ -152,7 +153,7 @@ export async function airportArt() {
     if(!bridge) {
       rect(ink,m-73,15,146,27);
       c.fillStyle=t<6.15?gold:'#99dfb4'; c.font='bold 12px monospace';
-      c.fillText(t<6.15?'SEAT BELT  •  ON':'SEAT BELT  •  OFF',m-62,33);
+      c.fillText(localize(t<6.15?'SEAT BELT  •  ON':'SEAT BELT  •  OFF'),m-62,33);
       person(c,attendant,m+62,244,94);
     }
     const px=bridge?m-16:m-90+move*96;

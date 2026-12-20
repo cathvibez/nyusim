@@ -206,7 +206,7 @@ export function openWorldMap(o: WorldMapOpts) {
     g.strokeStyle = C.ink; g.lineWidth = 2; g.strokeRect(11, 11, w - 22, h - 22);
     const cx = w - 34, cy = h - 40;
     g.fillStyle = C.ink; g.beginPath(); g.moveTo(cx, cy - 16); g.lineTo(cx + 6, cy); g.lineTo(cx, cy - 4); g.lineTo(cx - 6, cy); g.closePath(); g.fill();
-    g.font = '700 12px Fredoka Variable, system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('N', cx, cy + 12);
+    g.font = '700 12px Fredoka Variable, system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(document.documentElement.lang === 'zh-CN' ? '北' : 'N', cx, cy + 12);
   };
 
   // Keep buttons alive during drags so a moving map doesn't discard keyboard focus.

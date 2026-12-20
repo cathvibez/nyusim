@@ -1,3 +1,4 @@
+import { localize } from '../../ui/language';
 import * as THREE from 'three';
 import { LINES, LINE_BY_ID } from '../../minigames/subway/subwayData';
 import type { TrackTrain } from '../../scenes/SubwayScene';
@@ -114,7 +115,7 @@ function arrivals(scene: THREE.Scene, frame: Masonry, train: TrackTrain, x: numb
     g.fillRect(8, 6, 880, 4);
     g.textAlign = 'left';
     g.font = 'bold 58px Helvetica, Arial, sans-serif';
-    g.fillText(up ? '↑ Uptown' : '↓ Downtown', 18, 80);
+    g.fillText(localize(up ? '↑ Uptown' : '↓ Downtown'), 18, 80);
     g.fillStyle = LINE_BY_ID[line].color;
     g.beginPath();
     g.arc(417, 63, 43, 0, 2 * Math.PI);
@@ -124,7 +125,7 @@ function arrivals(scene: THREE.Scene, frame: Masonry, train: TrackTrain, x: numb
     g.fillText(line, 417, 85);
     g.fillStyle = train.isBoarding() ? '#82ffae' : '#ffbd58';
     g.font = 'bold 51px Menlo, monospace';
-    g.fillText(state, 675, 80, 395);
+    g.fillText(localize(state), 675, 80, 395);
     map.needsUpdate = true;
   };
 }
@@ -206,7 +207,7 @@ function walls(scene: THREE.Scene, frame: Masonry, lit: Masonry) {
     g.fillStyle = tile;
     g.font = 'bold 108px Georgia, serif';
     g.textAlign = 'center';
-    g.fillText('W 4 ST', 268, 118);
+    g.fillText(localize('W 4 ST'), 268, 118);
     g.fillStyle = '#241c342f';
     for (let i = 0; i < 536; i += 13) g.fillRect(i, 0, 2, 156);
     for (let i = 0; i < 156; i += 13) g.fillRect(0, i, 536, 2);
@@ -220,7 +221,7 @@ function walls(scene: THREE.Scene, frame: Masonry, lit: Masonry) {
     g.fillStyle = tile;
     g.fillRect(14, 12, 772, 6);
     g.font = 'bold 78px Helvetica, Arial, sans-serif';
-    g.fillText('W 4 St–Washington Sq', 28, 104, 740);
+    g.fillText(localize('W 4 St–Washington Sq'), 28, 104, 740);
     g.font = 'bold 72px Helvetica, Arial, sans-serif';
     g.textAlign = 'center';
     LINES.forEach(({ id, color }, i) => {
@@ -260,7 +261,7 @@ function stairs(scene: THREE.Scene, frame: Masonry) {
     g.fillRect(5, 5, 380, 118);
     g.fillStyle = '#fff';
     g.font = 'bold 103px Helvetica, Arial, sans-serif';
-    g.fillText('← Exit', 24, 101);
+    g.fillText(localize('← Exit'), 24, 101);
   });
   frame.box(0.42, 3.76, 3.28, 4.65, 10.42, 10.74, ink);
   sign(scene, exit, 2.09, 3.96, 10.75, 3.18, 1.22);
@@ -306,7 +307,7 @@ function columns(scene: THREE.Scene, frame: Masonry) {
     g.fillStyle = '#fff';
     g.fillRect(5, 4, 170, 4);
     g.font = 'bold 68px Helvetica, Arial, sans-serif';
-    g.fillText('W 4', 24, 78);
+    g.fillText(localize('W 4'), 24, 78);
   });
   for (const x of [20, 30, 40]) {
     frame.box(x - 0.18, x + 0.18, 0, 4.65, 12.73, 13.47, enamel);

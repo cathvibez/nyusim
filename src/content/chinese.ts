@@ -4,6 +4,14 @@ import { templates } from './chineseTemplates';
 // English is the source language. Leave unknown lines and proper names intact.
 const labels: Record<string, string> = {
   ...dialogue,
+  'Citi Bike': '共享单车', '📸 Tourist Dad': '📸 游客爸爸', '🛡️ Officer Reggie': '🛡️ Reggie 警官',
+  '妈妈　·　宝宝，长大了想做什么呀？': '妈妈',
+  'York St': '约克街', 'High St': '高街', 'B’way–Lafayette': '百老汇–拉法叶街',
+  '2 Av': '第二大道', 'Delancey St': '德兰西街', 'East B’way': '东百老汇', 'Canal St': '坚尼街',
+  'Chambers St': '钱伯斯街', 'Fulton St': '富尔顿街', 'Spring St': '斯普林街', 'World Trade Ctr': '世贸中心',
+  'Grand St': '格兰街', 'DeKalb Av': '迪卡尔布大道', 'Atlantic Av': '大西洋大道', 'Essex St': '埃塞克斯街',
+  'Marcy Av': '马西大道', '14 St': '第14街', 'Atlantic Av–Barclays': '大西洋大道–巴克莱中心',
+  'YORK ST': '约克街', 'HIGH ST': '高街', 'DEKALB AV': '迪卡尔布大道', 'ATLANTIC AV–BARCLAYS': '大西洋大道–巴克莱中心', 'MARCY AV': '马西大道',
   'Lost & Found': '失物招领', 'Park Archivist': '公园档案员', '??? · hard': '??? · 困难',
   'Things people lost around the Square. Some glint, some really don’t. Walk over one to pick it up.': '广场上的失物有些会闪光，有些很难发现。走过去就能捡起来。',
   'The handbag hangs from the handle.': '手提包已挂在推车把手上。', 'Drop inside the trolley or tap an open column.': '把行李拖到推车内，或点选空位。',
@@ -216,7 +224,7 @@ const labels: Record<string, string> = {
   'Ride to Brooklyn': '乘地铁去布鲁克林', 'Photograph the bridge': '拍摄曼哈顿大桥',
   'Kimmel · NYU ID desk': 'Kimmel · 学生证办理处', 'Sami’s cart · south side of the park': 'Sami 的餐车 · 公园南侧',
   'Bobst · enroll in at least one course': 'Bobst · 至少选一门课', 'Goddard Hall · front desk': 'Goddard 宿舍 · 前台',
-  'Silver · meet Reggie at the entrance': 'Silver · 在入口找 Reggie', 'W 4 St station · Downtown F to York St': '西四街站 · 搭乘南行 F 线到 York St',
+  'Silver · meet Reggie at the entrance': 'Silver · 在入口找 Reggie', 'W 4 St station · Downtown F to York St': '西四街站 · 搭乘南行 F 线到约克街',
   'DUMBO · return via W 4 St for the shot': 'DUMBO · 从西四街站返回拍照',
   'Meet June at the piano': '在钢琴旁和 June 见面', 'Scout a spot with June': '和 June 一起选场地',
   'Write the first four notes': '写下前四个音符', 'Find a rhythm at chess corner': '在国际象棋角寻找节奏',
@@ -292,6 +300,14 @@ function compound(s: string): string | undefined {
     const values = match.exec(s);
     if (values) return translation.replace(/\{(\d+)\}/g, (_, index) => chinese(values[Number(index) + 1]));
   }
+  if (/^\d+s$/.test(s)) return s.slice(0, -1) + '秒';
+  if (/^\d+:\d+(AM|PM)$/.test(s)) return (s.endsWith('AM') ? '上午' : '下午') + s.slice(0, -2);
+  if (/^Play [A-G]′$/.test(s)) return '弹奏 ' + s.slice(-2);
+  if (s.startsWith('Build ')) {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '版本 ' + s.slice(6).replace(/([A-Z][a-z]{2}) (\d+)$/, (raw, month, day) =>
+      months.includes(month) ? (months.indexOf(month) + 1) + '月' + day + '日' : raw);
+  }
   // Fragments composed by different games share units and labels.
   if (/^([+-]?\d+) ms$/.test(s)) return s.replace(' ms', '毫秒');
   if (/^⏱ \d+s$/.test(s)) return s.slice(0, -1) + '秒';
@@ -314,7 +330,7 @@ function compound(s: string): string | undefined {
   if (/^\d+ credits$/.test(s)) return s.split(' ')[0] + '学分';
   if (/^Play [A-G]$/.test(s)) return '弹奏 ' + s.slice(-1);
   if (/^(?:Checkmate!|Checkmated|You resigned|Your flag|Their flag)/.test(s) && / [−+]\$/.test(s)) {
-    return s.replace(/^(.+)( [−+]\$[\d.]+)$/, (_, result, money) => phrase(result) + money);
+    return s.replace(/^(.+)( [−+]\$[\d.,]+)$/, (_, result, money) => phrase(result) + money);
   }
   if (s.startsWith('✨ New! ')) return '✨ 新发现！' + phrase(s.slice(7));
   if (s.startsWith('Perfect! ')) return '完美！' + phrase(s.slice(9));
@@ -346,10 +362,10 @@ function phrase(s: string): string {
     .replace(/^Push sent to "iPhone \(the cracked one\)"\. (\d+)s…$/, '已向碎屏的 iPhone 发送验证请求。还剩 $1 秒…')
     .replace(/^Your enrollment appointment begins in (\d+)s$/, '距离选课开始还有 $1 秒')
     .replace(/^Score (\d+) · (\d+) credits$/, '得分 $1 · $2 学分')
-    .replace(/^Tap credit card for (\$[\d.]+)\?$/, '用信用卡支付 $1 吗？')
+    .replace(/^Tap credit card for (\$[\d.,]+)\?$/, '用信用卡支付 $1 吗？')
     .replace(/^Wallet after tap: /, '支付后钱包余额：')
-    .replace(/^(✓ )?Confirm (\$[\d.]+)$/, '$1确认支付 $2')
-    .replace(/^MetroCard after (\$[\d.]+) · Wallet (\$[\d.]+) unchanged$/, '刷卡后地铁卡余额 $1 · 钱包余额仍为 $2')
+    .replace(/^(✓ )?Confirm (\$[\d.,]+)$/, '$1确认支付 $2')
+    .replace(/^MetroCard after (\$[\d.,]+) · Wallet (\$[\d.,]+) unchanged$/, '刷卡后地铁卡余额 $1 · 钱包余额仍为 $2')
     .replace(/^Fare: /, '票价：')
     .replace(/^~(\d+) min$/, '约 $1 分钟')
     .replace(/^~(\d+) sec$/, '约 $1 秒')
@@ -363,8 +379,8 @@ function phrase(s: string): string {
     .replace(/^Start Day (\d+)$/, '开始第 $1 天')
     .replace(/^Completed · (\d+)$/, '已完成 · $1')
     .replace(/^(\d+) m away · time on the game clock$/, '距离 $1 米 · 按游戏时间计算')
-    .replace(/^Porter fee (\$[\d.]+) · Wallet /, '搬运费 $1 · 钱包 ')
-    .replace(/^Pay (\$[\d.]+)$/, '支付 $1')
+    .replace(/^Porter fee (\$[\d.,]+) · Wallet /, '搬运费 $1 · 钱包 ')
+    .replace(/^Pay (\$[\d.,]+)$/, '支付 $1')
     .replace(/^Your clock, wallet \((.+)\), and MetroCard \((.+)\) will reset to their original Day (\d+) values\.$/,
       (_, money, card, day) => '时间、钱包（' + money + '）和地铁卡（' + phrase(card) + '）将恢复到第 ' + day + ' 天开始时的状态。')
     .replace(/^(.*?)(?:Day (\d+) · )(.+)$/, (_, icon, day, rest) => icon + '第' + day + '天 · ' + phrase(rest))
@@ -376,6 +392,6 @@ function phrase(s: string): string {
 
 export function chinese(text: string) {
   const trimmed = text.trim();
-  if (!/[a-z]/i.test(trimmed)) return text;
+  if (!/[a-z]/i.test(trimmed) && !Object.hasOwn(labels, trimmed)) return text;
   return text.replace(trimmed, () => phrase(trimmed));
 }

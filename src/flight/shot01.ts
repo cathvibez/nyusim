@@ -1,3 +1,4 @@
+import { currentLanguage, localize } from '../ui/language';
 import { cabin } from './shot02';
 import { aircraft } from './aircraft';
 import { atmosphere } from './sky';
@@ -16,6 +17,12 @@ const sound=document.querySelector('button')!;
 const scale=2;
 const plane=aircraft(scale);
 const caption=document.querySelector('figcaption')!;
+// The film runs in a separate document and reads the same saved language.
+document.documentElement.lang = currentLanguage();
+document.title = localize(document.title);
+caption.textContent = localize(caption.textContent ?? '');
+for (const node of [canvas, sound]) node.setAttribute('aria-label', localize(node.getAttribute('aria-label')!));
+const subtitles = announcement.map(([at, text]) => ({ at, text: localize(text) }));
 const voice=fetch('./audio/captain.wav').then(r=>r.arrayBuffer()).catch(()=>new ArrayBuffer(0));
 let inside:ReturnType<typeof cabin>;
 let descend:ReturnType<typeof arrival>;
@@ -28,12 +35,12 @@ let audible=false;
 let baseWidth=0, baseHeight=0;
 function draw(t:number) {
   if(t>=12) {
-    const label=t<23?'Asleep in first class • Suite 1A':t<34?'Waking up on descent':'New York at sunrise';
+    const label=localize(t<23?'Asleep in first class • Suite 1A':t<34?'Waking up on descent':'New York at sunrise');
     if(t<duration && canvas.getAttribute('aria-label')!==label) canvas.setAttribute('aria-label',label);
     if(t<28.1) inside(c,t);
     else descend(c,t);
     if(t>27.4 && t<29) aisle(c,t);
-    const line=t<32.05 ? announcement.filter(([at])=>t>=at).at(-1)?.[1] : undefined;
+    const line=t<32.05 ? subtitles.filter(({at})=>t>=at).at(-1)?.text : undefined;
     if(t<duration && caption.textContent!==(line??'')) caption.textContent=line??'';
     return;
   }
@@ -92,9 +99,9 @@ function tick(now:number) {
   if(time<duration) frame=requestAnimationFrame(tick);
   else {
     if (inGame) { notifyGame('flight-ended'); return; }
-    caption.textContent='Tap to replay';
+    caption.textContent=localize('Tap to replay');
     sound.hidden=true;
-    canvas.setAttribute('aria-label','Replay flight');
+    canvas.setAttribute('aria-label',localize('Replay flight'));
     canvas.style.cursor='pointer';
     disconnect?.();
     void audio?.close();
@@ -115,7 +122,7 @@ function play() {
   caption.textContent='';
   last=time=0;
   canvas.style.cursor='default';
-  canvas.setAttribute('aria-label','Above the clouds');
+  canvas.setAttribute('aria-label',localize('Above the clouds'));
   sound.hidden=!window.AudioContext;
   if(audible) void enable();
   frame=requestAnimationFrame(tick);
@@ -156,6 +163,6 @@ Promise.all([loadPlate('suite'),loadPlate('window'),loadPlate('queens',false)]).
   notifyGame('flight-ready');
 }).catch(()=>{
   if (inGame) { notifyGame('flight-error'); return; }
-  caption.textContent='Could not load the flight. Tap to retry.';
+  caption.textContent=localize('Could not load the flight. Tap to retry.');
   canvas.onclick=()=>location.reload();
 });

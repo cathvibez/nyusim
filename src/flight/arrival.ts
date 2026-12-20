@@ -1,3 +1,4 @@
+import { localize } from '../ui/language';
 import { camera, ease } from './suite';
 import { layer, atmosphere } from './sky';
 import { shapes, ivory, ink } from './pixels';
@@ -78,7 +79,7 @@ export function arrival(window:HTMLCanvasElement,city:HTMLCanvasElement,plane:HT
     c.fillText('NYU SIM',320,72);
     c.font='bold 15px system-ui';
     c.fillStyle='#492e52';
-    c.fillText('Survive the Square',320,96);
+    c.fillText(localize('Survive the Square'),320,96);
     c.restore();
     c.fillStyle=`rgba(0,0,0,${ease((t-43.05)/1.08)})`;
     c.fillRect(0,0,c.canvas.width,c.canvas.height);

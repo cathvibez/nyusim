@@ -295,7 +295,7 @@ export class SubwayCutscene extends Phaser.Scene {
 
     // Top LED line (direction + next stop)
     const dirLabel = outcome.dir === 'down' ? 'DOWNTOWN' : 'UPTOWN';
-    this.ledTitle = this.add.text(boxX + 58, boxY + 10, localize(`${dirLabel} ${outcome.line} · NEXT: ${outcome.stops[1] ?? outcome.stationSign}`.toUpperCase()), {
+    this.ledTitle = this.add.text(boxX + 58, boxY + 10, localize(`${dirLabel} ${outcome.line} · NEXT: ${outcome.stops[1] ?? outcome.stationSign}`).toUpperCase(), {
       fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
       fontSize: '12px',
       fontStyle: '700',
@@ -312,7 +312,8 @@ export class SubwayCutscene extends Phaser.Scene {
     const x1 = boxX + boxW - 22;
     for (let i = 0; i < n; i++) {
       const sx = n === 1 ? (x0 + x1) / 2 : x0 + ((x1 - x0) * i) / (n - 1);
-      const shortName = outcome.stops[i].length > 10 ? `${outcome.stops[i].slice(0, 9)}.` : outcome.stops[i];
+      const stop = localize(outcome.stops[i]);
+      const shortName = stop.length > 10 ? `${stop.slice(0, 9)}.` : stop;
       const lbl = this.add.text(sx, boxY + 51, shortName, {
         fontFamily: 'Fredoka Variable, system-ui, sans-serif',
         fontSize: n > 5 ? '8px' : '9px',
@@ -504,7 +505,7 @@ export class SubwayCutscene extends Phaser.Scene {
       // Update or create crisp station sign text inside all 3 window/door plaques once nearly stopped
       if (arriveT > 0.65 && this.signTexts.length === 0) {
         for (const sx of [145, 360, 575]) {
-          const sign = this.add.text(sx, 155, outcome.stationSign, {
+          const sign = this.add.text(sx, 155, localize(outcome.stationSign), {
             fontFamily: 'Helvetica, Arial, sans-serif',
             fontSize: outcome.stationSign.length > 14 ? '10.5px' : '12.5px',
             fontStyle: '700',
@@ -609,7 +610,7 @@ export class SubwayCutscene extends Phaser.Scene {
       this.ledTitle.setText(localize(`NOW ARRIVING: ${outcome.stationSign}`)).setColor('#6ef09c');
     } else {
       const nextStop = outcome.stops[Math.min(n - 1, currentIdx + 1)] ?? outcome.stationSign;
-      this.ledTitle.setText(localize(`${dirLabel} ${outcome.line} · NEXT: ${nextStop}`.toUpperCase())).setColor('#ffd166');
+      this.ledTitle.setText(localize(`${dirLabel} ${outcome.line} · NEXT: ${nextStop}`).toUpperCase()).setColor('#ffd166');
     }
   }
 

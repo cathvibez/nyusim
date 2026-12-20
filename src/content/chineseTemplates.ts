@@ -1,5 +1,19 @@
 // Keys match the original display text. Keep names, identifiers and save data in the source language.
 export const templates: Record<string, string> = {
+  "🚧 {0} is coming soon. For now, the Square is the whole world.": "🚧 {0}即将开放。目前可以在广场内探索。",
+  "🔄 Redid Day {0} — wallet & MetroCard restored to original values": "🔄 已重玩第{0}天，钱包和地铁卡已恢复到当天初始状态",
+  "{0} min late": "已逾期{0}分钟",
+  "in {0} min": "{0}分钟后",
+  "✅ Done: {0}": "✅ 已完成：{0}",
+  "🔔 Reminder: {0}": "🔔 提醒：{0}",
+  "Unlimited ({0}d)": "无限次卡（{0}天）",
+  "Ride {0}": "乘坐{0}线",
+  "{0} Found {1} / {2} · {3}  +${4}": "{0} 已找到 {1} / {2} · {3}  +${4}",
+  "🏅 Full set! You're officially a {0}. Check 🧳 Lost & Found on your phone.": "🏅 全部集齐！你获得了“{0}”称号。打开手机的“🧳 失物招领”查看。",
+  "MetroCard saved · ${0} for the subway": "地铁卡已收好 · 可用余额 ${0}",
+  "${0} left on it": "卡内余额 ${0}",
+  "🚶 {0}": "🚶 {0}",
+  "⏩ {0}": "⏩ {0}",
   // Compound dialogue and receipts. Longer templates take precedence over shorter ones.
   "{0} · ${1} · {2} min · ${3} left in your wallet": "{0} · ${1} · {2}分钟 · 付款后余额 ${3}",
   "${0} · {1} min · ${2} left if you lose": "${0} · {1}分钟 · 输后余额 ${2}",

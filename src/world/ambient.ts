@@ -1,3 +1,4 @@
+import { localize } from '../ui/language';
 // Ambient life: pigeons that scatter, squirrels that dart, and the NYU shuttle on Washington Sq South.
 import Phaser from 'phaser';
 import { S } from '../config';
@@ -121,7 +122,7 @@ export class Ambient {
     const ahead = player.x > this.busX + 3 && player.x < this.busX + 9 && Math.abs(player.y - this.busY) < 3;
     if (ahead) {
       if (!this.beep) {
-        this.beep = this.scene.add.text(this.busX * S, this.busY * S - 90, 'BEEP BEEP 🚌', {
+        this.beep = this.scene.add.text(this.busX * S, this.busY * S - 90, localize('BEEP BEEP 🚌'), {
           fontFamily: 'Fredoka Variable, sans-serif', fontSize: '15px', color: '#57068c', backgroundColor: '#ffffff', padding: { x: 6, y: 3 },
         }).setOrigin(0.5).setDepth(1e6);
         this.scene.time.delayedCall(1400, () => { this.beep?.destroy(); this.beep = undefined; });

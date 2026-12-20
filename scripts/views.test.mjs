@@ -1350,3 +1350,28 @@ test('Simplified Chinese keeps NPC labels, meal totals and mini-game choices in 
   await page.getByRole('button', { name: 'English' }).tap();
   assert.equal(await badge(), '🥙 Lunch Rush');
 });
+
+test('Chinese covers the city map, concert prompts and opening flight', async t => {
+  const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true });
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await page.getByRole('button', { name: '简体中文' }).tap();
+  await page.locator('.intro .big-btn').tap();
+  await page.locator('.map-btn').tap();
+  await page.locator('.wm-nyc-btn').tap();
+  await page.locator('.nyc-svg text').filter({ hasText: '曼哈顿' }).waitFor();
+  await page.getByText('唐人街', { exact: true }).tap();
+  assert.match(await page.locator('.nyc-note').innerText(), /唐人街即将开放/);
+  await page.goto(url + '?week=4');
+  await page.getByText('来自家乡的四个音').waitFor();
+  await page.getByRole('button', { name: '试听' }).tap();
+  await page.goto(url + '?week=9');
+  await page.getByText(/June 举起琴弓/).waitFor();
+  await page.clock.install();
+  await page.goto(url + '?intro');
+  const flight = page.frameLocator('#opening iframe');
+  await flight.getByRole('button', { name: '航班音效' }).waitFor();
+  await page.clock.runFor(100);
+  await page.clock.fastForward(14500);
+  assert.match(await flight.locator('figcaption').innerText(), /旅客|纽约|机场/);
+});

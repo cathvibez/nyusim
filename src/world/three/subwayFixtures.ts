@@ -1,3 +1,4 @@
+import { localize } from '../../ui/language';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COLORS } from '../../config';
@@ -55,7 +56,7 @@ function addKiosks(scene: THREE.Scene, parts: Masonry) {
     g.fillRect(0, 0, 384, 96);
     g.font = 'italic 900 77px Helvetica, Arial, sans-serif';
     g.fillStyle = '#063674';
-    g.fillText('MetroCard', 192, 53, 358);
+    g.fillText(localize('MetroCard'), 192, 53, 358);
   }));
   header.position.set(x, 3.29, 8.74);
 
@@ -73,7 +74,7 @@ function addKiosks(scene: THREE.Scene, parts: Masonry) {
     g.fillRect(0, 0, 192, 66);
     g.font = 'bold 55px Helvetica, Arial, sans-serif';
     g.fillStyle = '#11151d';
-    g.fillText('Trains', 96, 38);
+    g.fillText(localize('Trains'), 96, 38);
     ['#69efa5', '#ffcf4e', '#a9bdd8'].forEach((color, i) => {
       const y = 100 + i * 53;
       g.fillStyle = i === 1 ? '#2981ed' : '#ff6319';
@@ -157,7 +158,7 @@ function addFloorCard(scene: THREE.Scene) {
     g.fillStyle = '#003581';
     g.fillRect(5, 13, 134, 19);
     g.font = 'italic 900 26px Helvetica, Arial, sans-serif';
-    g.fillText('MetroCard', 72, 60, 126);
+    g.fillText(localize('MetroCard'), 72, 60, 126);
   }));
   card.rotation.set(-Math.PI / 2, 0, 0.23);
   card.position.set(8.5, 0.045, 17.5);
