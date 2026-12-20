@@ -1,3 +1,4 @@
+import { spread } from './keepsake';
 import { weekendProof } from './evening';
 import { issue } from './photoDesk';
 import { assignmentNote, printDue, printPlans } from '../content/prints';
@@ -238,6 +239,7 @@ export function openPhone(apps: PhoneApps) {
     }
     body.append(grid);
     const story=save.week?.prints;
+    if(story?.edition)body.append(spread(story,story.edition));
     if(story?.sentTo){
       if((story.early==='photo' && story.firstChoice!==undefined)||(story.late==='copy' && story.lastChoice!==undefined))
         body.append(weekendProof(story));

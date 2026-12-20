@@ -1,8 +1,9 @@
+import { keepsakeGoal, keepsakeNote, type Keepsake } from './keepsake';
 import { eveningGoal, plannerNote, type Evening } from './evening';
 import { currentDay, save } from '../game/state';
 import type { DayTask } from './days';
 
-export type PrintStory = Evening & {
+export type PrintStory = Evening & Keepsake & {
   route:'prints'|'share'|'digital'; day:number; photo?:'wide'|'close';
   photoDay?:number; pan?:number; submitted?:number; sentTo?:'home'|'june'|'self';
 };
@@ -16,6 +17,7 @@ export const printPlans={
 export function printGoal():DayTask|undefined{
   const story=save.week?.prints;
   if(!save.flags.story||!story||currentDay()<=story.day)return;
+  if(story.lastChoice!==undefined)return keepsakeGoal(story,currentDay());
   if(story.sentTo)return eveningGoal(story,currentDay());
   if(story.photo){
     if(currentDay()<=(story.submitted??story.photoDay??story.day+1))return;
@@ -42,6 +44,7 @@ export const angles=[
 ];
 export const angleFor=(pan:number)=>angles[Math.round(pan/25)];
 export function assignmentNote(story:PrintStory){
+  if(story.lastChoice!==undefined)return plannerNote(story)+' · '+keepsakeNote(story);
   if(story.sentTo)return plannerNote(story);
   if(story.submitted)return 'Next morning · Pick up your first issue at Bobst.';
   return 'Next morning · Meet the photo editor by the fountain.';

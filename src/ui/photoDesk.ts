@@ -4,7 +4,7 @@ import { el } from './dom';
 import './photoDesk.css';
 
 // One continuous three-frame scene. Store only the crop so it can be reprinted at any size.
-function panorama(pan:number){
+export function panorama(pan:number){
   const strip=el('div',{className:'desk-strip'});
   function place(name:string,x:number,y:number,h:number){
     const img=el('img',{attrs:{src:'./sprites/'+name+'.png',alt:'',draggable:'false'}});

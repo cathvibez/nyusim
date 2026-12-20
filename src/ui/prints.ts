@@ -1,3 +1,4 @@
+import { openKeepsake } from './keepsake';
 import { printArt } from './printArt';
 import { openEvening } from './evening';
 import { photoDesk } from './photoDesk';
@@ -48,6 +49,7 @@ export function printMessage(done:()=>void){
 
 export function choosePrint(done:()=>void){
   const story=save.week!.prints!;
+  if(story.lastChoice!==undefined)return openKeepsake(story,done);
   if(story.sentTo)return openEvening(story,done);
   if(story.photo)return photoDesk(story,done);
   const plan=printPlans[story.route];

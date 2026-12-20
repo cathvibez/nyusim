@@ -96,7 +96,7 @@ const phonePreview = location.pathname.endsWith('/phone.html');
 const practice = import.meta.env.DEV && location.pathname.endsWith('/playtest.html');
 const storyPreview = import.meta.env.DEV && new URLSearchParams(location.search).has('story');
 const weekParam=new URLSearchParams(location.search).get('week');
-const weekPreview=/^(?:[2-9]|1[0-6])$/.test(weekParam??'') ? Number(weekParam) : 0;
+const weekPreview=/^(?:[2-9]|1[0-8])$/.test(weekParam??'') ? Number(weekParam) : 0;
 const KEY = weekPreview ? 'nyusim.weekPreview.'+weekPreview : storyPreview ? 'nyusim.storyPreview' : practice ? 'nyusim.practice' : 'nyusim.save.v1';
 const storage = () => practice || storyPreview || weekPreview ? sessionStorage : localStorage;
 
@@ -182,6 +182,8 @@ function load(): SaveData {
         s.money+=65;
       }
       if(weekPreview>=16)Object.assign(s.week.prints,{early:'june',late:'home',planned:15});
+      if(weekPreview>=17)Object.assign(s.week.prints,{firstChoice:0,lastChoice:0,finishedEvening:16});
+      if(weekPreview>=18)Object.assign(s.week.prints,{memory:'chair',asked:17});
     }
     if(weekPreview>4)s.week.tune=[0,2,4,3];
     return s;

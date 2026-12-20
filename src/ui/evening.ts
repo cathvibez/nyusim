@@ -102,7 +102,7 @@ export function openEvening(story:PrintStory,done:()=>void){
     }
     function complete(i:0|1){
       if(nextBooking(story)!==key)return;
-      if(story.firstChoice===undefined)story.firstChoice=i;else story.lastChoice=i;
+      if(story.firstChoice===undefined)story.firstChoice=i;else {story.lastChoice=i;story.finishedEvening=currentDay();}
       if(job.pay)addMoney(job.pay);else persist();
       emit('todo');
       if(job.pay)stage.replaceChildren(weekendProof(story));

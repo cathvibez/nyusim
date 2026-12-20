@@ -248,3 +248,58 @@ test('the first copy changes tomorrow’s invitation and an unfinished plan can 
   await p.locator('.story-chip').click();
   assert.equal(await button(p,'Confirm plans').isDisabled(),true);
 });
+
+for(const [item,memory,title,edition] of [
+  ['Order book','book','In the margins','family'],
+  ['Brass key','key','The last to leave','paper'],
+])test('old office · '+edition,async t=>{
+  const p=await play(t,17,...(edition==='family'?[390,844]:[844,390]));
+  await button(p,'Red chair').tap();
+  await button(p,'Later').tap();
+  assert.equal((await data(p)).week.prints.memory,undefined);
+  await p.locator('.story-chip').tap();
+  await button(p,'Red chair').tap();await button(p,item).tap();
+  await button(p,'Ask Dad').tap();await button(p,'Back to the Square').tap();
+  assert.equal((await data(p)).week.prints.memory,memory);
+  await sleep(p,18);
+  await travel(p,'Bobst');
+  await p.getByText(title,{exact:true}).waitFor();
+  const wallet=(await data(p)).money;
+  await button(p,'Try newspaper').tap();
+  assert.equal(await p.locator('.keepsake-page .desk-strip').count(),1);
+  assert.equal((await data(p)).money,wallet);
+  if(edition==='family')await button(p,'Try family copy').tap();
+  await button(p,edition==='family'?'Send to family':'Publish · +$90').tap();
+  await button(p,'Back to the Square').tap();
+  await p.reload();await p.locator('#loading.ready').waitFor({state:'attached'});
+  const saved=await data(p);
+  assert.equal(saved.money,wallet+(edition==='family'?0:90));
+  assert.equal(saved.week.prints.edition,edition);
+  assert.equal(await p.locator('.keepsake').count(),0);
+  await p.locator('.phone-btn').tap();await button(p,/Polaroids/).tap();
+  await p.locator('.album .keepsake-page.'+edition).getByText(title).waitFor();
+});
+
+test('the red chair follows the tuition call into a private family keepsake',async t=>{
+  const p=await play(t,16,1180,760);
+  await travel(p,'Arch · Look-alikes');
+  await button(p,'Close mic').click();await button(p,'Send take').click();
+  await button(p,'Back to the Square').click();
+  await travel(p,'Goddard Hall');
+  await button(p,'Talk about tuition').click();
+  await button(p,'Back to the Square').click();
+  await sleep(p,17);
+  await travel(p,'Fountain · Piano');
+  await p.getByText(/Mom’s tuition notes/).waitFor();
+  await button(p,'Red chair').click();await button(p,'Ask Dad').click();
+  await p.getByText(/done their homework/).waitFor();
+  await button(p,'Back to the Square').click();
+  await sleep(p,18);
+  await travel(p,'Bobst');
+  await p.getByText('A seat at the table').waitFor();
+  await button(p,'Try newspaper').click();await button(p,'Later').click();
+  assert.equal((await data(p)).week.prints.edition,undefined);
+  await p.locator('.story-chip').click();
+  await button(p,'Send to family').click();
+  await p.getByText(/Still your seat/).waitFor();
+});

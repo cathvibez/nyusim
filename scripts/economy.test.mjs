@@ -99,3 +99,20 @@ test('Redo Day rolls back both shift payments and keeps the original bookings',a
     assert.equal(stored.money,123.45);
   }
 });
+
+test('old office waits for completed plans and each new morning, including older saves',async()=>{
+  const {keepsakeGoal}=await server.ssrLoadModule('/src/content/keepsake.ts');
+  const s={planned:15};
+  assert.equal(keepsakeGoal(s,17),undefined);
+  s.lastChoice=0;
+  assert.equal(keepsakeGoal(s,16),undefined);
+  assert.equal(keepsakeGoal(s,17).id,'after-office');
+  s.finishedEvening=19;
+  assert.equal(keepsakeGoal(s,19),undefined);
+  assert.equal(keepsakeGoal(s,20).id,'after-office');
+  Object.assign(s,{memory:'chair',asked:20});
+  assert.equal(keepsakeGoal(s,20),undefined);
+  assert.equal(keepsakeGoal(s,21).id,'after-essay');
+  s.edition='family';
+  assert.equal(keepsakeGoal(s,22),undefined);
+});
