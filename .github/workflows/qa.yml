@@ -1,0 +1,27 @@
+name: Game QA
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chrome
+      - run: npm run qa
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: game-qa
+          path: qa-results/
+          retention-days: 14
