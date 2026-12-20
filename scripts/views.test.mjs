@@ -664,7 +664,7 @@ test('the planner leads from the ID desk through enrollment and sunrise to the B
   };
   await page.locator('.phone-btn').tap();
   await tap('To-do');
-  await page.getByText('Side quests · optional').waitFor();
+  await page.locator('.story-next').waitFor();
   await page.getByText('Show on map →').tap();
   await page.locator('.wm-pin[aria-label="NYU ID desk"]').tap();
   await tap('Citi Bike');
@@ -1087,13 +1087,16 @@ test('phone combines To-do and reminders and keeps Albert inside the handset', a
   const tap = text => page.getByText(text, { exact: true }).tap();
   await tap('To-do');
   await page.locator('.story-next').first().waitFor();
+  assert.equal(await page.locator('.todo-editor, .todo details[open]').count(), 0);
+  await tap('New reminder');
   await page.getByLabel('New reminder').fill('Return library book');
-  await tap('+15m');
+  await page.getByLabel('Reminder time').selectOption({ label: '+15m' });
   await tap('Add');
   await tap('‹ Back');
   assert.equal(await page.locator('.app-label').filter({ hasText: /^(Map & Bike|Reminders|Stats|How to play)$/ }).count(), 0);
   await page.locator('.rem-widget').tap();
   await page.getByLabel('Mark done', { exact: true }).tap();
+  await page.locator('.todo summary').filter({ hasText: 'Completed' }).tap();
   await tap('Clear completed');
   await tap('‹ Back');
   assert.equal(await page.locator('.rem-widget').count(), 0);

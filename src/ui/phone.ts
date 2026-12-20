@@ -1,21 +1,21 @@
 import { formatMoney } from '../game/money';
 import { languageButton } from './language';
-import { callDue, meetings, weekGoal } from '../content/orientation';
+import { callDue } from '../content/orientation';
 import { familyCall } from './orientation';
 import { birthday, objects } from '../flight/birthday';
 import { parkTracks } from '../content/parkMusic';
 import type { ParkMusic } from '../game/parkMusic';
 import { confirmAction } from './speech';
 import { openAlbert } from '../minigames/albert/albert';
-import { TASKS } from '../content/days';
+import { openTodo } from './todo';
 import { PHOTO_SPOTS, photoCount, hasPhoto, polaroidHtml } from '../content/photos';
 import { COLLECTIBLES, foundCount, isFound, SET_TITLE } from '../content/collectibles';
 import { el } from './dom';
 import { openHandset, bubble, phoneThread, messagesApp, deliver } from './handset';
-import { save, session, resetSave, fmtClock, fmtDayClock, calendarMinutes, currentDay } from '../game/state';
+import { save, session, resetSave, fmtClock, fmtDayClock } from '../game/state';
 import { CONTACT_INFO, savedContacts, textsFrom, unreadCount, markRead, spotKnown, spotsRevealed, type ContactId } from '../game/contacts';
-import { daysOn, nextGoal, isDone, todoLeft, setStoryFlag } from '../game/days';
-import { reminders, addReminder, toggleReminder, deleteReminder, clearDone, overdueCount, isOverdue, dueLabel, SUGGESTIONS, type AutoKey } from '../game/reminders';
+import { daysOn, todoLeft, setStoryFlag } from '../game/days';
+import { reminders, overdueCount, isOverdue, dueLabel } from '../game/reminders';
 
 export interface PhoneApps {
   music: ParkMusic;
@@ -65,6 +65,7 @@ export function openPhone(apps: PhoneApps) {
     };
     const due = overdueCount() + (save.flags.todoIntro ? todoLeft() : 0);
     app('★', 'To-do', '#d39022', () => todoPage(), due ? String(due) : undefined);
+    grid.lastElementChild!.classList.add('app-todo');
     app('🗓️', 'Albert', '#57068c', () => {
       screen.replaceChildren();
       registration = openAlbert(() => { registration = undefined; home(); }, screen);
@@ -91,111 +92,8 @@ export function openPhone(apps: PhoneApps) {
     );
   };
 
-  /** A single main destination, completed history and discovered side quests. */
   const todoPage = (jumpToReminders = false) => {
-    const body = el('div', { className: 'phone-body todo' });
-    if (daysOn() && save.flags.todoIntro) appendStory(body);
-    const heading = el('h4', { text: 'Reminders' });
-    body.append(heading, reminderList());
-    page('To-do', body);
-    if (jumpToReminders) screen.scrollTop = heading.getBoundingClientRect().top - screen.getBoundingClientRect().top;
-  };
-
-  const appendStory = (body: HTMLElement) => {
-    const day = currentDay();
-    const goal = nextGoal();
-    const title = day === 1 ? 'Moving in' : save.week?.call ? 'After the call' : weekGoal() ? 'Welcome Week' : save.flags.firstClass ? 'Beyond the Square' : 'Finding your place';
-    body.append(el('p', { className: 'todo-day', text: `Day ${day} · ${title}` }));
-    if (goal) body.append(el('button', { className: 'story-next', onClick: () => {
-      close();
-      apps.map(goal.pin);
-    } }, [
-      el('small', { text: goal.id.startsWith('week-')?'♪  OPTIONAL · TODAY':'★  MAIN STORY' }),
-      el('strong', { text: goal.text }),
-      el('span', { text: goal.where }),
-      el('b', { text: 'Show on map →' }),
-    ]));
-    else body.append(el('p', { text: '★ Photo saved · Phone → Polaroids' }));
-    const invitation=weekGoal();
-    if(invitation && invitation.id!==goal?.id)body.append(el('button',{className:'story-next',
-      text:'June · '+invitation.text+' →',onClick:()=>{close();apps.map(invitation.pin);}}));
-    if(save.week){
-      const week=save.week;
-      const entries=meetings.filter(e=>week.choices[e.day]!==undefined);
-      if(entries.length)body.append(el('details',{className:'story-history'},[
-        el('summary',{text:'Concert notebook · '+entries.length+' / 8'}),
-        ...entries.map(e=>el('div',{text:'Day '+e.day+' · '+e.options[week.choices[e.day]]})),
-      ]));
-      if(week.call)body.append(el('p',{text:{
-        plan:'Call Dad tomorrow about tuition. Write down rent and meals.',
-        stay:'Call Grandma in the morning. Stay in New York for class.',
-        listen:'Make tea and call home again when the park gets quiet.',
-      }[week.call]}));
-    }
-    const history = TASKS.filter(t => t.day && t.day <= day && isDone(t));
-    if (history.length) body.append(el('details', { className: 'story-history' }, [
-      el('summary', { text: `Completed · ${history.length}` }),
-      ...history.map(t => el('div', { text: '✓ ' + t.text })),
-    ]));
-    const side = TASKS.filter(t => !t.day && (save.flags['met_' + t.id] || (t.id === 'lost' && foundCount()) || isDone(t)));
-    body.append(el('h4', { text: 'Side quests · optional' }));
-    if (!side.length) body.append(el('small', { text: 'Meet people around the Square to discover more.' }));
-    for (const task of side) body.append(el('p', { className: 'story-side', text: (isDone(task) ? '✓ ' : '') + task.text }));
-  };
-
-  const reminderList = () => {
-    const body = el('div', { className: 'phone-body rem' });
-    const draw = () => {
-      body.innerHTML = '';
-      // ---- add form
-      const input = el('input', { className: 'rem-input', attrs: { type: 'text', maxlength: '80', placeholder: 'e.g. Return Bobst book', 'aria-label': 'New reminder' } }) as HTMLInputElement;
-      const now = calendarMinutes();
-      const nextHour = Math.floor(now / 60) * 60 + 60;
-      const times: [string, number | undefined][] = [['No time', undefined], ['+15m', now + 15], ['+30m', now + 30], ['+1h', now + 60], [fmtClock(nextHour).replace(' ', ''), nextHour]];
-      let due: number | undefined;
-      const chips = el('div', { className: 'rem-chips' });
-      times.forEach(([label, t], i) => {
-        const c = el('button', { className: `rem-chip${i === 0 ? ' on' : ''}`, text: label, onClick: () => {
-          due = t;
-          chips.querySelectorAll('.rem-chip').forEach((x) => x.classList.toggle('on', x === c));
-          input.focus();
-        } });
-        chips.append(c);
-      });
-      const add = () => {
-        if (!input.value.trim()) { input.focus(); return; }
-        addReminder(input.value, due === undefined ? undefined : Math.round(due));
-        draw();
-      };
-      input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') add(); });
-      body.append(el('div', { className: 'rem-add' }, [input, el('button', { className: 'rem-add-btn', text: 'Add', onClick: add })]), chips);
-
-      // ---- list
-      const list = [...reminders()].sort((a, b) => Number(a.done) - Number(b.done) || (a.due ?? Infinity) - (b.due ?? Infinity));
-      const ul = el('ul', { className: 'rem-list' });
-      for (const r of list) {
-        const meta = [r.auto ? 'auto ✓' : '', dueLabel(r)].filter(Boolean).join(' · ');
-        ul.append(el('li', { className: `rem-item${r.done ? ' done' : ''}${isOverdue(r) ? ' late' : ''}` }, [
-          el('button', { className: 'rem-check', text: r.done ? '✓' : '', attrs: { 'aria-label': r.done ? 'Mark not done' : 'Mark done' }, onClick: () => { toggleReminder(r.id); draw(); } }),
-          el('div', { className: 'rem-text' }, [el('span', { text: r.text, attrs: { translate: r.auto ? 'yes' : 'no' } }), ...(meta ? [el('small', { text: meta })] : [])]),
-          el('button', { className: 'rem-del', text: '×', attrs: { 'aria-label': 'Delete reminder' }, onClick: () => { deleteReminder(r.id); draw(); } }),
-        ]));
-      }
-      body.append(ul);
-      if (list.some((r) => r.done)) body.append(el('button', { className: 'rem-clear', text: 'Clear completed', onClick: () => { clearDone(); draw(); } }));
-
-      // ---- suggestions that check themselves off
-      const active = new Set(reminders().filter((r) => !r.done && r.auto).map((r) => r.auto!.key));
-      const sugg = SUGGESTIONS.filter((x) => !active.has(x.key));
-      if (sugg.length) {
-        body.append(el('h4', { text: 'Suggested' }), el('p', { className: 'rem-hint', text: 'These tick themselves off when you do them.' }));
-        const wrap = el('div', { className: 'rem-sugg' });
-        for (const x of sugg) wrap.append(el('button', { className: 'rem-sugg-btn', text: `+ ${x.text}`, onClick: () => { addReminder(x.text, due === undefined ? undefined : Math.round(due), x.key as AutoKey); draw(); } }));
-        body.append(wrap);
-      }
-    };
-    draw();
-    return body;
+    openTodo(screen, home, pin => { close(); apps.map(pin); }, jumpToReminders);
   };
 
   const album = () => {

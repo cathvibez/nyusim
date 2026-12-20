@@ -763,27 +763,6 @@ kbd { font-family: var(--font); font-size: 12.5px; font-weight: 600; background:
 .rem-widget small { opacity: .75; font-size: 12px; }
 .rem-widget.late small { color: #ffb4a8; opacity: 1; font-weight: 600; }
 .rem-widget-k { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; opacity: .7; }
-.rem-add { display: flex; gap: 6px; }
-.rem-input { flex: 1; min-width: 0; border: none; border-radius: 12px; padding: 9px 12px; font-size: 16px; background: rgba(255,255,255,.95); color: var(--ink); }
-.rem-add-btn { border: none; border-radius: 12px; padding: 0 14px; background: #ffb703; color: #132e40; font-weight: 700; }
-.rem-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
-.rem-chip { border: 1px solid rgba(255,255,255,.3); background: none; color: #fff; border-radius: 99px; padding: 4px 10px; font-size: 12px; }
-.rem-chip.on { background: #fff; color: #132e40; border-color: #fff; font-weight: 700; }
-.phone-body .rem-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
-.rem-item { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.1); border-radius: 12px; padding: 8px 10px; }
-.rem-item.late { box-shadow: inset 3px 0 0 #ff6b5b; }
-.rem-item.done .rem-text span { text-decoration: line-through; opacity: .55; }
-.rem-check { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); background: none; color: #132e40; font-weight: 800; font-size: 13px; padding: 0; display: grid; place-items: center; }
-.rem-item.done .rem-check { background: #8ee3a0; border-color: #8ee3a0; }
-.rem-text { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
-.rem-text small { font-size: 11px; opacity: .7; }
-.rem-item.late .rem-text small { color: #ffb4a8; opacity: 1; font-weight: 600; }
-.rem-del { flex: none; background: none; border: none; color: rgba(255,255,255,.55); font-size: 20px; padding: 0 2px; line-height: 1; }
-.rem-clear { margin-top: 8px; background: none; border: none; color: #a9e0ff; font-size: 13px; padding: 0; }
-.rem-empty, .rem-hint { opacity: .7; font-size: 13px; }
-.rem-sugg { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
-.rem-sugg-btn { text-align: left; background: rgba(255,255,255,.06); border: 1px dashed rgba(255,255,255,.3); color: #fff; border-radius: 12px; padding: 7px 10px; font-size: 13px; }
-
 /* Big Opening: who plays the line, under the combo banner */
 .bo-banner small { display: block; font-size: 11px; font-weight: 600; opacity: .85; text-align: center; }
 .bo-banner.incoming, .bo-banner.live { border-radius: 14px; }
@@ -913,8 +892,8 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
 
   /* bigger small print */
   .fine, .pause-card .fine, .dash-notif .fine, .set-hint, .lr-keys, .lr-stat span, .jz-song small, .jz-blurb,
-  .bo-chunk span, .rem-widget small, .rem-chip, .alb-day, .phone-status, .app-label { font-size: 14px; }
-  .lr-lbl, .jz-best, .jz-lvl, .bo-parts span, .bo-banner small, .rem-text small, .rem-widget-k, .class-code,
+  .bo-chunk span, .rem-widget small, .alb-day, .phone-status, .app-label { font-size: 14px; }
+  .lr-lbl, .jz-best, .jz-lvl, .bo-parts span, .bo-banner small, .rem-widget-k, .class-code,
   .drill-tag, .drill-progress span, .alb-msg b, .pause-badge, .dash-zone.mid, .la-from, .alb-logo span { font-size: 13px; }
   .bo-key .bo-name { font-size: 14px; }
   .sprint-btn .rb-label { font-size: 11px; }
@@ -1192,16 +1171,6 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
 .phone-btn.glow { animation: phone-glow 1.1s ease-in-out infinite; }
 @keyframes phone-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 209, 102, .95); } 60% { box-shadow: 0 0 0 10px rgba(255, 209, 102, 0); } }
 @media (prefers-reduced-motion: reduce) { .phone-btn.glow { animation: none; box-shadow: 0 0 0 4px #ffd166; } }
-.todo-day { font-weight: 700; margin: 2px 0 8px; color: #c7edf7; }
-.todo-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
-.todo-item { color: #2e2a3a; display: flex; gap: 10px; align-items: flex-start; background: #fff; border-radius: 12px; padding: 8px 10px; box-shadow: 0 1px 0 rgba(0,0,0,.06); }
-.todo-check { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #2a9d8f; display: grid; place-items: center; color: #fff; font-weight: 700; }
-.todo-item.done .todo-check { background: #2a9d8f; }
-.todo-item.done .todo-text > span { text-decoration: line-through; color: #7a8a7a; }
-.todo-item.wait { opacity: .7; }
-.todo-text { display: grid; gap: 2px; }
-.todo-text small { color: #6b6280; }
-.todo-foot { color: #d9cdf0; }
 .phone .modal-card.phone-card { position: relative; }
 .phone-card > .phone-x { position: absolute; top: 1px; right: 14px; z-index: 2; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle, #ffffff20 14px, transparent 15px); color: white; font-size: 0; }
 .phone-card > .phone-x::before, .phone-card > .phone-x::after { content: ''; position: absolute; inset: 21px 14px; background: currentColor; border-radius: 2px; transform: rotate(45deg); }
@@ -1339,14 +1308,6 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
 #ui.hud-hidden .story-chip, #ui:has(.hud-objective:not(.hidden),.dialogue:not(.hidden),.walk-chip) .story-chip { display:none; }
 @media(max-width: 850px) { .story-chip { top: calc(108px + var(--safe-t)); padding: 7px 12px; font-size: 14px; } }
 @media(max-height: 490px) { .story-chip { top: calc(58px + var(--safe-t)); font-size: 13px; } }
-.story-next { display:grid; width:100%; text-align:left; gap:5px; border:0; border-radius:15px; padding:14px;
-  background:#fff3cf; color:#392650; font: 500 14px var(--font); cursor:pointer; }
-.story-next strong {font-size:19px}
-.story-next small {letter-spacing:1px; color:#86510c}
-.story-next b {margin-top:5px; color:#672699}
-.story-history {margin:14px 0; line-height:1.6; color:#edf9ff}
-.story-history summary {cursor:pointer}
-.story-side {background:#d9edf3; color:#163a49; padding:8px; border-radius:9px; margin:6px 0}
 @media(max-width: 850px) and (min-height:491px) {
   #ui:has(.campus-view:not(.hidden)) .story-chip { top:calc(160px + var(--safe-t)); }
 }

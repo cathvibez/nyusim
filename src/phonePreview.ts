@@ -49,6 +49,7 @@ async function mount(id: string) {
     if (document.querySelector('.phone-card')) return;
     if (id === 'family') return openFamilyChat(() => {}, () => {});
     openPhone({ music, race: outside, map: outside });
+    if (id === 'todo') document.querySelector<HTMLElement>('.app-todo')?.click();
     if (id === 'albert') document.querySelector<HTMLElement>('.app-albert')?.click();
     if (id === 'contact') {
       document.querySelector<HTMLElement>('.messages-app')?.click();

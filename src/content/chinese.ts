@@ -206,6 +206,7 @@ const labels: Record<string, string> = {
   'Park music on': '公园音乐已开启', 'Park music off': '公园音乐已关闭',
   'Progress is saved in this browser automatically.': '进度会自动保存在此浏览器中。',
   'No numbers yet. Talk to people. Some of them will give you theirs.': '还没有联系人。和大家聊聊，说不定能交换号码。', 'No texts yet': '暂无短信',
+  'Reminder time': '提醒时间', 'No reminders yet.': '还没有提醒。', Notes: '笔记',
   'New reminder': '新提醒', 'e.g. Return Bobst book': '例如：去 Bobst 还书', Add: '添加', Suggested: '建议',
   'Clear completed': '清除已完成事项', 'Delete reminder': '删除提醒', 'Mark done': '标为已完成', 'Mark not done': '标为未完成',
   'Nothing to do. Suspicious. Add something, or pick a suggestion below.': '居然没事做？添加一条提醒，或从下面选一条吧。',
