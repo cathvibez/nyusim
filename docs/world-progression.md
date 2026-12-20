@@ -21,6 +21,8 @@ This outline records the first four stages recalled by the author. Stage 5 is a 
 
    On Day 18 at Bobst, compare two layouts. Send a private copy with the birthday picture to the family or publish an anonymous essay with the park photo for $90. The chosen spread stays in Phone → Polaroids. Both choices are entirely in-game.
 
+   From Day 19, listen for people calling out in the Square. Hazel lends her paints. Miss Vee turns her chessboard into a dispatch problem. Recovering Ari’s belongings leads to a lost-and-found prototype. Serve a customer at Sami’s cart or finish a song with a hit at the fountain and someone in the crowd notices. These encounters can overlap. Later visits to Tourist Dad, the Professor, Reggie, Maya and Professor Ivory open conversations about showing a painting, a summer analyst interview, a startup pilot, cooking a floor dinner or playing a set. No choice commits the player to a career.
+
 Preview the ride with `./?jfk=driver` or the dream with `./?night`. Both previews leave the park save alone. During a regular story, choose an object and then decide where to keep the print. Phone → Polaroids shows the picture without counting it toward the NYC photo challenge. The concert and the family call continue below.
 
 ## Playable route in PR #19
@@ -114,4 +116,4 @@ After the first class, June’s rehearsal appears in Phone → To-do alongside t
 
 The concert notebook lives in Phone → To-do. On Day 10, close the incoming call to postpone it or answer and choose a response. Phone → Call home brings back a missed call. The first birthday photograph and the melody return during the conversation.
 
-For isolated playtests, append `?week=4`, `?week=9`, `?week=10` or `?week=11` to the game URL. Days 2–18 each start with their own sample history and save progress in the current tab. Use `?week=13` for the camera or `?week=14` for a sample issue at Bobst. Use `?week=15` to plan both slots or `?week=16` to start with June and the call home. Open `?week=17` for Dad’s photo or `?week=18` for a sample red-chair story. Stay on one URL and use Pause → Start Day to carry personal choices forward.
+For isolated playtests, append `?week=4`, `?week=9`, `?week=10` or `?week=11` to the game URL. Days 2–19 each start with their own sample history and save progress in the current tab. Use `?week=13` for the camera or `?week=14` for a sample issue at Bobst. Use `?week=15` to plan both slots or `?week=16` to start with June and the call home. Open `?week=17` for Dad’s photo or `?week=18` for a sample red-chair story. Open `?week=19` to wander the park after either edition. Stay on one URL and use Pause → Start Day to carry personal choices forward.

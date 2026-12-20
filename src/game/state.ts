@@ -14,6 +14,7 @@ export interface MetroCard {
 }
 
 export interface DaySnapshot {
+  park?: import('../content/park').ParkStory;
   prints?: import('../content/prints').PrintStory;
   day: number;
   clock: number;
@@ -27,6 +28,7 @@ export interface DaySnapshot {
 }
 
 export interface SaveData {
+  park?: import('../content/park').ParkStory;
   week?: import('../content/orientation').WeekRecord;
   birthdayPhoto?: import('../flight/birthday').Memory;
   money: number;
@@ -96,7 +98,7 @@ const phonePreview = location.pathname.endsWith('/phone.html');
 const practice = import.meta.env.DEV && location.pathname.endsWith('/playtest.html');
 const storyPreview = import.meta.env.DEV && new URLSearchParams(location.search).has('story');
 const weekParam=new URLSearchParams(location.search).get('week');
-const weekPreview=/^(?:[2-9]|1[0-8])$/.test(weekParam??'') ? Number(weekParam) : 0;
+const weekPreview=/^(?:[2-9]|1[0-9])$/.test(weekParam??'') ? Number(weekParam) : 0;
 const KEY = weekPreview ? 'nyusim.weekPreview.'+weekPreview : storyPreview ? 'nyusim.storyPreview' : practice ? 'nyusim.practice' : 'nyusim.save.v1';
 const storage = () => practice || storyPreview || weekPreview ? sessionStorage : localStorage;
 
@@ -185,6 +187,7 @@ function load(): SaveData {
       if(weekPreview>=17)Object.assign(s.week.prints,{firstChoice:0,lastChoice:0,finishedEvening:16});
       if(weekPreview>=18)Object.assign(s.week.prints,{memory:'chair',asked:17});
     }
+    if(weekPreview>=19)Object.assign(s.week.prints!,{edition:'family'});
     if(weekPreview>4)s.week.tune=[0,2,4,3];
     return s;
   }
@@ -302,6 +305,7 @@ export function snapshotDayStart(clock = session.clock) {
     day: save.day,
     clock,
     money: save.money,
+    park: save.park && {...save.park},
     prints: save.week?.prints && {...save.week.prints},
     card: cloneCard(save.subway?.card),
     hadFoundCard: !!save.collectibles?.metrocard,
@@ -332,6 +336,7 @@ export function redoDay(): DaySnapshot {
   save.today = newStats();
   session.halalBuffUntil = 0;
   save.money = snap.money;
+  save.park=snap.park && {...snap.park};
   if(save.week)save.week.prints=snap.prints && {...snap.prints};
   save.subway ??= {};
   if (snap.card) save.subway.card = cloneCard(snap.card)!;

@@ -303,3 +303,66 @@ test('the red chair follows the tuition call into a private family keepsake',asy
   await button(p,'Send to family').click();
   await p.getByText(/Still your seat/).waitFor();
 });
+
+async function visit(p,id) {
+  await p.evaluate(id=>{
+    const world=window.__game.scene.keys.world;
+    world.nearest=world.npcs.find(n=>n.def.id===id);
+    world.interact();
+  },id);
+  await p.locator('.dialogue:not(.hidden)').waitFor();
+  await p.locator('.dialogue:not(.hidden)').click({position:{x:12,y:12}});
+}
+
+test('park encounters overlap, remember a painting and introduce other people tomorrow',async t=>{
+  const p=await play(t,19);
+  await visit(p,'hazel');
+  await button(p,/Borrow a brush/).tap();
+  await button(p,'Poppy').tap();
+  const art=p.locator('.park-paint');
+  await art.tap();
+  await button(p,'Undo').tap();
+  assert.ok(await button(p,'Sign & keep').isDisabled());
+  await art.tap();
+  await button(p,'Sign & keep').tap();
+  await button(p,'Back to the park').tap();
+  const image=(await data(p)).park.art;
+  assert.match(image,/^data:image\/png/);
+  await visit(p,'vee');
+  await button(p,/Move the pieces/).tap();
+  await button(p,/Piano · 2h/).tap();
+  assert.ok(await button(p,'Dispatch').isDisabled());
+  await button(p,/Piano · 2h/).tap();
+  for(const label of [/Flowers ·/,/Ice ·/,/Key ·/,/Piano ·/])await button(p,label).tap();
+  await button(p,'Dispatch').tap();
+  await button(p,'Back to the park').tap();
+  assert.equal((await data(p)).park.pitch,19);
+  await sleep(p,20);
+  await p.reload();
+  await p.locator('#loading.ready').waitFor({state:'attached'});
+  await visit(p,'prof');
+  await button(p,'Working out the route').tap();
+  await button(p,/Continue/).tap();
+  await visit(p,'tourist');
+  await button(p,/On loan/).tap();
+  await button(p,/Continue/).tap();
+  const s=(await data(p)).park;
+  assert.equal(s.art,image);
+  assert.match(s.exhibit,/On loan/);
+  assert.equal(s.interview,'Working out the route');
+});
+
+test('Ari offers a prototype after a rescue and overlapping claims block the trial',async t=>{
+  const p=await play(t,19);
+  await p.evaluate(()=>{window.__game.scene.keys.world.saveData.squirrel.heistWins=1;});
+  await visit(p,'ari');
+  await button(p,/paper prototype/).tap();
+  await button(p,'Color').tap();
+  await button(p,'Sticker').tap();
+  assert.ok(await button(p,'Test matches').isDisabled());
+  await button(p,'Color').tap();
+  await button(p,'Found near').tap();
+  await button(p,'Test matches').tap();
+  await button(p,'Back to the park').tap();
+  assert.equal((await data(p)).park.trial,19);
+});

@@ -1,3 +1,4 @@
+import { bandLead } from '../../content/park';
 import { scriptedLine } from '../../ui/speech';
 import { SPEAKERS } from '../../content/speakers';
 // Mini-game: Jazz Hands at the fountain piano.
@@ -891,6 +892,7 @@ export function openJazzHands(onDone: () => void) {
     save.piano.runs += 1;
     save.piano.bestScore = Math.max(save.piano.bestScore, Math.round(score));
     save.piano.songs = { ...save.piano.songs, [song.id]: Math.max(save.piano.songs?.[song.id] ?? 0, Math.round(score)) };
+    const lead = bandLead(song.title, perfect + good);
     if (grade === 'S' || grade === 'A') bumpFriend('piano');
     persist();
     const line = {
@@ -902,7 +904,7 @@ export function openJazzHands(onDone: () => void) {
     }[grade];
     show(
       el('div', { className: 'jz-brief' }, [
-        el('div', {}, [el('h2', { html: `Grade <span class="jz-grade g-${grade}">${grade}</span>` }), scriptedLine(SPEAKERS.piano, line)]),
+        el('div', {}, [el('h2', { html: `Grade <span class="jz-grade g-${grade}">${grade}</span>` }), scriptedLine(SPEAKERS.piano, lead ?? line)]),
       ]),
       el('div', { className: 'lr-stats' }, [
         stat('Crowd tips', `$${tips}`), stat('Score', String(Math.round(score))), stat('Swing!', String(perfect)), stat('Nice', String(good)), stat('Clams', String(miss)), stat('Best streak', String(maxCombo)),

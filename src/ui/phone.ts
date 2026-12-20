@@ -1,3 +1,4 @@
+import { painting } from './parkBoards';
 import { spread } from './keepsake';
 import { weekendProof } from './evening';
 import { issue } from './photoDesk';
@@ -237,6 +238,9 @@ export function openPhone(apps: PhoneApps) {
         el('small', { text: got ? p.where : known ? p.hint : 'Somewhere famous. Who’d have a list?' }),
       ]));
     }
+    if (save.park?.art) grid.prepend(el('div',{className:'album-cell got'},[
+      painting(save.park.art), el('small',{text:save.park.exhibit ?? 'Under the oak'}),
+    ]));
     body.append(grid);
     const story=save.week?.prints;
     if(story?.edition)body.append(spread(story,story.edition));

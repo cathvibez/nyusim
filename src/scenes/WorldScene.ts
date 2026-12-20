@@ -1,3 +1,4 @@
+import { parkBark, parkTalk } from '../content/park';
 import { printDue, printGoal } from '../content/prints';
 import { choosePrint, printMessage } from '../ui/prints';
 import { callDue, weekGoal } from '../content/orientation';
@@ -785,7 +786,7 @@ export class WorldScene extends Phaser.Scene {
       n.barkCd -= dt;
       if (!speaking && def.barks && n.barkCd <= 0 && dist < 5 && !session.busy) {
         speaking = true;
-        ch.say(def.barks[Math.floor(Math.random() * def.barks.length)]);
+        ch.say(parkBark(def.id) ?? def.barks[Math.floor(Math.random() * def.barks.length)]);
         n.barkCd = 10 + Math.random() * 12;
       }
       if (session.busy && def.behavior !== 'wander') { ch.moving = false; ch.update(dt); continue; }
@@ -1017,6 +1018,8 @@ export class WorldScene extends Phaser.Scene {
       this.player.moving = false;
       const side = sideByNpc[n.def.id];
       if (daysOn() && side && !(side === 'lunchrush' && lunchRushLocked())) setStoryFlag('met_' + side);
+      if (!this.hooks.raceActive() && !this.hooks.heistActive() &&
+          parkTalk(n.def, this.hooks, open => this.runModal(open))) return;
       n.def.talk(this.hooks);
       return;
     }
