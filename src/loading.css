@@ -103,6 +103,24 @@
   background: #000;
 }
 
+#skip-flight {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top));
+  right: calc(16px + env(safe-area-inset-right));
+  min-height: 44px;
+  padding: 0 18px;
+  background: #21192ccc;
+  color: #fff8e7;
+  border: 1px solid #fff8e76b;
+  border-radius: 24px;
+  font: 600 15px system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#skip-flight::after { content: ' ›'; margin-left: 4px; }
+#skip-flight:hover { background: #38264a; }
+#skip-flight:focus-visible { outline: 3px solid #ffdb85; outline-offset: 3px; }
+
 .language-toggle {
   font: 700 14px/1.25 system-ui, sans-serif;
   color: #57068c;

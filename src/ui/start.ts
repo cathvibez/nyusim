@@ -9,8 +9,7 @@ function shouldPlay() {
   if (/^(?:[2-9]|1[0-9])$/.test(params.get('week')??'')) return false;
   if (params.has('intro')) return true;
   if (['free', 'view', 'dayretry', 'story'].some(key => params.has(key))) return false;
-  try { return localStorage.getItem(seenKey) !== '1'; }
-  catch { return true; }
+  return true;
 }
 
 function enterPark() {
@@ -48,7 +47,7 @@ function playOpening() {
     if (remember) {
       try {
         // Returning players keep their current day, including on a flight replay.
-        showAirport = !localStorage.getItem('nyusim.save.v1');
+        showAirport = !localStorage.getItem('nyusim.save.v1') && localStorage.getItem(seenKey) !== '1';
         localStorage.setItem(seenKey, showAirport ? 'landed' : '1');
       } catch { /* Storage is optional. */ }
     }
@@ -69,12 +68,19 @@ function playOpening() {
     if (event.data === 'flight-ended') finish(true);
     if (event.data === 'flight-error') finish(false);
   }, options);
-  opening.prepend(frame);
+  const skip = document.createElement('button');
+  skip.id = 'skip-flight';
+  skip.textContent = 'Skip';
+  skip.addEventListener('click', () => finish(true), options);
+  window.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !event.repeat) finish(true);
+  }, options);
+  opening.append(frame, skip);
   frame.focus();
 }
 
 function landed() {
-  try { return localStorage.getItem(seenKey) === 'landed'; }
+  try { return localStorage.getItem(seenKey) === 'landed' && !!sessionStorage.getItem('nyusim.jfk.v1'); }
   catch { return false; }
 }
 

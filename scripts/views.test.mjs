@@ -24,7 +24,12 @@ after(async () => {
 
 async function newPage(t, options = {}, playOpening = false) {
   const page = await browser.newPage(options);
-  if (!playOpening) await page.addInitScript(() => localStorage.setItem('nyusim.flightSeen.v1', '1'));
+  if (!playOpening) await page.addInitScript(() => {
+    localStorage.setItem('nyusim.flightSeen.v1', '1');
+    if (!new URLSearchParams(location.search).has('intro')) {
+      document.addEventListener('DOMContentLoaded', () => document.getElementById('skip-flight')?.click());
+    }
+  });
   const errors = [];
   page.setDefaultTimeout(15000);
   page.on('pageerror', e => errors.push(e.message));
@@ -989,7 +994,7 @@ async function chooseMemory(page,object,place) {
   for(const label of ['Untie the red ribbon','Turn off the lamp','Pick up the photograph','Turn it over','Look around','Book',object,'Reach for it','Wake up',place]) await press(label);
 }
 
-test('homepage plays the flight once and hands off to the first day', async t => {
+test('homepage plays the flight on each visit and resumes the airport checkpoint', async t => {
   const page = await newPage(t, {}, true);
   await page.clock.install();
   await page.goto(url);
@@ -1000,7 +1005,6 @@ test('homepage plays the flight once and hands off to the first day', async t =>
   await page.clock.runFor(100);
   await page.clock.fastForward(14500);
   assert.equal(await flight.locator('canvas').getAttribute('aria-label'), 'Waking up on descent');
-  await page.keyboard.press('Escape');
   assert.equal(await page.evaluate(() => localStorage.getItem('nyusim.flightSeen.v1')), null);
   await page.reload();
   await flight.locator('canvas[aria-label="Above the clouds"]').waitFor();
@@ -1047,12 +1051,13 @@ test('homepage plays the flight once and hands off to the first day', async t =>
   await ready(page, 'classic');
   await enter(page);
   await page.reload();
+  await page.locator('#skip-flight').click();
   assert.equal(await page.locator('#opening').count(), 0);
   await ready(page, 'classic');
   assert.equal(await page.locator('#game canvas').count(), 1);
 });
 
-test('touch and Escape cannot skip the flight or change an existing save', async t => {
+test('touch and Escape skip only the flight and preserve an existing save', async t => {
   const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true }, true);
   await page.clock.install();
   await page.addInitScript(() => {
@@ -1062,18 +1067,18 @@ test('touch and Escape cannot skip the flight or change an existing save', async
   await page.goto(url);
   const flight = page.frameLocator('#opening iframe');
   await flight.getByRole('button', { name: 'Flight sound' }).tap();
-  assert.equal(await page.locator('#skip-flight').count(), 0);
-  await page.keyboard.press('Escape');
-  await page.clock.runFor(100);
-  await page.clock.fastForward(10000);
-  await flight.locator('canvas[aria-label="Waking up on descent"]').waitFor();
-  await page.clock.fastForward(20000);
+  await page.locator('#skip-flight').tap();
   await page.locator('#opening').waitFor({ state: 'detached' });
   await ready(page, 'classic');
   const progress = () => page.evaluate(() => {
     const save = JSON.parse(localStorage.getItem('nyusim.save.v1'));
     return [save.day, save.money];
   });
+  assert.deepEqual(await progress(), [3, 23]);
+  await page.reload();
+  await flight.getByRole('button', { name: 'Flight sound' }).tap();
+  await page.keyboard.press('Escape');
+  await ready(page, 'classic');
   assert.deepEqual(await progress(), [3, 23]);
   await page.goto(url + '?intro');
   await flight.getByRole('button', { name: 'Flight sound' }).tap();
@@ -1291,6 +1296,7 @@ test('confirmed porter and June carry into the park exactly once', async t => {
   await rideToPark(page);
   await ready(page,'classic');
   await page.reload();
+  await page.locator('#skip-flight').click();
   await ready(page,'classic');
   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('nyusim.save.v1')));
   assert.equal(saved.money,20030);
@@ -1762,3 +1768,11 @@ async function playLecture(page, distracted = false) {
   await press('Fall asleep');
   await press('View grade');
 }
+
+test('skipping the first flight still starts the JFK arrival', async t => {
+  const page = await newPage(t, { viewport: { width: 375, height: 667 }, hasTouch: true }, true);
+  await page.goto(url);
+  await page.locator('#skip-flight').tap();
+  await page.locator('canvas.terminal').waitFor();
+  assert.equal(await page.locator('#opening iframe, #skip-flight, #game canvas').count(), 0);
+});

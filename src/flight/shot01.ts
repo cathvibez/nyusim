@@ -141,6 +141,7 @@ function activate() {
 }
 canvas.onclick=activate;
 window.addEventListener('keydown',e=>{
+  if(inGame && e.key==='Escape' && !e.repeat) notifyGame('flight-ended');
   if(e.target!==sound && !e.repeat && ['Space','Enter'].includes(e.code)) activate();
 });
 document.addEventListener('visibilitychange',()=>{
