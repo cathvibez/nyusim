@@ -2,12 +2,14 @@
 
 ## Seven-stage story arc · working outline
 
-This outline records the first four stages recalled by the author. Stages 5–7 are still open here. The existing playable route below predates this outline.
+This outline records the first four stages recalled by the author. Stage 5 is a playable draft. Stages 6 and 7 remain open. The existing playable route below predates this outline.
 
 1. **Arrival.** A wealthy international student flies first class to New York and lands at JFK. At JFK she replies to her family, follows the signs to carousel 04 and collects three bags with red ribbons. She can help June find her cello, then balance seven bags on a trolley, ask June for a hand or hire a porter. Find the LIN sign, get into the black sedan and reply to Dad during the drive to Washington Square. The $20,000 living allowance and any porter fee are applied once on entry to the park. Preview the scene with `./?jfk`.
 2. **Day 1 at NYU.** At Goddard, untie the ribbon and switch off the lamp. In her dream she finds a photograph of her 抓周 (zhuā zhōu). Her whole family is there, asking what she wants to be when she grows up. As a baby, she reaches for an object. The player makes the choice.
 3. **Days 2–9.** Orientation Week opens up into park life. Her family's wealth lets her explore with virtually unlimited resources.
 4. **The news from home.** Her family tells her the family business is in trouble.
+
+5. **Our first week (draft).** After the call, June checks whether to order prints for everyone. The player can pay $48, tell June what happened and make a zine together, or keep it private and start a shared album. The next day they meet at the Arch, Bobst or the piano respectively. Their chosen photo stays in Phone → Polaroids.
 
 Preview the ride with `./?jfk=driver` or the dream with `./?night`. Both previews leave the park save alone. During a regular story, choose an object and then decide where to keep the print. Phone → Polaroids shows the picture without counting it toward the NYC photo challenge. The concert and the family call continue below.
 
@@ -102,4 +104,4 @@ After the first class, June’s rehearsal appears in Phone → To-do alongside t
 
 The concert notebook lives in Phone → To-do. On Day 10, close the incoming call to postpone it or answer and choose a response. Phone → Call home brings back a missed call. The first birthday photograph and the melody return during the conversation.
 
-For isolated playtests, append `?week=4`, `?week=9` or `?week=10` to the game URL. Days 2–10 each start with their own sample history and save progress in the current tab. Stay on one URL and use Pause → Start Day to carry personal choices forward.
+For isolated playtests, append `?week=4`, `?week=9`, `?week=10` or `?week=11` to the game URL. Days 2–11 each start with their own sample history and save progress in the current tab. Stay on one URL and use Pause → Start Day to carry personal choices forward.

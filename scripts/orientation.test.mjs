@@ -114,3 +114,25 @@ test('a whole week carries a custom arrangement from first rehearsal to the Arch
   await button(p,'End call').click();
   assert.equal((await data(p)).week.call,'stay');
 });
+
+for(const [route,reply,pin,confirm] of [
+  ['prints','Pay $48','Arch · Look-alikes','Put it on top'],
+  ['share','Tell June about home','Bobst','Fold the cover'],
+  ['digital','Suggest a shared album','Fountain · Piano','Set album cover'],
+])test('after the call · '+route,async t=>{
+  const p=await play(t,11);
+  await button(p,'Review print order').tap();
+  await button(p,'Go back').tap();
+  assert.equal((await data(p)).money,20040);
+  if(route==='prints')await button(p,'Review print order').tap();
+  await button(p,reply).tap();
+  await button(p,'Put phone away').tap();
+  assert.equal((await data(p)).money,route==='prints'?19992:20040);
+  await sleep(p,12);
+  if(!await p.locator('.print-pair').count())await travel(p,pin);
+  await button(p,'You & June').tap();
+  await button(p,'The Square').tap();
+  await button(p,confirm).tap();
+  await p.reload();await p.locator('#loading.ready').waitFor({state:'attached'});
+  assert.deepEqual((await data(p)).week.prints,{route,day:11,photo:'wide'});
+});

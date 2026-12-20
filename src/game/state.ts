@@ -14,6 +14,7 @@ export interface MetroCard {
 }
 
 export interface DaySnapshot {
+  prints?: import('../content/prints').PrintStory;
   day: number;
   clock: number;
   money: number;
@@ -95,7 +96,7 @@ const phonePreview = location.pathname.endsWith('/phone.html');
 const practice = import.meta.env.DEV && location.pathname.endsWith('/playtest.html');
 const storyPreview = import.meta.env.DEV && new URLSearchParams(location.search).has('story');
 const weekParam=new URLSearchParams(location.search).get('week');
-const weekPreview=/^(?:[2-9]|10)$/.test(weekParam??'') ? Number(weekParam) : 0;
+const weekPreview=/^(?:[2-9]|1[01])$/.test(weekParam??'') ? Number(weekParam) : 0;
 const KEY = weekPreview ? 'nyusim.weekPreview.'+weekPreview : storyPreview ? 'nyusim.storyPreview' : practice ? 'nyusim.practice' : 'nyusim.save.v1';
 const storage = () => practice || storyPreview || weekPreview ? sessionStorage : localStorage;
 
@@ -170,7 +171,8 @@ function load(): SaveData {
     s.contacts={saved:{june:1},texts:[],offered:{},hinted:{june_rehearsal:true}};
     s.birthdayPhoto={object:'Camera',place:'wallet'};
     s.week={choices:{}};
-    for(let day=2;day<weekPreview;day++)s.week.choices[day]=day===3?1:0;
+    for(let day=2;day<Math.min(10,weekPreview);day++)s.week.choices[day]=day===3?1:0;
+    if(weekPreview===11)s.week.call='plan';
     if(weekPreview>4)s.week.tune=[0,2,4,3];
     return s;
   }
@@ -288,6 +290,7 @@ export function snapshotDayStart(clock = session.clock) {
     day: save.day,
     clock,
     money: save.money,
+    prints: save.week?.prints && {...save.week.prints},
     card: cloneCard(save.subway?.card),
     hadFoundCard: !!save.collectibles?.metrocard,
     spot: save.spot ? { x: save.spot.x, y: save.spot.y } : undefined,
@@ -317,6 +320,7 @@ export function redoDay(): DaySnapshot {
   save.today = newStats();
   session.halalBuffUntil = 0;
   save.money = snap.money;
+  if(save.week)save.week.prints=snap.prints && {...snap.prints};
   save.subway ??= {};
   if (snap.card) save.subway.card = cloneCard(snap.card)!;
   else delete save.subway.card;

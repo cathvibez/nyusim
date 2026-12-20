@@ -1,0 +1,13 @@
+.print-slip{background:#fff9e9;color:#432f42;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:16px 12px;border-block:2px dashed #bba888;font:14px monospace}
+.print-slip strong{margin-left:auto}
+.print-pair{display:flex;gap:4%;padding:5% 6%;background:#926049;justify-content:center}
+.square-frame .print-pair button{width:46%;background:#fff9e9;padding:2%;border-radius:3px;transform:rotate(-4deg)}
+.square-frame .print-pair button+button{transform:rotate(4deg)}
+.square-frame .print-pair button[aria-pressed=true]{outline:4px solid #ffdc71;transform:translateY(-5px)}
+.print-art{display:block;height:min(30vw,24vh,180px);position:relative;overflow:hidden;background:linear-gradient(#a294cd,#ffcd95 68%,#8e9157 68% 80%,#cc9268 80%);margin-bottom:6px}
+.print-art>*{position:absolute;image-rendering:pixelated;height:92%;bottom:8%;left:-25%}
+.print-wide img:nth-child(2){height:65%;left:50%;transform:translateX(-50%)}
+.print-wide img:nth-child(2):not(:last-child){height:40%;bottom:48%}
+.print-wide img:nth-child(3){height:40%;left:50%;transform:translateX(-50%)}
+.print-close img{height:140%;bottom:-50%;left:3%}
+.print-close i{left:15%;height:140%;bottom:-48%;aspect-ratio:1;background:url('/sprites/player_walk_2x.png') 0 0/800% 400% no-repeat}
