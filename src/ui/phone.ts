@@ -1,3 +1,6 @@
+import { callDue, meetings, weekGoal } from '../content/orientation';
+import { familyCall } from './orientation';
+import { birthday, objects } from '../flight/birthday';
 import { parkTracks } from '../content/parkMusic';
 import type { ParkMusic } from '../game/parkMusic';
 import { confirmAction } from './speech';
@@ -44,6 +47,10 @@ export function openPhone(apps: PhoneApps) {
       if (next.due !== undefined) w.append(el('small', { text: dueLabel(next) }));
       screen.append(w);
     }
+    if(callDue())screen.append(el('button',{className:'rem-widget',text:'妈妈 · Call home',onClick:()=>{
+      close();session.busy=true;apps.music.suspend(true);
+      familyCall(()=>{session.busy=false;apps.music.suspend(false);});
+    }}));
     const grid = el('div', { className: 'app-grid' });
     const app = (icon: string, label: string, color: string, fn: () => void, badge?: string) => {
       const b = el('button', { className: label === 'Albert' ? 'app app-albert' : 'app', onClick: fn }, [
@@ -95,18 +102,34 @@ export function openPhone(apps: PhoneApps) {
   const appendStory = (body: HTMLElement) => {
     const day = currentDay();
     const goal = nextGoal();
-    const title = day === 1 ? 'Moving in' : save.flags.firstClass ? 'Beyond the Square' : 'Finding your place';
+    const title = day === 1 ? 'Moving in' : save.week?.call ? 'After the call' : weekGoal() ? 'Welcome Week' : save.flags.firstClass ? 'Beyond the Square' : 'Finding your place';
     body.append(el('p', { className: 'todo-day', text: `Day ${day} · ${title}` }));
     if (goal) body.append(el('button', { className: 'story-next', onClick: () => {
       close();
       apps.map(goal.pin);
     } }, [
-      el('small', { text: '★  MAIN STORY' }),
+      el('small', { text: goal.id.startsWith('week-')?'♪  OPTIONAL · TODAY':'★  MAIN STORY' }),
       el('strong', { text: goal.text }),
       el('span', { text: goal.where }),
       el('b', { text: 'Show on map →' }),
     ]));
     else body.append(el('p', { text: '★ Photo saved · Phone → Polaroids' }));
+    const invitation=weekGoal();
+    if(invitation && invitation.id!==goal?.id)body.append(el('button',{className:'story-next',
+      text:'June · '+invitation.text+' →',onClick:()=>{close();apps.map(invitation.pin);}}));
+    if(save.week){
+      const week=save.week;
+      const entries=meetings.filter(e=>week.choices[e.day]!==undefined);
+      if(entries.length)body.append(el('details',{className:'story-history'},[
+        el('summary',{text:'Concert notebook · '+entries.length+' / 8'}),
+        ...entries.map(e=>el('div',{text:'Day '+e.day+' · '+e.options[week.choices[e.day]]})),
+      ]));
+      if(week.call)body.append(el('p',{text:{
+        plan:'Call Dad tomorrow about tuition. Write down rent and meals.',
+        stay:'Call Grandma in the morning. Stay in New York for class.',
+        listen:'Make tea and call home again when the park gets quiet.',
+      }[week.call]}));
+    }
     const history = TASKS.filter(t => t.day && t.day <= day && isDone(t));
     if (history.length) body.append(el('details', { className: 'story-history' }, [
       el('summary', { text: `Completed · ${history.length}` }),
@@ -187,6 +210,12 @@ export function openPhone(apps: PhoneApps) {
       ]));
     }
     body.append(grid);
+    if(save.birthdayPhoto){
+      const {object,place}=save.birthdayPhoto;
+      const photo=birthday(objects.indexOf(object));
+      photo.style.width='100%';
+      body.append(el('h4',{text:'抓周 · My first birthday'}),photo,el('p',{text:object+' · Kept in my '+place}));
+    }
     page('Polaroids', body);
   };
 

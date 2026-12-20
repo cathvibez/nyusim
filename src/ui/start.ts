@@ -5,6 +5,7 @@ const params = new URLSearchParams(location.search);
 const opening = document.getElementById('opening')!;
 
 function shouldPlay() {
+  if (/^(?:[2-9]|10)$/.test(params.get('week')??'')) return false;
   if (params.has('intro')) return true;
   if (['free', 'view', 'dayretry', 'story'].some(key => params.has(key))) return false;
   try { return localStorage.getItem(seenKey) !== '1'; }
@@ -76,7 +77,16 @@ function landed() {
   catch { return false; }
 }
 
-if (params.has('jfk')) land();
+async function previewNight() {
+  const {firstNight}=await import('./firstNight');
+  await firstNight();
+  const {morningWindow}=await import('./morning');
+  await morningWindow(async()=>{},()=>{});
+  location.reload();
+}
+
+if(params.has('night')) void previewNight();
+else if (params.has('jfk')) land();
 else if (shouldPlay()) {
   if (!params.has('intro') && landed()) land();
   else playOpening();

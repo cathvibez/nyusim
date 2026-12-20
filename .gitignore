@@ -7,3 +7,4 @@ data/raw
 .vercel
 .venv/
 .claude/worktrees/
+/qa-results/

@@ -26,6 +26,8 @@ export interface DaySnapshot {
 }
 
 export interface SaveData {
+  week?: import('../content/orientation').WeekRecord;
+  birthdayPhoto?: import('../flight/birthday').Memory;
   money: number;
   /** Current in-game day (starts at Day 1). */
   day?: number;
@@ -63,7 +65,7 @@ export interface SaveData {
   /** One bounded, player-framed JPEG. Older albums keep the illustrated postcard. */
   brooklynPhoto?: { day: number; minute: number; jpeg: string };
   /** Phone contacts: saved numbers, their texts, offers and one-off hints. */
-  contacts?: { saved: Record<string, number>; texts: { from: 'tourist' | 'frosh' | 'halal' | 'guard'; text: string; at: number; read?: boolean }[]; offered: Record<string, number>; hinted: Record<string, boolean> };
+  contacts?: { saved: Record<string, number>; texts: { from: 'tourist' | 'frosh' | 'halal' | 'guard' | 'june'; text: string; at: number; read?: boolean }[]; offered: Record<string, number>; hinted: Record<string, boolean> };
   settings: Settings;
   /** Where the player was standing and what time it was, so a reload resumes in place. */
   spot?: { x: number; y: number; clock: number };
@@ -92,8 +94,10 @@ export const DEFAULT_SETTINGS: Settings = { view: 'classic', textSpeed: 'normal'
 const phonePreview = location.pathname.endsWith('/phone.html');
 const practice = import.meta.env.DEV && location.pathname.endsWith('/playtest.html');
 const storyPreview = import.meta.env.DEV && new URLSearchParams(location.search).has('story');
-const KEY = storyPreview ? 'nyusim.storyPreview' : practice ? 'nyusim.practice' : 'nyusim.save.v1';
-const storage = () => practice || storyPreview ? sessionStorage : localStorage;
+const weekParam=new URLSearchParams(location.search).get('week');
+const weekPreview=/^(?:[2-9]|10)$/.test(weekParam??'') ? Number(weekParam) : 0;
+const KEY = weekPreview ? 'nyusim.weekPreview.'+weekPreview : storyPreview ? 'nyusim.storyPreview' : practice ? 'nyusim.practice' : 'nyusim.save.v1';
+const storage = () => practice || storyPreview || weekPreview ? sessionStorage : localStorage;
 
 const fresh = (): SaveData => ({
   money: 40,
@@ -157,6 +161,19 @@ function load(): SaveData {
   } catch {
     /* ignore corrupted saves */
   }
+  if(weekPreview) {
+    const s=fresh();
+    s.day=weekPreview;s.money=20040;s.seenIntro=true;s.calendarTimes=true;
+    s.flags={story:true,todoIntro:true,phoneSeen:true,firstClass:true,nyuId:true,goddardCheckin:true,parkUnlocked:true,arrivedBrooklyn:true,jfkTransfer:true};
+    s.albert.schedule=['expos'];s.halalOrders=1;
+    s.photos={dumbo:Date.now()};s.subway={unlocked:true};
+    s.contacts={saved:{june:1},texts:[],offered:{},hinted:{june_rehearsal:true}};
+    s.birthdayPhoto={object:'Camera',place:'wallet'};
+    s.week={choices:{}};
+    for(let day=2;day<weekPreview;day++)s.week.choices[day]=day===3?1:0;
+    if(weekPreview>4)s.week.tune=[0,2,4,3];
+    return s;
+  }
   const params = new URLSearchParams(location.search);
   const story = !practice && !params.has('free') && !params.has('view') && params.get('dayretry') !== '0';
   return { ...fresh(), calendarTimes: true, flags: story ? { story: true, todoIntro: true } : {} };
@@ -166,13 +183,19 @@ export const save: SaveData = load();
 
 let resetting = false;
 
-export function persist() {
+// Position checkpoints use the same storage target without refreshing the HUD.
+export function writeCheckpoint() {
   if (resetting) return;
   try {
     if (!phonePreview) storage().setItem(KEY, JSON.stringify(save));
   } catch {
     /* storage may be unavailable (private mode) */
   }
+}
+
+export function persist() {
+  if (resetting) return;
+  writeCheckpoint();
   emit('state');
 }
 

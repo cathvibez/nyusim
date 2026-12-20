@@ -20,7 +20,8 @@
 .airport-sign strong { font: 900 1.55em system-ui; background: #ffce72; color: #292139; padding: .26em .55em; margin-right: .7em; }
 .airport-sign::before, .airport-sign::after { content: ''; position: absolute; bottom: 100%; height: 10vh; width: .28em; background: #28243c; left: 9%; }
 .airport-sign::after { left: 91%; }
-.belt { top: 61.7%; height: 9.4%; width: 100%; background: repeating-linear-gradient(108deg,#393449 0 3px,#837989 3px 5px,#554f65 5px 32px);  }
+.belt { width:min(144vw,138vh); aspect-ratio:2; top:68%; transform:translate(-50%,-74%); pointer-events:none }
+.jfk:not(.curb) .actions:has(.belt) .pickup { bottom:32%; width:min(92%,90vh) }
 .pickup { bottom: 31%; display: flex; justify-content: space-between; align-items: end; width: min(94%, 92vh); }
 .pickup button { position: relative; width: min(30%, 19vh); padding: 0; border: 0; background: transparent; cursor: pointer; touch-action: manipulation; transition: transform .18s; }
 .pickup button canvas { height: auto; }
@@ -79,18 +80,11 @@
 .jfk .trolley::after { left:auto; right:6%; }
 .jfk .trolley canvas { width:35%; height:auto; animation:pop-in .35s ease-out; }
 @keyframes pop-in { from {transform:translateY(-65%)} 65% {transform:translateY(2%)} 85% {transform:translateY(-9%)} }
-.jfk .actions > .snapshot {
-  top:51%; left:50%; right:auto; transform:translateX(-50%) rotate(-6deg);
-  box-sizing:border-box; border-radius:2px; background:#fff9e3; padding:5px;
-  font-size:clamp(11px,1.6vh,16px); width:max-content; animation:drop-photo .65s ease-out;
-}
-.snapshot::before { display:block; content:''; height:10vh; background:url('/sprites/npc_tourist_mom.png') 30% 0 / auto 135% no-repeat,url('/sprites/npc_tourist_dad.png') 74% 0 / auto 135% no-repeat,#d8a18b; image-rendering:pixelated; }
-@keyframes drop-photo { from { transform:translate(-125%, -60%) rotate(25deg); opacity:0; } }
 @media(max-height:520px) {
   .jfk .actions > .more { top:35%; }
 }
 @media(prefers-reduced-motion:reduce) {
-  .jfk *, .jfk .trolley canvas, .jfk .actions > .snapshot { animation:none; transition:none; }
+  .jfk *, .jfk .trolley canvas { animation:none; transition:none; }
 }
 .jfk .airport-sound {
   position:absolute; top:1.5%; left:2%; border:1px solid #ffefcc;
@@ -98,23 +92,12 @@
   padding:7px 10px; font:600 12px system-ui; cursor:pointer;
 }
 .jfk .carousels {
-  position:absolute; inset:51% 2% auto; display:flex; gap:2%; justify-content:center;
+  position:absolute; inset:auto 1% 30%; display:flex; justify-content:center; gap:1%;
 }
 .jfk .carousels button {
-  position:relative; width:min(31%,38vh); padding:0; height:14vh; min-height:48px;
-  font:800 clamp(18px,4vh,38px) system-ui; color:#ffdf8b;
-  border:4px solid #30263e; border-radius:50%;
-  background:radial-gradient(ellipse closest-side,#30263e 58%,#9f909c 60% 63%,transparent 64%),
-    repeating-conic-gradient(#554f65 0 6deg,#30263e 6deg 8deg);
-  box-shadow:0 5px #eadfcc,0 12px #625772,0 16px #392d49,0 21px #30263e44;
-  cursor:pointer;
+  width:min(32%,44vh); aspect-ratio:2; border:0; padding:0; background:transparent; cursor:pointer;
 }
-.jfk .carousels canvas {
-  position:absolute; top:-32%; left:1%; width:24%; height:auto; animation:circulate 5s ease-in-out infinite alternate;
-}
-@keyframes circulate { to { left:75%; } }
-.jfk .carousels button:nth-child(2) canvas { animation-delay:-3s; }
-.jfk .carousels button:nth-child(3) canvas { animation-delay:-1.5s; }
+.jfk .carousels button:hover canvas {filter:brightness(1.1)}
 .jfk .trolley::before { box-shadow:none; }
 .jfk .trolley { border-radius:0 0 6px 6px; background:linear-gradient(transparent 62%,#67547655 62% 66%,transparent 66% 79%,#67547655 79% 83%,transparent 83%); }
 .jfk .trolley canvas { max-height:14vh; object-fit:contain; object-position:bottom; }
@@ -122,6 +105,54 @@
   .jfk .actions > .advance { top:auto; bottom:3%; }
   .jfk .airport-sign { top:8%; }
 }
-@media(prefers-reduced-motion:reduce) {
-  .jfk .carousels canvas { animation:none; }
+
+.jfk .concourse { position:absolute;inset:0;image-rendering:pixelated }
+.jfk .kiosks { position:absolute;top:29%;left:4%;right:4%;display:flex;justify-content:space-around }
+.jfk .kiosks button { position:relative; width:min(30%,32vh);height:16vh;padding:0; display:flex;justify-content:center;align-items:start;background:linear-gradient(#443650 24%,#30263e 24% 28%,#bd8374 28% 63%,#ffe1ac 63% 69%,#30263e 69% 73%,#a45d54 73%); color:#fff5d9; font:800 min(3vw,2.4vh)/3.4vh system-ui;border:3px solid #30263e; box-shadow:0 5px #40324b;cursor:pointer }
+.jfk .kiosks button::after {content:'';position:absolute;inset:73% 4% 4%;background:repeating-linear-gradient(90deg,#db9173 0 12%,#994f51 12% 14%)}
+.jfk .kiosks button::before {content:'';position:absolute;bottom:100%;width:105%;height:13%;background:repeating-linear-gradient(90deg,#ee7964 0 10%,#ffe4ad 10% 20%);border:3px solid #30263e}
+.jfk .kiosks .shop::before {background:#9266ad}
+.jfk .kiosks .service::before {background:#639998}
+.jfk .kiosks img {position:absolute;height:38%;bottom:36%}
+.jfk .service img {height:63%;bottom:2%;left:17%;clip-path:inset(0 0 53% 0)}
+.jfk .shop i {position:absolute;bottom:38%;width:78%;height:26%;background:repeating-linear-gradient(90deg,#443650 0 7%,#ffd57e 7% 12%,#e58e98 12% 18%,#794872 18% 28%);border-bottom:3px solid #30263e}
+.jfk .found .service i,.jfk .holding .service i {position:absolute;right:3%;bottom:38%;width:38%;height:22%;border-radius:45%;background:#342d41;box-shadow:-1.5em 0 #342d41;transform:scale(.76)}
+.jfk .found .service i::after,.jfk .holding .service i::after {content:'';position:absolute;right:100%;top:27%;height:46%;width:120%;background:#342d41}
+.jfk .traveler,.jfk .student {position:absolute; height:min(20vh,33vw); aspect-ratio:1; transform:translate(-50%,-100%); background:url('/sprites/player_walk_2x.png') 0 0/800% 400%; pointer-events:none;transition:left .32s,top .32s}
+.jfk .student {top:90%;left:79%;background:none;border:0;padding:0;cursor:pointer;pointer-events:auto}
+.jfk .student img {height:92%}
+.jfk .student i,.jfk .holding .traveler::after {content:'';position:absolute;width:25%;height:29%;left:21%;top:39%;background:url('/sprites/item_iced_coffee.png') center/contain no-repeat}
+.jfk .student i:last-child,.jfk .holding .traveler::after {left:54%}
+.jfk .holding .student i:last-child {display:none}
+.jfk .student span {position:absolute;left:50%;transform:translateX(-50%);bottom:98%;background:#6d3988;color:white;padding:.22em .65em;border:2px solid #30263e;border-radius:14px;font:700 clamp(11px,1.8vh,16px) system-ui;white-space:nowrap}
+.jfk .responses {position:absolute;bottom:3%;left:0;right:0;display:flex;gap:.6em;justify-content:center}
+.jfk .responses button {background:#ffda85;color:#30263e;font:inherit;border:2px solid;border-radius:18px;box-shadow:0 3px #30263e;cursor:pointer;padding:.5em .85em}
+.jfk .responses button+button {background:#fff6df}
+.jfk .actions > .to-hall {top:25%;left:4%;right:auto;font-size:.85em}
+.jfk .actions > .pack-now {top:32%;left:50%;right:auto;transform:translateX(-50%);white-space:nowrap}
+.jfk .extras {position:absolute;display:flex;align-items:end;left:3%;bottom:2%;height:9%;width:min(36vw,40vh)}
+.jfk .extras canvas {width:25%;height:auto;max-height:100%;object-fit:contain;object-position:bottom}
+.jfk .actions:has(.extras) .trolley {bottom:11%;background:none;border:none;box-shadow:none}
+.jfk .actions:has(.extras) .trolley::before,.jfk .actions:has(.extras) .trolley::after {display:none}
+@media(prefers-reduced-motion:reduce){.jfk .traveler{transition:none}}
+.jfk:not(.curb) .actions:has(.concourse) + .arrival-note {left:5%;transform:none;width:min(51%,26em);bottom:10%}
+.jfk .student {top:92%}
+.jfk .student::before {content:'';position:absolute;width:10%;height:16%;background:repeating-linear-gradient(#fff8df 0 3px,#b09d95 3px 4px);border:1px solid #30263e;top:51%;left:14%;transform:rotate(-15deg)}
+.jfk .found .student::before {display:none}
+.jfk .holding .service i {outline:2px solid #ffd06b}
+@media(max-aspect-ratio:1/1) {
+  .jfk .kiosks button {height:13vh;top:3vh;font-size:2.8vw}
+  .jfk .carousels {bottom:34%}
+  .jfk .student {top:83%}
+  .jfk .responses button {font-size:clamp(12px,3.6vw,16px)}
+  .jfk:not(.curb) .actions:has(.concourse) + .arrival-note {left:2%;bottom:12%;font-size:clamp(12px,3.5vw,16px)}
 }
+@media(max-aspect-ratio:3/4) {
+  .jfk .carousels {inset:50% 0 auto;justify-content:space-between;pointer-events:none}
+  .jfk .carousels button {width:48%;pointer-events:auto}
+  .jfk .carousels button:nth-child(2) {position:absolute;top:62%;width:58%;left:21%}
+  .jfk .student {left:85%;top:88%}
+  .jfk .traveler {margin-top:4vh}
+}
+.jfk:not(.curb) .actions:has(.belt) .pickup {bottom:31%;width:min(96%,96vh)}
+.jfk:not(.curb) .pickup button {max-width:27vh}

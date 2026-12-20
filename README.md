@@ -2,11 +2,11 @@
 
 [Play the published game](https://cathvibez.github.io/nyusim/) · [Run locally](#run-locally) · [Art gallery](docs/concepts/README.md) · [Documentation](docs/README.md)
 
-The [29-second opening flight](https://nyusim.vercel.app/?intro) plays once per browser on the homepage. Tap the picture for sound. The flight cannot be skipped. Reloading during playback restarts it from the beginning. On a fresh save, watch touchdown, reply to your family, then walk or tap through JFK to carousel 04. Collect the three bags with red ribbons and pick up the photograph before getting in the car. Reloading in the same tab keeps your completed airport steps. Open `./?jfk` to try the arrival directly. Open `./?intro` to replay it before continuing your save. [Watch the standalone flight](flight.html) to replay it on its own.
+The [29-second opening flight](https://nyusim.vercel.app/?intro) plays once per browser on the homepage. Tap the picture for sound. The flight cannot be skipped. Reloading during playback restarts it from the beginning. On a fresh save, watch touchdown, reply to your family, then walk or tap through JFK to carousel 04. Collect the three bags with red ribbons, then balance seven pieces on the trolley. You can meet June by baggage service, ask her to carry the shopping bag or hire a porter. Playtest the [baggage hall](./?jfk=claim) or [trolley puzzle](./?jfk=trolley) separately without changing your save. Reloading in the same tab keeps your completed airport steps. Play [driver pickup through Washington Square](./?jfk=driver) or [the first night at Goddard](./?night) without changing your park save. Open `./?jfk` to try the arrival directly. Open `./?intro` to replay it before continuing your save. [Watch the standalone flight](flight.html) to replay it on its own.
 
 New students start in Classic. Follow the gold star or Phone → To-do through move-in, sleep at Goddard, then attend your first class at Silver to discover the Brooklyn photo trip. See the [playtest route](docs/world-progression.md). Existing saves keep free roam.
 
-It's orientation week. You're standing by the Washington Square Park fountain with $40 in your pocket. Run to class, work a lunch shift at Sami's cart, or risk five bucks against Teddy at the chess tables.
+It's orientation week. Free roam starts with $40 by the Washington Square Park fountain. In a new story, Dad sends an additional $20,000 on the drive from JFK. Run to class, work a lunch shift at Sami's cart, or risk five bucks against Teddy at the chess tables.
 
 ![The playable 2.5D view from the fountain toward Washington Square Arch](docs/concepts/game-2.5d.jpg)
 
@@ -72,7 +72,10 @@ For a quick lighting study, open [the fountain playground](compare.html) at `./c
 | `npm run typecheck` | Check TypeScript without generating files |
 | `npm run build` | Type-check and build the static site into `dist/` |
 | `npm run preview` | Serve the last production build locally |
-| `npm test` | Build and run the [browser tests](scripts/views.test.mjs) in an isolated profile |
+| `npm run qa` or `npm test` | Build, check game rules and run isolated browser tests. See [QA coverage and reports](docs/qa.md). |
+| `npm run qa:perf` | Measure startup, walking FPS, frame gaps, view and station transitions, and JS heap growth |
+| `npm run qa:visual` | Build and compare desktop and touch screenshots of the map, phone and trolley |
+| `npm run test:rules` | Check the MetroCard and Redo Day without launching a browser |
 
 The tests use Playwright's Chromium or an installed copy of Google Chrome. If neither is installed, run `npx playwright install chromium` once. The suite serves the build under `/nyusim/` and checks switching views, a station visit, touch input, loading recovery, WebGL recovery and the fountain playground.
 

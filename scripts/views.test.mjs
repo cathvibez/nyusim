@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
+import { compareScene } from './visual.mjs';
+import { measurePark } from './performance.mjs';
+import { screenshotName } from './qa-image.mjs';
 
 // Exercise the production bundle at the GitHub Pages path. Each page uses
 // its own browser context so the tests never read or update a player's save.
 let server, browser, url;
 before(async () => {
-  server = await preview({ base: '/nyusim/', preview: { host: '127.0.0.1', port: 0, open: false } });
+  server = await preview({ base: '/nyusim/', build: { outDir: process.env.QA_BUILD_DIR ?? 'dist' }, preview: { host: '127.0.0.1', port: 0, open: false } });
   url = server.resolvedUrls.local[0];
   const channel = existsSync(chromium.executablePath()) ? undefined : 'chrome';
   browser = await chromium.launch({ channel });
@@ -27,6 +31,13 @@ async function newPage(t, options = {}, playOpening = false) {
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
   t.after(async () => {
+    if (process.env.QA_SCREENSHOTS && (!t.passed || errors.length) && !page.isClosed()) {
+      const file = screenshotName(t.name);
+      const path = join(process.env.QA_SCREENSHOTS, file);
+      // Keep the exact frame compared by visual tests.
+      if (!existsSync(path)) await page.screenshot({ path, timeout: 3000 })
+        .catch(error => t.diagnostic('Screenshot unavailable: ' + error.message));
+    }
     await page.close();
     assert.deepEqual(errors, []);
   });
@@ -40,8 +51,10 @@ async function ready(page, view) {
     window.__game.scene.keys.world.views.active.renderer.info.render.frame > 0);
 }
 
-async function enter(page) {
-  await page.getByRole('button', { name: /Walk into the park/ }).click();
+async function enter(page, touch = false) {
+  const start = page.getByRole('button', { name: /Walk into the park/ });
+  if (touch) await start.tap();
+  else await start.click();
   await page.locator('.modal-backdrop.intro').waitFor({ state: 'detached' });
 }
 
@@ -684,6 +697,8 @@ test('the planner leads from the ID desk through enrollment and sunrise to the B
   await action();
   await page.locator('.dlg-choice').filter({ hasText: 'Sleep' }).tap();
   await tap('Sleep until 8 AM · Day 2');
+  await chooseMemory(page,'Camera','In my wallet');
+  await page.waitForFunction(()=>window.__game.scene.keys.world.saveData.birthdayPhoto?.object==='Camera');
   // The dorm looks west across the Square, then hands back the normal north-facing camera.
   await page.waitForFunction(() => {
     const view = window.__game.scene.keys.world.views.active;
@@ -823,7 +838,13 @@ test('speaker cards stay consistent across conversations and mini-games on touch
   await page.locator('button.hud-prompt').filter({ hasText: 'Sami' }).tap();
   const portrait = page.locator('.dlg-stage img');
   await portrait.waitFor();
-  assert.ok(await portrait.evaluate(img => img.naturalWidth > 0 && img.height >= innerHeight * .29));
+  // The stage reserves space before the PNG loads, so visibility alone can race the image request.
+  const { width, height, viewport } = await portrait.evaluate(async img => {
+    await img.decode();
+    return { width: img.naturalWidth, height: img.height, viewport: innerHeight };
+  });
+  assert.ok(width > 0, 'Sami’s portrait must have a nonzero natural width');
+  assert.ok(height >= viewport * .29, `Portrait height ${height}px is below 29% of ${viewport}px`);
   const speaker = page.locator('.speech-card:visible');
   const check = async name => {
     await speaker.locator('.dlg-name').filter({ hasText: name }).waitFor();
@@ -910,6 +931,26 @@ test('park soundtrack rotates, responds to phone credits and remembers mute', as
   await playing('george-street-shuffle');
 });
 
+async function rideToPark(page) {
+  const press=name=>page.getByRole('button',{name}).click();
+  await press(/Push trolley through/);
+  await press('Driver for LIN');
+  await press(/Can we stop for coffee/);
+  await press(/Get in the rear/);
+  await press('Yes, please.');
+  if (!await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)) await press('Skip drive');
+  await press(/New message/);
+  await press(/Thank you, Dad/);
+  await press('Back to the window');
+  if (!await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)) await press('Skip drive');
+  await press(/Find the ID desk/);
+}
+
+async function chooseMemory(page,object,place) {
+  const press=name=>page.getByRole('button',{name,exact:true}).click();
+  for(const label of ['Untie the red ribbon','Turn off the lamp','Pick up the photograph','Turn it over','Look around','Book',object,'Reach for it','Wake up',place]) await press(label);
+}
+
 test('homepage plays the flight once and hands off to the first day', async t => {
   const page = await newPage(t, {}, true);
   await page.clock.install();
@@ -956,8 +997,13 @@ test('homepage plays the flight once and hands off to the first day', async t =>
   await tap(/Next bags/);
   await tap(/Pink suitcase/);
   assert.equal(await page.locator('.trolley canvas').count(), 3);
-  await tap(/Pick up the photograph/);
-  await page.getByRole('button', { name: 'Ride to Washington Square' }).click();
+  await tap(/Pack trolley/);
+  for(const col of [5,1,1,3]) await page.getByRole('button',{name:'Column '+col}).press('Enter');
+  await tap('Hang handbag');
+  for(const col of [5,1]) await page.getByRole('button',{name:'Column '+col}).press('Enter');
+  await tap(/Push trolley/);
+  await page.clock.fastForward(1900);
+  await rideToPark(page);
   await page.clock.fastForward(800);
   await page.locator('#opening').waitFor({ state: 'detached' });
   assert.equal(await page.evaluate(() => localStorage.getItem('nyusim.flightSeen.v1')), '1');
@@ -1022,8 +1068,10 @@ test('JFK preview supports touch and preserves an existing day', async t => {
   await page.getByText(/Definitely not mine/).waitFor();
   await tap(/Next bags/);
   await tap(/Pink suitcase/);
-  await tap(/Pick up the photograph/);
-  await page.getByRole('button', { name: 'Ride to Washington Square' }).tap();
+  await tap(/Pack trolley/);
+  await tap('Hire a porter');
+  await tap(/Pay \$10/);
+  await rideToPark(page);
   await ready(page, 'classic');
   assert.equal(page.url(), url);
   assert.deepEqual(await page.evaluate(() => {
@@ -1111,3 +1159,125 @@ test('phone workshop shares one shell across home, contacts and JFK without touc
   await family.getByText(/Honey, have you landed/).waitFor();
   assert.equal(await page.evaluate(()=>localStorage.getItem('nyusim.save.v1')),null);
 });
+
+test('baggage hall lets you leave, meet June and get help without changing your save', async t => {
+  const page=await newPage(t,{viewport:{width:390,height:844},hasTouch:true,reducedMotion:'reduce'});
+  await page.goto(url+'?jfk=claim');
+  const tap=name=>page.getByRole('button',{name}).tap();
+  await tap('Carousel 04');
+  await tap(/Silver suitcase/);
+  await tap(/‹ Hall/);
+  await tap(/NYU student/);
+  await tap('Keep walking');
+  await tap(/NYU student/);
+  for(const name of ['Take a coffee','There it is','You go to NYU','Exchange numbers','Carousel 04']) await tap(name);
+  assert.equal(await page.locator('.trolley canvas').count(),1);
+  for(const name of ['Cream trunk','Next bags','Next bags','Pink suitcase','Reply','Pack trolley','Ask the student']) await tap(name);
+  await page.getByText(/My turn to hold/).waitFor();
+  await tap('Hand her the bag');
+  await tap('Hire a porter');
+  await tap('Keep packing');
+  assert.equal(await page.locator('.floor button').count(),6);
+  for(const col of [5,1,1,3]) await page.getByRole('button',{name:'Column '+col}).tap({position:{x:18,y:16}});
+  await tap('Hang handbag');
+  await page.getByRole('button',{name:'Column 1'}).tap({position:{x:18,y:16}});
+  await tap('Push trolley');
+  await page.getByRole('button',{name:/Push trolley through/}).waitFor();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('nyusim.save.v1')),null);
+});
+
+test('trolley drops only the loose case and allows a second push', async t => {
+  const page=await newPage(t,{viewport:{width:844,height:390}});
+  await page.goto(url+'?jfk=trolley');
+  const button=name=>page.getByRole('button',{name});
+  const place=col=>button('Column '+col).press('Enter');
+  await button('Fragile gift').dragTo(button('Column 1'));
+  await place(1);
+  await place(3);
+  await place(3);
+  await place(5);
+  await button('Hang handbag').click();
+  await button('Ask the student').click();
+  await button('Hand her the bag').click();
+  await button('Push trolley').click();
+  await page.getByText(/Silver suitcase slipped/).waitFor();
+  assert.equal(await page.locator('.floor button').count(),1);
+  await button('Fragile gift').click();
+  await button('Take off').click();
+  await place(1);
+  await place(3);
+  await button('Push trolley').click();
+  await button(/Push trolley through/).waitFor();
+});
+
+test('confirmed porter and June carry into the park exactly once', async t => {
+  const page=await newPage(t,{reducedMotion:'reduce'},true);
+  await page.addInitScript(()=>{
+    if(!localStorage.getItem('nyusim.flightSeen.v1')) {
+      localStorage.setItem('nyusim.flightSeen.v1','landed');
+      sessionStorage.setItem('nyusim.jfk.v1',JSON.stringify({phase:'packing',bags:[0,2,4],replied:true}));
+    }
+  });
+  await page.goto(url);
+  const click=name=>page.getByRole('button',{name}).click();
+  await click('Ask the student');
+  await click('Hand her the bag');
+  await click('Hire a porter');
+  await page.getByText(/Wallet \$40.00 → \$30.00/).waitFor();
+  await click(/Pay \$10/);
+  await rideToPark(page);
+  await ready(page,'classic');
+  await page.reload();
+  await ready(page,'classic');
+  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('nyusim.save.v1')));
+  assert.equal(saved.money,20030);
+  assert.equal(saved.dayStart.money,20030);
+  assert.ok('june' in saved.contacts.saved);
+});
+
+test('first-night preview allows changing direction and leaves the real save alone', async t=>{
+  const page=await newPage(t,{viewport:{width:390,height:844},hasTouch:true,reducedMotion:'reduce'});
+  await page.goto(url+'?night');
+  await chooseMemory(page,'Abacus','In my suitcase');
+  await page.getByRole('button',{name:'Lift shade'}).waitFor();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('nyusim.save.v1')),null);
+});
+
+for (const [device, width, height] of [['desktop', 1280, 720], ['touch', 390, 844]]) {
+  for (const scene of ['map', 'phone', 'trolley']) {
+    test(`Visual ${scene} ${device}`, async t => {
+      const touch = device === 'touch';
+      const page = await newPage(t, {
+        viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1,
+        locale: 'en-US', reducedMotion: 'reduce',
+      });
+      if (scene === 'map') {
+        await page.goto(url + '?free');
+        await ready(page, 'classic');
+        await enter(page, touch);
+        if (touch) await page.locator('.map-btn').tap();
+        else await page.keyboard.press('m');
+        await page.locator('.world-map.in .wm-pin').first().waitFor();
+        // A touch browser can retain a synthetic hover when the map opens.
+        // Even with the pointer over Kimmel, the map should match its resting state.
+        if (touch) await page.locator('.wm-pin[aria-label="Kimmel"]').hover();
+      } else if (scene === 'phone') {
+        await page.goto(url + 'phone.html?screen=home');
+        await page.locator('.phone-card .app').first().waitFor();
+      } else {
+        await page.goto(url + '?jfk=trolley');
+        await page.getByRole('button', { name: 'Fragile gift' }).waitFor();
+      }
+      await compareScene(page, t.name);
+    });
+  }
+}
+
+for (const [profile, width, height] of [['desktop', 1280, 720], ['touch', 390, 844]]) {
+  test('Performance park ' + profile, async t => {
+    const page = await newPage(t, {
+      viewport: { width, height }, hasTouch: profile === 'touch', isMobile: profile === 'touch',
+    });
+    await measurePark(page, url, ready, enter, profile);
+  });
+}

@@ -1,0 +1,63 @@
+.first-night {position:fixed;inset:0;z-index:12000;isolation:isolate;overflow:hidden;color:#382b43;background:radial-gradient(ellipse at 76% 46%,#ffcd86,transparent 37%),linear-gradient(#53486a,#b08188 58%,#583d53 58% 60%,#895952 60%);font:600 clamp(14px,2.2vh,20px)/1.4 system-ui;text-align:center}
+.first-night button {font:inherit;color:inherit;cursor:pointer;background:none;border:none;padding:0}
+.first-night button:focus-visible {outline:3px solid #fff7ac;outline-offset:3px}
+.first-night canvas {display:block;width:100%;height:auto;image-rendering:pixelated}
+.memory-stage {position:absolute;inset:0 0 27%;isolation:isolate}
+.memory-line,.memory-actions {position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:94%}
+.memory-line {bottom:14%;padding:.75em 1.4em 1em;background:#fff4d8;border:3px solid #382b43;border-radius:20px;box-shadow:0 4px #382b43,inset 0 -5px #ecc5a3}
+.memory-line b {display:block;color:#773875}
+.memory-actions {bottom:4%;display:flex;gap:1em}
+.memory-actions button {background:#ffda86;border:2px solid #382b43;border-radius:2em;padding:.6em 1.2em;box-shadow:0 4px #382b43}
+.memory-stage .shade-window {position:absolute;width:min(39vw,44vh);height:64%;left:9%;top:8%;border:solid .6em #372d46;box-shadow:inset 0 0 0 .45em #eed3ae,0 .7em #422f49;background:linear-gradient(90deg,transparent 48%,#493553 48% 52%,transparent 52%),linear-gradient(#292249,#715993 55%,#3b345f 55%);overflow:hidden}
+.shade-window i {position:absolute;inset:65% 5% 6%;background:repeating-linear-gradient(#362f54 0 9px,transparent 9px 14px),repeating-linear-gradient(90deg,#362f54 0 10px,#ffd58d 10px 15px)}
+.memory-stage .schedule,.violet-id {position:absolute;right:22%;top:14%;background:repeating-linear-gradient(#ffedc4 0 1.5em,#c6a98e 1.5em 1.6em);font:700 min(1.8vw,2vh)/1.6 monospace;transform:rotate(4deg);padding:.55em;box-shadow:3px 4px #4f324f55;height:8em}
+.memory-stage .violet-id {top:21%;right:10%;background:linear-gradient(#713897 40%,#ffe4c8 40%);color:white;height:5em;transform:rotate(-7deg)}
+.violet-id::before{content:'';position:absolute;bottom:100%;height:25vh;left:40%;width:.65em;background:#4c236d}
+.dorm-bed {position:absolute;bottom:2%;left:-3%;width:74%;height:34%;background:repeating-linear-gradient(103deg,#85779b 0 7%,#9688ac 7% 14%);border:5px solid;border-radius:14px;box-shadow:inset 0 -6vh #615474,0 3vh #523448}
+.dorm-bed i {position:absolute;left:10%;bottom:71%;width:44%;height:50%;background:#ffdfba;border:4px solid;border-radius:20%;box-shadow:inset 0 -1em #d7a799;transform:rotate(4deg)}
+.desk-light {position:absolute;right:12%;bottom:24%;height:29%;width:2%;background:#75435a;box-shadow:0 0 40px #ffc56b}
+.desk-light::before {content:'';position:absolute;width:min(19vw,22vh);height:62%;top:-20%;left:50%;transform:translateX(-50%);background:linear-gradient(#ffd56f,#fff2bd);clip-path:polygon(19% 0,81% 0,100% 100%,0 100%)}
+.desk-light::after {content:'';position:absolute;bottom:-3vh;right:-13vw;width:41vw;height:4vh;background:#8d4e43;border:4px solid #432b42}
+.first-night .memory-trunk {position:absolute;width:min(52vw,52vh);left:52%;bottom:-3%;transform:translateX(-50%);filter:drop-shadow(0 .65em #37243b66)}
+.first-night:not(.unpacked) .memory-trunk {animation:glow 1.8s alternate infinite}
+.unpacked .memory-trunk canvas {clip-path:inset(14% 0 0)}
+.first-night .bed-bear {position:absolute;width:min(15vh,19vw);left:12%;bottom:24%;animation:appear .5s}
+.first-night.dream {background:radial-gradient(ellipse at center,#d95548,#96263e 65%,#461e3c);animation:appear 1s}
+.first-night.dream::before {content:'';position:absolute;inset:3%;border:4px double #efb76c;pointer-events:none}
+.memory-stage .pocket {position:absolute;left:50%;top:16%;width:min(70vw,58vh);transform:translateX(-50%)}
+.first-night .old-print,.inscription,.family-print {position:absolute;left:50%;top:53%;transform:translate(-50%,-50%) rotate(-4deg);background:#fff2ce;box-shadow:0 1em 1em #37163366;padding:min(2vw,2vh);width:min(84vw,91vh);animation:appear .6s}
+.first-night .old-print,.inscription {font:italic 600 clamp(16px,3vh,28px)/2 Georgia,serif;white-space:pre-line;padding:2em 1em}
+.first-night .old-print {top:70%;width:min(52vw,41vh);transform:translate(-50%,-50%) rotate(9deg);animation:flutter 1.2s}
+.family-print {padding-bottom:min(6vw,6vh)}
+.dream:not(.picked) .family-print {clip-path:inset(0 0 21% 0)}
+.crawling .family-print {top:0;transform:translateX(-50%);width:min(100vw,100vh);clip-path:inset(0 0 47% 0)!important;padding:0}
+.red-cloth {position:absolute;left:50%;top:39%;transform:translateX(-50%);width:min(94vw,88vh);display:flex;justify-content:center;flex-wrap:wrap;gap:min(2.5vw,2vh) 3%;background:#b43442;border-block:6px double #edb85d;padding:2vh 0 4vh}
+.red-cloth .birthday-object {width:21%;max-width:16vh;filter:drop-shadow(0 5px #671f3677)}
+.red-cloth .birthday-object:hover,.red-cloth [aria-pressed=true]{filter:drop-shadow(0 0 9px #ffdf73);transform:translateY(-5%)}
+.little-hand {position:absolute;left:50%;top:90%;transform:translateX(-50%);background:#ffd09e;border:3px solid;border-radius:46%;height:min(7vh,10vw);aspect-ratio:1.25;transition:left .52s,top .52s;pointer-events:none;z-index:1;box-shadow:inset 0 -6px #da8662,0 1.1em #e3a57a}
+.little-hand::before {content:'';position:absolute;left:12%;top:-25%;width:19%;height:50%;background:#ffd09e;border-radius:1em;box-shadow:.65em -.2em #ffd09e,1.3em 0 #ffd09e}
+.first-night.daylight {background:linear-gradient(115deg,#fff4ca,#edae86 64%,#c78778);animation:appear .75s}
+.daylight .shade-window {background:repeating-linear-gradient(#fff8d6 0 10px,#ffdda8 10px 12px)}
+.daylight .family-print {width:min(70vw,62vh);top:59%;transform:translate(-50%,-50%) rotate(5deg)}
+@keyframes glow {to{filter:drop-shadow(0 0 14px #ffca67)}}
+@keyframes appear {from{opacity:0}}
+@keyframes flutter {from{top:26%;transform:translate(-50%,-50%) rotate(-30deg)}}
+@media(max-height:500px){.first-night{font-size:12px}.memory-line{bottom:16%;padding:.28em .85em}.memory-actions button{padding:.3em .85em}.memory-actions{bottom:3%}.red-cloth .birthday-object{max-width:14vh}}
+.first-night.quiet,.first-night.quiet * {animation:none!important;transition:none!important}
+.memory-stage .memory-trunk {bottom:4%}
+.memory-stage .pocket {top:22%}
+.daylight .pocket {top:35%}
+.daylight .family-print {top:60%;width:min(60vw,45vh)}
+.first-night .little-hand {width:min(6vh,10vw);height:min(5vh,8vw);font-size:min(1.55vh,2.6vw)}
+.crawling .family-print {clip-path:inset(0 0 52% 0)!important}
+@media(max-aspect-ratio:3/4){
+  .crawling .family-print {top:9%;width:110vw}
+  .red-cloth {top:34%;row-gap:6vh;padding:4vh 0}
+  .memory-stage .memory-trunk {bottom:8%}
+  .memory-stage .bed-bear {bottom:25%}
+  .first-night .memory-line {bottom:15%;max-width:90%}
+}
+.memory-flash {position:absolute;inset:0;background:#fff5cd;pointer-events:none;animation:camera-light .68s ease-out both}
+@keyframes camera-light {0%{opacity:.7}100%{opacity:0}}
+.first-night.crawling .memory-stage .family-print {clip-path:inset(0 0 37% 0)!important}
+@media(max-aspect-ratio:3/4){.first-night.crawling .memory-stage .family-print{width:94vw;top:10%}}
