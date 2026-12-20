@@ -22,7 +22,7 @@
 .first-night:not(.unpacked) .memory-trunk {animation:glow 1.8s alternate infinite}
 .unpacked .memory-trunk canvas {clip-path:inset(14% 0 0)}
 .first-night .bed-bear {position:absolute;width:min(15vh,19vw);left:12%;bottom:24%;animation:appear .5s}
-.first-night.dream {background:radial-gradient(ellipse at center,#d95548,#96263e 65%,#461e3c);animation:appear 1s}
+.first-night.dream {background:radial-gradient(ellipse at center,#d95548,#96263e 65%,#461e3c)}
 .first-night.dream::before {content:'';position:absolute;inset:3%;border:4px double #efb76c;pointer-events:none}
 .memory-stage .pocket {position:absolute;left:50%;top:16%;width:min(70vw,58vh);transform:translateX(-50%)}
 .first-night .old-print,.inscription,.family-print {position:absolute;left:50%;top:53%;transform:translate(-50%,-50%) rotate(-4deg);background:#fff2ce;box-shadow:0 1em 1em #37163366;padding:min(2vw,2vh);width:min(84vw,91vh);animation:appear .6s}
@@ -36,7 +36,16 @@
 .red-cloth .birthday-object:hover,.red-cloth [aria-pressed=true]{filter:drop-shadow(0 0 9px #ffdf73);transform:translateY(-5%)}
 .little-hand {position:absolute;left:50%;top:90%;transform:translateX(-50%);background:#ffd09e;border:3px solid;border-radius:46%;height:min(7vh,10vw);aspect-ratio:1.25;transition:left .52s,top .52s;pointer-events:none;z-index:1;box-shadow:inset 0 -6px #da8662,0 1.1em #e3a57a}
 .little-hand::before {content:'';position:absolute;left:12%;top:-25%;width:19%;height:50%;background:#ffd09e;border-radius:1em;box-shadow:.65em -.2em #ffd09e,1.3em 0 #ffd09e}
-.first-night.daylight {background:linear-gradient(115deg,#fff4ca,#edae86 64%,#c78778);animation:appear .75s}
+.first-night.daylight {background:linear-gradient(115deg,#fff4ca,#edae86 64%,#c78778)}
+/* Fade a solid veil away while the room keeps the park covered. */
+.first-night.dream:not(.quiet)::after,
+.first-night.daylight:not(.quiet)::after {
+  content:'';position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:#171327;animation:night-veil 1s ease-out forwards;
+}
+.first-night.daylight:not(.quiet)::after {background:#fff4ca;animation-name:morning-veil;animation-duration:.75s}
+@keyframes night-veil {to{opacity:0}}
+@keyframes morning-veil {to{opacity:0}}
 .daylight .shade-window {background:repeating-linear-gradient(#fff8d6 0 10px,#ffdda8 10px 12px)}
 .daylight .family-print {width:min(70vw,62vh);top:59%;transform:translate(-50%,-50%) rotate(5deg)}
 @keyframes glow {to{filter:drop-shadow(0 0 14px #ffca67)}}

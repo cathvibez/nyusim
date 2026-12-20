@@ -1211,6 +1211,7 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
 }
 .bench-time .modal-card button:hover, .bench-time .modal-card button:focus-visible { background: #ffe4aa; }
 .dorm-night { background: #15132bba; transition-duration: .4s; }
+.dorm-night.first-recap { background: #15132b; opacity: 1; }
 .dorm-night .modal-card { padding: 16px 20px 20px; box-shadow: 0 7px 0 #241b38; }
 .day-stat { display: flex; justify-content: space-between; font: 500 16px var(--font); }
 .day-stat b { font-variant-numeric: tabular-nums; }

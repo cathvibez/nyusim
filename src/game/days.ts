@@ -153,13 +153,14 @@ function endDay(canCancel = false) {
   session.busy = true;
   const release = () => { session.busy = false; ending = false; };
   if (!daysOn() || !unfinishedToday().length) {
-    showRecap(async () => {
+    showRecap(async closeRecap => {
       const reveal = save.flags.story && currentDay() === 1 && !save.flags.parkUnlocked;
       if (reveal && !save.birthdayPhoto) {
-        const {firstNight}=await import('../ui/firstNight');
+        // Keep the recap over the park until the dream can mount synchronously.
+        const {firstNight}=await import('../ui/firstNight').finally(closeRecap);
         save.birthdayPhoto=await firstNight(save.settings.music,save.settings.reduceFlashing);
         persist();
-      }
+      } else closeRecap();
       wakeUp();
       rememberSpot();
       if (reveal) {

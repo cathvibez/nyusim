@@ -991,7 +991,13 @@ async function rideToPark(page) {
 
 async function chooseMemory(page,object,place) {
   const press=name=>page.getByRole('button',{name,exact:true}).click();
-  for(const label of ['Untie the red ribbon','Turn off the lamp','Pick up the photograph','Turn it over','Look around','Book',object,'Reach for it','Wake up',place]) await press(label);
+  for(const label of ['Untie the red ribbon','Turn off the lamp','Pick up the photograph','Turn it over','Look around','Book',object,'Reach for it','Wake up',place]) {
+    await press(label);
+    if (label === 'Turn off the lamp' || label === 'Wake up') {
+      const opacity = await page.locator('.first-night').evaluate(room => getComputedStyle(room).opacity);
+      assert.equal(opacity, '1', label + ' must keep the park covered');
+    }
+  }
 }
 
 test('homepage plays the flight on each visit and resumes the airport checkpoint', async t => {

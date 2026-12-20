@@ -85,9 +85,8 @@ function landed() {
 }
 
 async function previewNight() {
-  const {firstNight}=await import('./firstNight');
+  const [{firstNight}, {morningWindow}] = await Promise.all([import('./firstNight'), import('./morning')]);
   await firstNight();
-  const {morningWindow}=await import('./morning');
   await morningWindow(async()=>{},()=>{});
   location.reload();
 }

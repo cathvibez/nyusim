@@ -22,18 +22,18 @@ export function chooseWait(done: (time?: number) => void) {
   options[0]?.focus();
 }
 
-export function showRecap(sleep: () => void, cancel?: () => void) {
+export function showRecap(sleep: (close: () => void) => void, cancel?: () => void) {
   const day = currentDay();
   const stats = dailyStats();
   const m = modal('day-end dorm-night');
+  if (day === 1 && save.flags.story && !save.flags.parkUnlocked) m.backdrop.classList.add('first-recap');
   const dollars = (cents: number) => `$${formatMoney(cents / 100)}`;
   const row = (label: string, value: string | number) => el('div', { className: 'day-stat' }, [
     el('span', { text: label }), el('b', { text: String(value) }),
   ]);
   const next = el('button', { className: 'primary', text: `Sleep until 8 AM · Day ${day + 1}`, onClick: () => {
     next.disabled = true;
-    m.close();
-    sleep();
+    sleep(m.close);
   } });
   m.card.setAttribute('role', 'dialog');
   m.card.setAttribute('aria-label', 'Daily recap');
