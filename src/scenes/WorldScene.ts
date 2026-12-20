@@ -407,7 +407,7 @@ export class WorldScene extends Phaser.Scene {
    *  Skips the person being walked to, and anyone within 3 m of `except`. people = false: walls and objects only. */
   private pathFree(target?: Npc, people = true, except?: Pt) {
     const solid = !people ? [] : this.npcs
-      .filter((n) => n !== target)
+      .filter((n) => n !== target && n.def.behavior !== 'wander')
       .filter((n) => !except || Math.hypot(n.ch.x - except[0], n.ch.y - except[1]) > 3)
       .map((n) => ({ x: n.ch.x, y: n.ch.y, r: (n.def.behavior === 'tourist' ? 0.75 : 0.45) + PLAYER_RADIUS + 0.1 }));
     return (x: number, y: number) =>
@@ -557,7 +557,7 @@ export class WorldScene extends Phaser.Scene {
 
   private spawnNpcs() {
     for (const def of npcDefs(this.anchors())) {
-      const [x, y] = def.at();
+      const [x, y] = def.behavior === 'wander' ? this.freeSpotNear(def.at()) : def.at();
       const ch = new Character(this, `npc_${def.id}`, def.look, x, y, def.prop ? undefined : def.name, def.art);
       const npc: Npc = { def, ch, home: [x, y], wait: Math.random() * 3, barkCd: 2 + Math.random() * 6, chaseCd: 8 };
       if (def.game) {
@@ -775,6 +775,7 @@ export class WorldScene extends Phaser.Scene {
   private blocked(x: number, y: number) {
     if (collision.hitsCircle(x, y, PLAYER_RADIUS)) return true;
     for (const n of this.npcs) {
+      if (n.def.behavior === 'wander') continue;
       const r = n.def.behavior === 'tourist' ? 0.75 : 0.45;
       if ((n.ch.x - x) ** 2 + (n.ch.y - y) ** 2 < (r + PLAYER_RADIUS) ** 2) {
         // allow moving away from an overlapping NPC

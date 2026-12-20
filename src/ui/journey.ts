@@ -87,7 +87,7 @@ export function journey(host:HTMLElement, story:Journey, checkpoint:()=>void, do
           btn(box,reply,()=>{story.reply=reply;curb();});
         }
       },'driver');
-      person.append(sprite(['npc_local','npc_professor','npc_host'][i]),el('strong',{text:name}));
+      person.append(sprite(['npc_local','npc_driver','npc_swipe'][i]),el('strong',{text:name}));
       person.setAttribute('aria-label','Driver for '+name);
     });
     const family=el('div',{className:'reunion'},[sprite('npc_tourist_mom'),sprite('npc_tourist_dad')]);

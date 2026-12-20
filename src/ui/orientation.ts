@@ -57,7 +57,7 @@ export function openMeeting(done:()=>void){
   scene.oncancel=e=>{e.preventDefault();finish();};
   scene.onkeydown=e=>e.stopPropagation();
   const arch=el('div',{className:'show-arch'},[sprite('landmark_arch_upper_canopy'),sprite('landmark_arch_lower_piers')]);
-  const june=el('div',{className:'cellist'},[sprite('npc_jess'),el('i'),el('em')]);
+  const june=el('div',{className:'cellist'},[sprite('npc_june'),el('i'),el('em')]);
   const group=el('div',{className:'ensemble'},[june]);
   sceneArt.append(sprite('tree_oak','tree-left'),sprite('tree_london_plane','tree-right'));
   const view=el('div',{className:'venue'});

@@ -270,7 +270,7 @@ export async function arrive(root: HTMLElement, leave: () => void) {
         <div class="carousels"></div>
         <div class="traveler"></div>
         <button class="student" aria-label="NYU student with coffees">
-          <span>NYU · ?</span><img src="./sprites/npc_jess.png" alt="">
+          <span>NYU · ?</span><img src="./sprites/npc_june.png" alt="">
           <i></i><i></i>
         </button>
         <div class="responses"></div>

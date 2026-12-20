@@ -67,7 +67,7 @@
 .pack > .ghost {position:fixed;z-index:3;background:none;outline:0;filter:drop-shadow(0 5px #49344d66)}
 .pack .hook i {display:block;margin:auto;width:36%;height:40%;border:solid #413953;border-width:0 .11em .11em;border-radius:0 0 1em 1em;position:relative}
 .pack .hook i::after {content:'';position:absolute;bottom:100%;right:-.11em;height:60%;width:.11em;background:#413953}
-.pack .june {width:calc(2*var(--s));height:calc(3*var(--s));background:url('/sprites/npc_jess.png') center/contain no-repeat;image-rendering:pixelated;position:relative}
+.pack .june {width:calc(2*var(--s));height:calc(3*var(--s));background:url('/sprites/npc_june.png') center/contain no-repeat;image-rendering:pixelated;position:relative}
 .pack .june canvas {position:absolute;bottom:0;left:28%;width:80%;height:auto}
 .pack.rolling.assisted .floor {visibility:visible}
 @media(prefers-reduced-motion:reduce){.pack .rack{transition:none}}

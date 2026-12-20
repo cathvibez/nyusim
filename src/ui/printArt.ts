@@ -8,5 +8,5 @@ export function printArt(photo:NonNullable<PrintStory['photo']>){
   const wide=photo==='wide';
   return el('span',{className:'print-art print-'+photo},wide?
       [image('tree_oak'),...(arch?[image('landmark_arch_upper_canopy'),image('landmark_arch_lower_piers')]:[image('landmark_fountain')])]:
-      [image('npc_jess'),el('i')]);
+      [image('npc_june'),el('i')]);
 }

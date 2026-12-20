@@ -88,7 +88,7 @@ export function openEvening(story:PrintStory,done:()=>void){
       stage.append(el('div',{className:'square-art'},[
         sprite('tree_oak','tree-left'),sprite('tree_london_plane','tree-right'),
         el('div',{className:'venue'},[el('div',{className:'show-arch'},[sprite('landmark_arch_upper_canopy'),sprite('landmark_arch_lower_piers')])]),
-        el('div',{className:'ensemble'},[el('div',{className:'cellist'},[sprite('npc_jess'),el('i'),el('em')])]),
+        el('div',{className:'ensemble'},[el('div',{className:'cellist'},[sprite('npc_june'),el('i'),el('em')])]),
       ]));
     }else if(key==='home'){
       const old=save.birthdayPhoto;

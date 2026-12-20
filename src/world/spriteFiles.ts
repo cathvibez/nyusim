@@ -3,6 +3,7 @@
 
 /** Single-image sprites: key → file (without extension). */
 export const IMAGES = [
+  'npc_priya', 'npc_dev', 'npc_marcus', 'npc_aaliyah',
   'npc_swipe', 'npc_local', 'npc_tourist_mom', 'npc_tourist_dad',
   'npc_jess', 'npc_ivory', 'npc_sami', 'npc_maya', 'npc_brayden', 'npc_piano_guy',
   'npc_teddy', 'npc_vee', 'npc_professor', 'npc_reggie', 'npc_host', 'npc_ari', 'npc_hazel',

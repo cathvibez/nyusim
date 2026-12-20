@@ -728,5 +728,20 @@ export function npcDefs(anchors: {
       barks: ['Welcome to NYU! 💜', 'New student? Come say hi!'],
     },
   );
+  // Background students have no overhead labels or interaction prompts.
+  for (const [id, dx, dy, skin, hair, top] of [
+    ['priya', -12, 14, 0xb77049, 0x402638, 0xb35458],
+    ['dev', 12, 11, 0xa5613e, 0x302d50, 0xd99432],
+    ['marcus', -12, -11, 0x854626, 0xf3c76c, 0x3969ad],
+    ['aaliyah', 9, -15, 0x874628, 0x322239, 0xaa3939],
+  ] as const) {
+    defs.push({
+      id, name: '', behavior: 'wander', speed: 1.1, wanderRadius: 5,
+      at: () => [anchors.fountain[0] + dx, anchors.fountain[1] + dy],
+      speaker: { name: id, color: '#57068c' },
+      art: { kind: 'image', key: 'npc_' + id },
+      look: { skin, hair, top, bottom: 0x302c42 },
+    });
+  }
   return defs;
 }

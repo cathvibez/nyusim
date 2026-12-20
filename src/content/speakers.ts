@@ -1,14 +1,14 @@
 import type { Speaker } from '../ui/dialogue';
 
 export const SPEAKERS = {
-  swipe: { name: 'Swipe Guy', color: '#255943', emoji: '🎫' },
-  local: { name: 'Local', color: '#255943', emoji: '🚇' },
+  swipe: { name: 'Swipe Guy', color: '#255943', emoji: '🎫', portrait: 'sprites/portrait_swipe.png' },
+  local: { name: 'Local', color: '#255943', emoji: '🚇', portrait: 'sprites/portrait_local.png' },
   guard: { name: 'Officer Reggie', color: '#1e2a44', emoji: '🛡️', portrait: 'sprites/portrait_reggie.png' },
   halal: { name: 'Sami (halal cart)', color: '#c0392b', emoji: '🥙', portrait: 'sprites/portrait_sami.png' },
   teddy: { name: 'Teddy "Two Clocks"', color: '#2d6a4f', emoji: '♞', portrait: 'sprites/portrait_teddy.png' },
   vee: { name: 'Miss Vee', color: '#7b2cbf', emoji: '♛', portrait: 'sprites/portrait_vee.png' },
   prof: { name: 'The Professor', color: '#3d405b', emoji: '♚', portrait: 'sprites/portrait_professor.png' },
-  ivory: { name: 'Prof. Ivory', color: '#6a4c93', emoji: '🎓', portrait: 'sprites/portrait_ivory.svg' },
+  ivory: { name: 'Prof. Ivory', color: '#6a4c93', emoji: '🎓', portrait: 'sprites/portrait_ivory.png' },
   piano: { name: 'The Piano Guy', color: '#d4a373', emoji: '🎹', portrait: 'sprites/portrait_piano_guy.png' },
   tiktok: { name: 'Brayden (iced coffee, phone out)', color: '#ff006e', emoji: '📱', portrait: 'sprites/portrait_brayden.png' },
   tourist: { name: 'Tourist Dad', color: '#e76f51', emoji: '📸', portrait: 'sprites/portrait_tourist_dad.png' },

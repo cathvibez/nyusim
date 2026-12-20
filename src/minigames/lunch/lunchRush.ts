@@ -41,8 +41,11 @@ interface Customer {
   diningPending?: boolean;
 }
 
-const NAMES = ['Priya', 'Marcus', 'Jess', 'Leo', 'Aaliyah', 'Tomás', 'Hana', 'Dev', 'Chloe', 'Kwame', 'Sofia', 'Ben'];
-const FACES = ['sprites/portrait_business.png', 'sprites/portrait_grad.png', 'sprites/portrait_skater.png'];
+const customers = [
+  ['Priya', 'priya'], ['Marcus', 'marcus'], ['Jess', 'jess'], ['Luca', 'skater'],
+  ['Aaliyah', 'aaliyah'], ['Sam', 'sam'], ['June', 'june'], ['Dev', 'dev'],
+  ['Noor', 'grad'], ['Ines', 'ines'], ['Maya', 'maya'], ['Brayden', 'brayden'],
+].map(([name, sprite]) => ({ name, face: 'sprites/portrait_' + sprite + '.png' }));
 
 /** Dan the regular's order: Lamb, NO white, Extra hot, Soda. */
 const DAN: Order = { item: 'lamb', white: 0, hot: 2, drink: 'soda' };
@@ -103,7 +106,8 @@ function playSfx(kind: 'scoop' | 'squirt' | 'clink' | 'coin' | 'bill' | 'serve' 
 
 const shifts = ['First shift', 'Lunch rush', 'After class', 'Midnight rush', 'Sami’s day off'];
 const shiftLevel = () => Math.min(4, Math.floor(save.lunch.served / 4));
-function makeCustomer(id: number, elapsed: number, level: number): Customer {
+function makeCustomer(id: number, elapsed: number, level: number, queue: readonly Customer[]): Customer {
+  const nextGuest = () => pick(customers.filter(guest => !queue.some(q => q.face === guest.face)));
   const patience = Math.max(16, 29 - level * 2 - elapsed / 10);
   if (level >= 2 && (id === 4 || (id > 6 && Math.random() < 0.15))) {
     return {
@@ -127,7 +131,7 @@ function makeCustomer(id: number, elapsed: number, level: number): Customer {
   if (level >= 2 && id > 3 && Math.random() < 0.13) {
     return { id, name: 'Frosh', face: 'sprites/portrait_frosh_customer.png', order, quip: '“Dining Dollars?”', pays: cashBillFor(total), patience: patience + 2, waited: 0, quirk: 'dining', diningPending: true };
   }
-  return { id, name: pick(NAMES), face: pick(FACES), order, pays, patience, waited: 0 };
+  return { id, ...nextGuest(), order, pays, patience, waited: 0 };
 }
 
 // ---------------------------------------------------------------- Big Diegetic Food & Tool SVGs
@@ -486,7 +490,7 @@ export function openLunchRush(onDone: () => void) {
   const spawnCustomer = (audible = true) => {
     if (queue.length >= MAX_QUEUE) return;
     nextId += 1;
-    queue.push(makeCustomer(nextId, t, level));
+    queue.push(makeCustomer(nextId, t, level, queue));
     if (audible) playSfx('arrive');
     renderWindow();
     renderCounter();
