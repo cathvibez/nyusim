@@ -184,3 +184,67 @@ test('drag the camera and leave a draft without sending or earning money',async 
   await p.locator('.story-chip').tap();
   await button(p,'Pick up camera').waitFor();
 });
+
+for(const early of ['june','photo'])for(const late of ['home','copy']){
+  test('two open slots · '+early+' then '+late,async t=>{
+    const p=await play(t,15,...(early==='june'?[390,844]:[844,390]));
+    const choice=key=>p.locator('.booking.'+key);
+    await choice('photo').tap();
+    assert.equal(await button(p,'Confirm plans').isDisabled(),true);
+    await choice('copy').tap();
+    await p.getByText(/Shift pay.*80/).waitFor();
+    await choice(early).tap();await choice(late).tap();
+    const firstPay=early==='june'?0:35,lastPay=late==='home'?0:45;
+    await p.getByText(new RegExp('Shift pay.*\\$'+(firstPay+lastPay)+'$')).waitFor();
+    const start=(await data(p)).money;
+    await button(p,'Confirm plans').tap();
+    assert.equal((await data(p)).money,start);
+    await sleep(p,16);
+    await travel(p,early==='june'?'Arch · Look-alikes':'Bobst');
+    const first=button(p,early==='june'?'Arch mic':'You & June');
+    await first.waitFor();
+    const before=(await data(p)).money;
+    if(early==='june'){
+      assert.equal(await button(p,'Send take').isDisabled(),true);
+      await button(p,'Close mic').tap();
+    }
+    await first.tap();
+    if(early==='june')await button(p,'Send take').tap();
+    await button(p,'Back to the Square').tap();
+    assert.equal((await data(p)).money,before+firstPay);
+    if(early!=='photo'||late!=='copy'){
+      await p.reload();await p.locator('#loading.ready').waitFor({state:'attached'});
+    }
+    assert.equal((await data(p)).week.prints.firstChoice,early==='june'?0:1);
+    if(early!=='photo'||late!=='copy')await travel(p,late==='home'?'Goddard Hall':'Bobst');
+    const last=button(p,late==='home'?'Talk about tuition':'Between classes');
+    await last.waitFor();
+    const balance=(await data(p)).money;
+    await last.tap();await button(p,'Back to the Square').tap();
+    await p.reload();await p.locator('#loading.ready').waitFor({state:'attached'});
+    const saved=await data(p);
+    assert.equal(saved.money,balance+lastPay);
+    assert.equal(saved.week.prints.lastChoice,1);
+    assert.equal(await p.locator('.evening').count(),0);
+    if(firstPay+lastPay){
+      await p.locator('.phone-btn').tap();await button(p,/Polaroids/).tap();
+      await p.locator('.album .weekend-proof').waitFor();
+      if(late==='copy')assert.equal(await p.locator('.weekend-proof b').textContent(),'Between classes');
+    }
+  });
+}
+
+test('the first copy changes tomorrow’s invitation and an unfinished plan can be reopened',async t=>{
+  const p=await play(t,14,1200,800);
+  await travel(p,'Bobst');
+  await button(p,'Keep it').click();
+  await button(p,'Back to the Square').click();
+  await sleep(p,15);
+  await travel(p,'Fountain · Piano');
+  await p.getByText(/still folded in your pocket/).waitFor();
+  await p.locator('.booking.photo').click();
+  await button(p,'Later').click();
+  assert.equal((await data(p)).week.prints.planned,undefined);
+  await p.locator('.story-chip').click();
+  assert.equal(await button(p,'Confirm plans').isDisabled(),true);
+});

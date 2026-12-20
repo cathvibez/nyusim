@@ -1,7 +1,8 @@
+import { eveningGoal, plannerNote, type Evening } from './evening';
 import { currentDay, save } from '../game/state';
 import type { DayTask } from './days';
 
-export type PrintStory = {
+export type PrintStory = Evening & {
   route:'prints'|'share'|'digital'; day:number; photo?:'wide'|'close';
   photoDay?:number; pan?:number; submitted?:number; sentTo?:'home'|'june'|'self';
 };
@@ -14,7 +15,8 @@ export const printPlans={
 } as const;
 export function printGoal():DayTask|undefined{
   const story=save.week?.prints;
-  if(!save.flags.story||!story||currentDay()<=story.day||story.sentTo)return;
+  if(!save.flags.story||!story||currentDay()<=story.day)return;
+  if(story.sentTo)return eveningGoal(story,currentDay());
   if(story.photo){
     if(currentDay()<=(story.submitted??story.photoDay??story.day+1))return;
     return story.submitted
@@ -40,7 +42,7 @@ export const angles=[
 ];
 export const angleFor=(pan:number)=>angles[Math.round(pan/25)];
 export function assignmentNote(story:PrintStory){
-  if(story.sentTo)return 'The Square Daily · +$'+fee+' · Phone → Polaroids';
+  if(story.sentTo)return plannerNote(story);
   if(story.submitted)return 'Next morning · Pick up your first issue at Bobst.';
   return 'Next morning · Meet the photo editor by the fountain.';
 }

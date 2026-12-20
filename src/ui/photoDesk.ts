@@ -88,7 +88,7 @@ export function photoDesk(story:PrintStory,done:()=>void){
     for(const [recipient,label] of [['home','Send home'],['june','Send to June'],['self','Keep it']] as const){
       action(label,()=>{
         if(story.sentTo)return;
-        story.sentTo=recipient;addMoney(fee);emit('todo');
+        story.sentTo=recipient;story.collected=currentDay();addMoney(fee);emit('todo');
         const reply=recipient==='home'
           ? save.birthdayPhoto?.object==='Camera'?'Mom sends back your first birthday photo. “You picked the camera twice.”':angleFor(story.pan??50).reply
           : recipient==='june'?'June sends a picture of the clipping taped to her cello case.':'You fold it along the margin and slip it behind the birthday photograph.';

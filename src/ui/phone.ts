@@ -1,6 +1,8 @@
+import { weekendProof } from './evening';
 import { issue } from './photoDesk';
 import { assignmentNote, printDue, printPlans } from '../content/prints';
-import { printMessage, printArt } from './prints';
+import { printMessage } from './prints';
+import { printArt } from './printArt';
 import { callDue, meetings, weekGoal } from '../content/orientation';
 import { familyCall } from './orientation';
 import { birthday, objects } from '../flight/birthday';
@@ -123,7 +125,7 @@ export function openPhone(apps: PhoneApps) {
       ]));
       if(week.prints){
         const {photo,route,day:ordered}=week.prints;
-        if(photo && !goal?.id.startsWith('after-'))body.append(el('p',{text:assignmentNote(week.prints)}));
+        if(photo && (week.prints.planned || !goal?.id.startsWith('after-')))body.append(el('p',{text:assignmentNote(week.prints)}));
         if(photo)body.append(el('p',{text:'Our first week · '+({prints:'Prints',share:'Zine',digital:'Shared album'})[route]+' · '+(photo==='wide'?'The Square':'You & June')}));
         else if(day===ordered)body.append(el('p',{text:'Tomorrow · '+printPlans[route].text+' · '+printPlans[route].pin}));
       }else if(week.call)body.append(el('p',{text:{
@@ -235,7 +237,12 @@ export function openPhone(apps: PhoneApps) {
       ]));
     }
     body.append(grid);
-    if(save.week?.prints?.sentTo)body.append(issue(save.week.prints));
+    const story=save.week?.prints;
+    if(story?.sentTo){
+      if((story.early==='photo' && story.firstChoice!==undefined)||(story.late==='copy' && story.lastChoice!==undefined))
+        body.append(weekendProof(story));
+      body.append(issue(story));
+    }
     if(save.week?.prints?.photo){
       body.append(el('h4',{text:'Our first week'}),printArt(save.week.prints.photo));
     }
