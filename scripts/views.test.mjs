@@ -51,8 +51,10 @@ async function ready(page, view) {
     window.__game.scene.keys.world.views.active.renderer.info.render.frame > 0);
 }
 
-async function enter(page) {
-  await page.getByRole('button', { name: /Walk into the park/ }).click();
+async function enter(page, touch = false) {
+  const start = page.getByRole('button', { name: /Walk into the park/ });
+  if (touch) await start.tap();
+  else await start.click();
   await page.locator('.modal-backdrop.intro').waitFor({ state: 'detached' });
 }
 
@@ -1199,10 +1201,13 @@ for (const [device, width, height] of [['desktop', 1280, 720], ['touch', 390, 84
       if (scene === 'map') {
         await page.goto(url + '?free');
         await ready(page, 'classic');
-        await enter(page);
+        await enter(page, touch);
         if (touch) await page.locator('.map-btn').tap();
         else await page.keyboard.press('m');
         await page.locator('.world-map.in .wm-pin').first().waitFor();
+        // A touch browser can retain a synthetic hover when the map opens.
+        // Even with the pointer over Kimmel, the map should match its resting state.
+        if (touch) await page.locator('.wm-pin[aria-label="Kimmel"]').hover();
       } else if (scene === 'phone') {
         await page.goto(url + 'phone.html?screen=home');
         await page.locator('.phone-card .app').first().waitFor();
