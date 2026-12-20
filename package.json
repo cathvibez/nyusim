@@ -9,7 +9,11 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "bake-map": "node scripts/bake-map.mjs",
-    "test": "npm run build && node --test scripts/views.test.mjs"
+    "test": "npm run qa",
+    "qa": "node scripts/qa.mjs",
+    "test:rules": "node --test scripts/economy.test.mjs",
+    "qa:visual": "node scripts/qa.mjs --visual",
+    "qa:perf": "node scripts/qa.mjs --perf"
   },
   "dependencies": {
     "@fontsource-variable/fredoka": "^5.3.1",
@@ -19,7 +23,9 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "pixelmatch": "^8.0.0",
     "playwright": "^1.62.1",
+    "pngjs": "^7.0.0",
     "typescript": "^5.9.3",
     "vite": "^8.4.2"
   }

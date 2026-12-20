@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
+import { compareScene } from './visual.mjs';
+import { measurePark } from './performance.mjs';
+import { screenshotName } from './qa-image.mjs';
 
 // Exercise the production bundle at the GitHub Pages path. Each page uses
 // its own browser context so the tests never read or update a player's save.
 let server, browser, url;
 before(async () => {
-  server = await preview({ base: '/nyusim/', preview: { host: '127.0.0.1', port: 0, open: false } });
+  server = await preview({ base: '/nyusim/', build: { outDir: process.env.QA_BUILD_DIR ?? 'dist' }, preview: { host: '127.0.0.1', port: 0, open: false } });
   url = server.resolvedUrls.local[0];
   const channel = existsSync(chromium.executablePath()) ? undefined : 'chrome';
   browser = await chromium.launch({ channel });
@@ -27,6 +31,13 @@ async function newPage(t, options = {}, playOpening = false) {
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
   t.after(async () => {
+    if (process.env.QA_SCREENSHOTS && (!t.passed || errors.length) && !page.isClosed()) {
+      const file = screenshotName(t.name);
+      const path = join(process.env.QA_SCREENSHOTS, file);
+      // Keep the exact frame compared by visual tests.
+      if (!existsSync(path)) await page.screenshot({ path, timeout: 3000 })
+        .catch(error => t.diagnostic('Screenshot unavailable: ' + error.message));
+    }
     await page.close();
     assert.deepEqual(errors, []);
   });
@@ -825,7 +836,13 @@ test('speaker cards stay consistent across conversations and mini-games on touch
   await page.locator('button.hud-prompt').filter({ hasText: 'Sami' }).tap();
   const portrait = page.locator('.dlg-stage img');
   await portrait.waitFor();
-  assert.ok(await portrait.evaluate(img => img.naturalWidth > 0 && img.height >= innerHeight * .29));
+  // The stage reserves space before the PNG loads, so visibility alone can race the image request.
+  const { width, height, viewport } = await portrait.evaluate(async img => {
+    await img.decode();
+    return { width: img.naturalWidth, height: img.height, viewport: innerHeight };
+  });
+  assert.ok(width > 0, 'Sami’s portrait must have a nonzero natural width');
+  assert.ok(height >= viewport * .29, `Portrait height ${height}px is below 29% of ${viewport}px`);
   const speaker = page.locator('.speech-card:visible');
   const check = async name => {
     await speaker.locator('.dlg-name').filter({ hasText: name }).waitFor();
@@ -1170,3 +1187,39 @@ test('first-night preview allows changing direction and leaves the real save alo
   await page.getByRole('button',{name:'Lift shade'}).waitFor();
   assert.equal(await page.evaluate(()=>localStorage.getItem('nyusim.save.v1')),null);
 });
+
+for (const [device, width, height] of [['desktop', 1280, 720], ['touch', 390, 844]]) {
+  for (const scene of ['map', 'phone', 'trolley']) {
+    test(`Visual ${scene} ${device}`, async t => {
+      const touch = device === 'touch';
+      const page = await newPage(t, {
+        viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1,
+        locale: 'en-US', reducedMotion: 'reduce',
+      });
+      if (scene === 'map') {
+        await page.goto(url + '?free');
+        await ready(page, 'classic');
+        await enter(page);
+        if (touch) await page.locator('.map-btn').tap();
+        else await page.keyboard.press('m');
+        await page.locator('.world-map.in .wm-pin').first().waitFor();
+      } else if (scene === 'phone') {
+        await page.goto(url + 'phone.html?screen=home');
+        await page.locator('.phone-card .app').first().waitFor();
+      } else {
+        await page.goto(url + '?jfk=trolley');
+        await page.getByRole('button', { name: 'Fragile gift' }).waitFor();
+      }
+      await compareScene(page, t.name);
+    });
+  }
+}
+
+for (const [profile, width, height] of [['desktop', 1280, 720], ['touch', 390, 844]]) {
+  test('Performance park ' + profile, async t => {
+    const page = await newPage(t, {
+      viewport: { width, height }, hasTouch: profile === 'touch', isMobile: profile === 'touch',
+    });
+    await measurePark(page, url, ready, enter, profile);
+  });
+}

@@ -72,7 +72,10 @@ For a quick lighting study, open [the fountain playground](compare.html) at `./c
 | `npm run typecheck` | Check TypeScript without generating files |
 | `npm run build` | Type-check and build the static site into `dist/` |
 | `npm run preview` | Serve the last production build locally |
-| `npm test` | Build and run the [browser tests](scripts/views.test.mjs) in an isolated profile |
+| `npm run qa` or `npm test` | Build, check game rules and run isolated browser tests. See [QA coverage and reports](docs/qa.md). |
+| `npm run qa:perf` | Measure startup, walking FPS, frame gaps, view and station transitions, and JS heap growth |
+| `npm run qa:visual` | Build and compare desktop and touch screenshots of the map, phone and trolley |
+| `npm run test:rules` | Check the MetroCard and Redo Day without launching a browser |
 
 The tests use Playwright's Chromium or an installed copy of Google Chrome. If neither is installed, run `npx playwright install chromium` once. The suite serves the build under `/nyusim/` and checks switching views, a station visit, touch input, loading recovery, WebGL recovery and the fountain playground.
 
