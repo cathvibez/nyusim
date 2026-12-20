@@ -16,70 +16,128 @@ const palettes: Record<string, [string, string, string, string]> = {
 
 export function studentLook(sprite: string) {
   const [shirt, hair, light, skin] = palettes[sprite] ?? ['#526285','#302436','#60424b','#ebb483'];
-  const curls = sprite === 'portrait_jess' || sprite === 'portrait_ines';
-  return { shirt, hair, light, skin, curls, long: curls || sprite === 'portrait_ari' };
+  return { shirt, hair, light, skin };
 }
 
-// Rear silhouettes shared by the seated class and walking study partners.
-// The origin is the crown, with the nape 22 pixels below it.
+// Both rooms draw on the same pixel grid. The neck meets the collar at y=22.
 export function studentHair(g: CanvasRenderingContext2D, sprite: string) {
-  const ink = '#2e2032';
-  function patch(x: number, y: number, w: number, h: number, color: string) {
+  const { hair, light, skin } = studentLook(sprite);
+  const ink = '#2e2a3a';
+  const shade = '#1c152b80';
+  const glow = light + '88';
+  const scarf = sprite === 'portrait_grad';
+  const hat = sprite === 'portrait_skater';
+  const puffs = sprite === 'portrait_maya';
+  const waves = sprite === 'portrait_jess' || sprite === 'portrait_ines';
+  const bun = sprite === 'portrait_ari';
+  const short = sprite === 'portrait_frosh_customer';
+  const ginger = sprite === 'portrait_brayden';
+  function patch(x:number, y:number, w:number, h:number, color:string) {
     g.fillStyle = color;
-    g.fillRect(x, y, w, h);
+    g.fillRect(x,y,w,h);
   }
-  function curl(x: number, y: number, size: number, shade: string, light: string) {
-    for (let dy = -size; dy <= size; dy++) {
-      const w = Math.round(Math.sqrt(size * size - dy * dy)) + (dy % 3 === 0 ? 1 : 0);
-      patch(x-w-1,y+dy,2*w+2,1,ink);
-      if (Math.abs(dy)<size) patch(x-w,y+dy,2*w,1,shade);
+  // Nested, offset bands keep the light on the upper left of each lock.
+  function oval(x:number, y:number, rx:number, ry:number, color:string) {
+    for (let i=-ry; i<ry; i++) {
+      const w = Math.round(rx*Math.sqrt(1-((i+.5)/ry)**2));
+      patch(x-w,y+i,2*w,1,color);
     }
-    patch(x-3,y-size+2,4,2,light);
-    patch(x-5,y-size+4,2,3,light);
   }
-  if (sprite === 'portrait_maya') {
+  function lock(x:number,y:number,r:number) {
+    oval(x,y,r,r,ink);
+    oval(x,y,r-1,r-1,hair);
+    oval(x-1,y-1,r-2,r-2,glow);
+    patch(x-1,y-1,r-1,r-1,hair);
+  }
+  patch(-3,16,6,7,skin);
+  patch(-3,16,6,5,shade);
+  if (waves || bun || sprite === 'portrait_june') {
+    oval(0,18,10,10,ink);
+    oval(0,18,9,9,hair);
+    for (const x of [-7,-3,1,5]) {
+      for (let i=0;i<11;i++) {
+        const bend = Math.round(1.3*Math.sin(i*.65+x));
+        patch(x+bend,16+i,2,1,shade);
+        if (i<7) patch(x+bend+2,16+i,1,1,glow);
+      }
+    }
+    if (waves) for (const side of [-1,1]) {
+      for (const [x,y] of [[9,24],[8,19],[9,14]]) lock(side*x,y,4);
+    }
+  } else if (!scarf) {
     for (const side of [-1,1]) {
-      curl(side*12,7,6,'#452739','#995744');
-      curl(side*13,12,5,'#3d2436','#733c40');
-      patch(side*10-2,21,4,4,'#a5a1b2');
-      patch(side*10-2,21,3,2,'#fff1df');
+      oval(side*9,14,2,3,ink);
+      patch(side*9-1,12,2,4,skin);
     }
-    patch(-1,1,2,10,ink);
-  } else if (sprite === 'portrait_grad') {
-    // Noor's scarf folds over the shoulders.
-    for (let y=12; y<=30; y++) {
-      const w = 11 + Math.floor((y-12)/5) - Math.max(0,y-26)*2;
-      patch(-w-1,y,w*2+2,1,ink);
-      patch(-w,y,w*2,1,'#384e58');
-      if (y<25) patch(-w+2,y,2,1,'#709099');
-      patch(9-Math.floor((y-12)*.9),y,3,1,'#243240');
+  }
+  if (puffs) for (const side of [-1,1]) {
+    for (const [x,y] of [[9,5],[10,8],[10,12]]) lock(side*x,y,4);
+    patch(side*10-1,16,2,3,'#ffd286');
+  }
+  const radius = puffs || short ? 9 : 10;
+  oval(0,10,radius,10,ink);
+  oval(0,10,radius-1,9,hair);
+  oval(0,10,radius-1,9,shade);
+  oval(-1,9,radius-2,8,hair);
+  oval(-2,7,radius-4,5,glow);
+  oval(-1,9,radius-5,5,hair);
+  if (scarf) {
+    // Drape the fabric into the collar with a folded edge across the back.
+    for (let i=0;i<14;i++) {
+      const w = 9 + Math.floor(i/4) - Math.max(0,i-9)*2;
+      patch(-w,13+i,w*2,1,ink);
+      patch(1-w,13+i,w*2-2,1,hair);
+      patch(2-w,13+i,2,1,glow);
+      const fold = 6-i;
+      patch(fold,13+i,Math.min(4,w-fold-1),1,shade);
+      patch(fold-2,13+i,2,1,glow);
     }
-  } else if (sprite === 'portrait_jess' || sprite === 'portrait_ines') {
-    const copper = sprite === 'portrait_ines';
-    for (const side of [-1,1]) for (let i=0;i<4;i++)
-      curl(side*(10+i%2),10+i*6,5,copper?'#803e26':'#372037',copper?'#de763d':'#643652');
-    if (!copper) patch(-10,3,20,2,'#ad589b');
-  } else if (sprite === 'portrait_june') {
-    patch(-11,14,22,10,ink);
-    patch(6,9,6,1,'#ffcc73');
-    patch(6,12,6,1,'#ffcc73');
-  } else if (sprite === 'portrait_skater') {
-    patch(-9,-1,18,4,ink);
-    patch(-8,0,16,3,'#df9742');
-    patch(-11,2,22,10,'#df9742');
-    patch(-12,10,24,5,'#f2b84e');
-    for (let x=-10;x<12;x+=4) patch(x,10,1,4,'#b87233');
-  } else if (sprite === 'portrait_ari') {
-    curl(1,4,6,'#4c2933','#96503e');
-    patch(-4,9,10,2,'#e6a559');
-  } else if (sprite === 'portrait_frosh_customer') {
-    for (let i=-2;i<=2;i++) curl(i*5,4+Math.abs(i),4,'#382538','#664155');
-    for (const side of [-1,1]) patch(side*10-2,14,4,1,'#ffcd65');
-  } else if (sprite === 'portrait_brayden') {
-    for (const [x,y] of [[-9,6],[-5,3],[1,2],[7,5],[10,9],[-10,12]]) {
-      patch(x-3,y,7,4,'#b95126');
-      patch(x-2,y-1,5,3,'#f28b38');
-      patch(x-3,y-2,3,2,'#ffc160');
+    patch(-6,5,4,1,light);
+  } else if (hat) {
+    oval(0,7,10,8,ink);
+    oval(0,7,9,7,'#dc8737');
+    oval(-2,6,6,5,'#efab43');
+    for(let x=-6;x<=6;x+=3) patch(x,3,1,6,'#88412655');
+    oval(0,11,11,4,ink);
+    oval(0,11,10,3,'#f6b74d');
+    for(let x=-8;x<=8;x+=2) patch(x,10,1,3,'#b76a37');
+    patch(-7,9,8,1,light);
+  } else if (short) {
+    for (const [x,y] of [[-7,8],[-5,5],[-2,4],[2,3],[5,5],[7,7]]) lock(x,y,4);
+    for (const x of [-9,8]) patch(x,15,2,1,'#ffcd65');
+  } else if (ginger) {
+    // The cowlick sweeps to the left, with a darker layer under each tip.
+    for (const [x,y] of [[-10,11],[-9,7],[-6,4],[-1,2],[4,5],[5,10]]) {
+      patch(x-1,y,6,3,shade);
+      patch(x,y-1,6,3,hair);
+      patch(x+2,y-2,3,2,glow);
+      patch(x,y,2,1,light);
+    }
+    patch(-5,11,8,2,hair);
+    patch(-4,13,6,1,glow);
+  } else {
+    // Tapered sections follow the skull down to the nape.
+    for (const x of [-7,-4,0,4,7]) {
+      const sign = x<0?-1:1;
+      patch(x,9,1,5,shade);
+      patch(x-sign,14,1,2,shade);
+      patch(x-2*sign,16,1,2,shade);
+      patch(x-1,7,1,3,glow);
+    }
+    patch(-6,5,4,1,light);
+    patch(-7,6,2,2,glow);
+    if (puffs) patch(-1,1,1,15,shade);
+    if (sprite === 'portrait_jess') {
+      patch(-7,4,14,2,'#ab5495');
+      patch(-5,4,5,1,'#e28db3');
+    }
+    if (sprite === 'portrait_june') {
+      patch(5,10,5,1,'#ffcc73');
+      patch(5,12,5,1,'#ffcc73');
+    }
+    if (bun) {
+      lock(1,3,5);
+      patch(-2,7,6,1,'#e6a559');
     }
   }
 }

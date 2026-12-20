@@ -109,7 +109,7 @@ export function roomArt(canvas: HTMLCanvasElement, course: Course) {
   // student's back and finally the chair rail nearest the camera.
   function classmate(index: number, x: number, y: number, modeled=false) {
     const sprite = classmates[index].sprite;
-    const { shirt, hair, light, skin, curls, long } = studentLook(sprite);
+    const { shirt, skin } = studentLook(sprite);
     box(x-12,y-25,24,23,shirt);
     box(x-8,y-28,16,7,shirt);
     r(x-10,y-24,20,9,shirt);
@@ -122,28 +122,8 @@ export function roomArt(canvas: HTMLCanvasElement, course: Course) {
       r(x+7,y-22,4,18,'#2e2a3a45');
       r(x-8,y-20,16,3,'#2e2a3a45');
     }
-    r(x-4,y-33,8,8,skin);
-    // Stepped silhouettes leave the ears and nape visible on short hair.
-    for (let i=0; i<22; i++) {
-      const radius = i<2 ? 6 : i<4 ? 9 : i<7 ? 11 : i<17 ? 12 : i<20 ? 10 : 7;
-      const w = radius + (curls && i%5<3 ? 2 : 0);
-      r(x-w,y-49+i,w*2,1,ink);
-      if (i>0 && i<21) r(x-w+1,y-49+i,w*2-2,1,hair);
-    }
-    if (long) {
-      for (let i=0;i<19;i++) {
-        const w = 12 + (curls ? i%4 : 0) - (i>15 ? i-15 : 0);
-        r(x-w,y-36+i,w*2,1,ink); r(x-w+1,y-36+i,w*2-2,1,hair);
-      }
-      for (const offset of [-9,-6,3,8]) r(x+offset,y-34,1,11-(offset+9)%5,light);
-      if (sprite === 'portrait_ari') { box(x-5,y-33,10,12,hair); r(x-4,y-34,8,2,'#f5c676'); }
-    } else {
-      r(x-12,y-35,2,4,skin); r(x+10,y-35,2,4,skin);
-      for (let i=-7;i<8;i+=3) r(x+i,y-31,2,3+(i+7)%4,hair);
-    }
-    r(x-7,y-45,9,2,light); r(x-10,y-42,4,3,light); r(x+3,y-44,3,1,light);
     g.save();
-    g.translate(x,y-49);
+    g.translate(x,y-47);
     studentHair(g, sprite);
     g.restore();
   }
@@ -151,11 +131,11 @@ export function roomArt(canvas: HTMLCanvasElement, course: Course) {
     const img = sprites.get('player_walk_2x');
     const asleep = activity === 'sleep';
     if (img && modeled) {
-      // Leave the shoulder bag off at the desk. Keep the hoodie and its
+      // Leave the shoulder bag off at the desk. Keep the cardigan and its
       // original fabric shading, with the head leaning forward for sleep.
-      g.drawImage(img,48,426,26,28,x-10,y-25,22,24);
-      g.drawImage(img,43,384,42,43,x-13,y-(asleep?38:52),27,29);
-    } else if (img) g.drawImage(img,0,384,128,88,x-37,y-(asleep ? 38 : 53),74,51);
+      g.drawImage(img,58,439,14,10,x-10,y-25,21,24);
+      g.drawImage(img,40,384,48,54,x-11,y-(asleep?36:48),22,26);
+    } else if (img) g.drawImage(img,0,384,128,88,x-32,y-(asleep ? 38 : 49),64,44);
     if (activity === 'answer') {
       box(x+4,y-22,11,7,outfits[save.outfit].top); box(x+9,y-44,7,28,outfits[save.outfit].top); box(x+8,y-51,9,10,'#e5ae84'); r(x+10,y-53,2,6,'#e5ae84');
     } else if (activity === 'text') {

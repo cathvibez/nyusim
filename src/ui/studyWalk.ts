@@ -52,7 +52,7 @@ function drawStudent(person:Student, images:Map<string,HTMLImageElement | HTMLCa
   // The classroom portraits supply the face and shirt. Articulate the
   // trousers and shoes below them, and show hair from behind on the way in.
   const ink='#302537';
-  const { hair, shirt, light, long } = studentLook(person.sprite);
+  const { shirt } = person;
   function rect(x:number,y:number,w:number,h:number,c:string){g.fillStyle=c;g.fillRect(x,y,w,h);}
   const sitting = person.seated || person.bed==='sit';
   const stride=Math.round(Math.sin(phase*Math.PI/4)*8);
@@ -70,21 +70,17 @@ function drawStudent(person:Student, images:Map<string,HTMLImageElement | HTMLCa
   rect(47,42,34,38,ink);rect(49,44,30,34,shirt);
   rect(49,69,30,7,'#2e2a3a40');
   rect(50,49,3,17,'#fff5ce45');
+  if(!sitting) for(const side of [-1,1]) {
+    rect(59+side*19,49+side*stride,11,25,ink);
+    rect(61+side*19,50+side*stride,7,21,shirt);
+    rect(61+side*19,71+side*stride,7,6,person.skin);
+  }
   if(rear || !img) {
-    for(let y=0;y<44;y++){
-      const r=Math.round(25*Math.sqrt(1-((y-22)/23)**2));
-      rect(64-r,9+y,r*2,1,ink);
-      rect(66-r,11+y,r*2-4,1,hair);
-    }
-    rect(44,25,40,long?44:23,hair);
-    for(let j=-2;j<=2;j++)rect(62+8*j,37+Math.abs(j)*2,5,long?27:12,hair);
-    rect(49,19,24,4,light);
     g.save();
-    g.translate(64,9);
-    g.scale(1.72,1.72);
+    g.translate(64,6);
+    g.scale(2,2);
     studentHair(g,person.sprite);
     g.restore();
-    for(const sign of [-1,1])rect(60+sign*23,54+sign*stride,9,24,shirt);
   } else {
     // Portraits include props and shoulders. Fit the face to the same
     // head height as the walk sheet and keep the scarf around Noor's neck.
@@ -92,11 +88,6 @@ function drawStudent(person:Student, images:Map<string,HTMLImageElement | HTMLCa
     const curls=person.sprite==='portrait_maya';
     const h=scarf?49:curls?46:43, w=curls?52:scarf?44:43;
     if(person.direction===1){g.translate(128,0);g.scale(-1,1);}
-    if(!sitting) for(const side of [-1,1]) {
-      rect(59+side*19,49+side*stride,11,25,ink);
-      rect(61+side*19,50+side*stride,7,21,shirt);
-      rect(61+side*19,71+side*stride,7,6,person.skin);
-    }
     const left=scarf?.13:0;
     g.drawImage(img,img.width*left,0,img.width*(1-left),img.height*(scarf || curls ? .805 : .75),64-w/2,8,w,h);
   }
