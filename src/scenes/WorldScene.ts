@@ -1344,7 +1344,6 @@ export class WorldScene extends Phaser.Scene {
     if (session.busy || this.overview) return;
     openPhone({
       music: this.music,
-      albert: () => this.hooks.openAlbert(),
       race: () => this.hooks.startRace(),
       map: pin => pin ? this.showOnMap(pin) : this.toggleOverview(),
     });

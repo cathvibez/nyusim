@@ -1,5 +1,5 @@
 // Contacts: people in the Square give you their number once they like you.
-// Saved numbers live in the phone's 📇 Contacts app, along with the texts they send.
+// Saved numbers live in the phone's Messages app, along with the texts they send.
 import { save, session, calendarMinutes, persist } from './state';
 import { toast } from '../ui/dom';
 import { PHOTO_SPOTS, hasPhoto } from '../content/photos';
@@ -35,10 +35,10 @@ export const savedContacts = (): ContactId[] =>
   (Object.keys(cs().saved) as ContactId[]).sort((a, b) => cs().saved[a] - cs().saved[b]);
 export const textsFrom = (id: ContactId) => cs().texts.filter((t) => t.from === id);
 export const unreadCount = (id?: ContactId) => cs().texts.filter((t) => !t.read && (!id || t.from === id)).length;
-export function markRead(id: ContactId) {
-  let changed = false;
-  for (const t of cs().texts) if (t.from === id && !t.read) { t.read = true; changed = true; }
-  if (changed) persist();
+export function markRead(message: Text) {
+  if (message.read) return;
+  message.read = true;
+  persist();
 }
 
 export function sendText(from: ContactId, text: string) {

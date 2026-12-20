@@ -1,19 +1,20 @@
 // Mini-game 1: the Albert course registration rush.
 // Plan a cart → survive Duo → wait for 9:00:00 → check boxes, Enroll, Finish Enrolling
 // while seats evaporate, the wheel spins, and the group chat melts down.
+import { enrolledCourses } from '../../game/schedule';
 import { confirmAction } from '../../ui/speech';
 import { finishActivity, minutes } from '../../game/activities';
 import { CATALOG, Course, conflicts, fmtTime, GROUP_CHAT } from '../../content/courses';
 import { save, addMoney, persist } from '../../game/state';
 import { el, modal } from '../../ui/dom';
 
-type Screen = 'search' | 'login' | 'duo' | 'cart' | 'confirm' | 'processing' | 'results' | 'summary';
+type Screen = 'schedule' | 'search' | 'login' | 'duo' | 'cart' | 'confirm' | 'processing' | 'results' | 'summary';
 
 interface Outcome { course: Course; status: 'enrolled' | 'full' | 'conflict' | 'waitlist'; detail: string }
 
 const WINDOW_SEC = 70; // how long the enrollment frenzy lasts after 9:00:00
 
-export function openAlbert(onDone: () => void) {
+export function openAlbert(onDone: () => void, handset?: HTMLElement) {
   const seats = new Map<string, number>(CATALOG.map((c) => [c.id, c.seats]));
   const drain = new Map<string, number>(CATALOG.map((c) => [c.id, c.seats / (3.5 + (1 - c.pop) * 85)]));
   const cart: Course[] = [];
@@ -31,24 +32,41 @@ export function openAlbert(onDone: () => void) {
 
   let deciding = false;
   let pending = 0;
-  const { card, close } = modal('albert', () => { clearTimeout(pending); clearInterval(iv); onDone(); }, {
-    button: false, inPlay: () => !(screen === 'summary' || tRel === -Infinity), confirmText: () => 'Abandon registration? Press Esc again.',
+  let duoTimer = 0;
+  function dispose() {
+    clearTimeout(pending);
+    clearInterval(iv);
+    clearInterval(duoTimer);
+  }
+  const inPlay = () => screen !== 'summary' && tRel !== -Infinity;
+  const { card, close } = handset ? {
+    card: el('div', { className: 'mobile-albert' }),
+    close: () => { dispose(); onDone(); },
+  } : modal('albert', () => { dispose(); onDone(); }, {
+    button: false, inPlay, confirmText: () => 'Abandon registration? Press Esc again.',
   });
+  handset?.append(card);
+  async function requestExit(exit: () => void) {
+    if (deciding) return;
+    if (inPlay()) {
+      deciding = true;
+      const leave = await confirmAction('Leave Albert?', 'Abandon registration? Your cart will stay sad.', 'Leave Albert');
+      deciding = false;
+      if (!leave) return;
+    }
+    if (exit !== close) dispose();
+    exit();
+  }
   const clockEl = el('div', { className: 'alb-clock' });
   const main = el('div', { className: 'alb-main' });
   const chat = el('div', { className: 'alb-chat' }, [el('div', { className: 'alb-chat-head', text: '💬 class of 2030 🗽 (148)' })]);
   card.append(
     el('div', { className: 'alb-top' }, [
-      el('div', { className: 'alb-logo', html: '<b>ALBERT</b> <span>Student Center › Enrollment › Shopping Cart</span>' }),
+      el('div', { className: 'alb-logo', html: handset ? '<b>ALBERT</b>' : '<b>ALBERT</b> <span>Student Center › Enrollment › Shopping Cart</span>' }),
       clockEl,
-      el('button', { className: 'alb-x', text: '✕', attrs: { 'aria-label': 'Close Albert' }, onClick: async () => {
-        if (screen === 'summary' || tRel === -Infinity) return close();
-        deciding = true;
-        if (await confirmAction('Leave Albert?', 'Abandon registration? Your cart will stay sad.', 'Leave Albert')) close();
-        deciding = false;
-      } }),
+      el('button', { className: 'alb-x', text: handset ? '‹ Home' : '✕', attrs: { 'aria-label': 'Close Albert' }, onClick: () => requestExit(close) }),
     ]),
-    el('div', { className: 'alb-body' }, [main, chat]),
+    el('div', { className: 'alb-body' }, handset ? [main] : [main, chat]),
   );
 
   // ------------------------------------------------------------ clock & world simulation
@@ -58,7 +76,7 @@ export function openAlbert(onDone: () => void) {
     const dt = (now - last) / 1000;
     last = now;
     if (deciding) return;
-    if (tRel === -Infinity) { clockEl.textContent = '8:41 AM · appointment 9:00 AM'; return; }
+    if (tRel === -Infinity) { clockEl.textContent = handset ? 'Spring 2027' : '8:41 AM · appointment 9:00 AM'; return; }
     tRel += dt;
     const secs = Math.floor(tRel);
     const shown = 9 * 3600 + secs;
@@ -71,7 +89,7 @@ export function openAlbert(onDone: () => void) {
         if (s > 0) seats.set(c.id, Math.max(0, s - drain.get(c.id)! * dt * (0.6 + Math.random() * 0.8)));
       }
     }
-    while (chatIdx < GROUP_CHAT.length && GROUP_CHAT[chatIdx].at <= tRel) {
+    while (!handset && chatIdx < GROUP_CHAT.length && GROUP_CHAT[chatIdx].at <= tRel) {
       const m = GROUP_CHAT[chatIdx++];
       chat.append(el('div', { className: 'alb-msg' }, [el('b', { text: m.from }), el('span', { text: m.text })]));
       chat.scrollTop = chat.scrollHeight;
@@ -96,13 +114,28 @@ export function openAlbert(onDone: () => void) {
 
   // ------------------------------------------------------------ screens
   function render() {
-    const scroll = screen === 'search' && !errorMsg ? main.scrollTop : 0;
+    const scroll = screen === 'search' && main.querySelector('.alb-table') && !errorMsg ? main.scrollTop : 0;
+    clearInterval(duoTimer);
     main.innerHTML = '';
+    if (handset) {
+      card.querySelector('.alb-footer')?.remove();
+      card.querySelector('.alb-tabs')?.remove();
+      if (screen === 'search' || screen === 'schedule') {
+        const tabs = el('div', { className: 'alb-tabs' });
+        for (const id of ['search', 'schedule'] as const) {
+          tabs.append(el('button', { text: id === 'search' ? 'Class Search' : 'My Schedule',
+            attrs: { 'aria-pressed': String(screen === id) }, onClick: () => { screen = id; render(); } }));
+        }
+        main.parentElement!.before(tabs);
+      }
+    }
     if (errorMsg) {
       main.append(el('div', { className: 'alb-error', text: `⚠️ ${errorMsg}` }));
       errorMsg = '';
     }
-    ({ search, login, duo, cart: cartScreen, confirm: confirmScreen, processing, results, summary } as Record<Screen, () => void>)[screen]();
+    ({ schedule, search, login, duo, cart: cartScreen, confirm: confirmScreen, processing, results, summary } as Record<Screen, () => void>)[screen]();
+    const footer = main.querySelector<HTMLElement>('.alb-footer');
+    if (handset && footer) card.append(footer);
     main.scrollTop = scroll;
   }
 
@@ -117,8 +150,14 @@ export function openAlbert(onDone: () => void) {
     ]);
   }
 
+  let query = '';
   function search() {
-    main.append(
+    if (handset) {
+      const filter = el('input', { className: 'alb-filter', attrs: { type: 'search', placeholder: 'Course, code or professor', 'aria-label': 'Search classes' } });
+      filter.value = query;
+      filter.oninput = () => { query = filter.value; filterRows(); };
+      main.append(filter);
+    } else main.append(
       el('h2', { text: 'Class Search · Spring 2027' }),
       el('p', { className: 'alb-hint', html: 'Add classes to your <b>Shopping Cart</b> before your 9:00 AM appointment. Pro tip: the cart does <b>not</b> reserve a seat. Watch for time conflicts. Aim for 16–18 credits.' }),
     );
@@ -141,6 +180,18 @@ export function openAlbert(onDone: () => void) {
       tbody.append(courseRow(c, btn));
     }
     table.append(tbody);
+    const empty = el('p', { text: 'No matching classes.' });
+    function filterRows() {
+      const term = query.trim().toLowerCase();
+      let matches = 0;
+      CATALOG.forEach((c, i) => {
+        const match = [c.code, c.title, c.professor].some(value => value.toLowerCase().includes(term));
+        tbody.rows[i].hidden = !match;
+        if (match) matches++;
+      });
+      empty.hidden = matches > 0;
+    }
+    if (handset) { filterRows(); main.append(empty); }
     const cr = cart.reduce((s, c) => s + c.credits, 0);
     const clashes = cart.flatMap((a, i) => cart.slice(i + 1).filter((b) => conflicts(a, b)).map((b) => `${a.title} ↔ ${b.title}`));
     const calendar = el('div', { className: 'alb-planner' }, [...'MTWRF'].map((day, i) => {
@@ -182,7 +233,7 @@ export function openAlbert(onDone: () => void) {
     const approve = el('button', { className: 'duo-approve', text: '✓ Approve' });
     const phone = el('div', { className: 'duo-phone' }, [el('div', { className: 'duo-title', text: 'Duo Mobile' }), el('p', { text: 'Login request: NYU Albert' }), approve, el('button', { className: 'duo-deny', text: '✕ Deny', onClick: () => fail('You denied your own login. Iconic. Sending another push…') })]);
     main.append(el('h2', { text: 'Verify it\'s you' }), status, phone);
-    const tick = setInterval(() => {
+    const tick = duoTimer = window.setInterval(() => {
       if (!card.isConnected) { clearInterval(tick); return; }
       left--;
       status.textContent = `Push sent to "iPhone (the cracked one)". ${left}s…`;
@@ -191,7 +242,7 @@ export function openAlbert(onDone: () => void) {
     // the button teleports once, like real life
     let dodged = false;
     approve.addEventListener('pointerenter', () => {
-      if (dodged || Math.random() > 0.35) return;
+      if (handset || dodged || Math.random() > 0.35) return;
       dodged = true;
       phone.classList.add('shuffle');
     });
@@ -323,6 +374,26 @@ export function openAlbert(onDone: () => void) {
     ]));
   }
 
+  function schedule() {
+    const courses = enrolledCourses();
+    if (!courses.length) {
+      main.append(el('p', { text: 'Register in Albert for a weekly schedule.' }));
+      return;
+    }
+    main.append(el('h2', { text: courses.reduce((total, c) => total + c.credits, 0) + ' credits' }), timetable(courses));
+  }
+
+  function timetable(courses: Course[]) {
+    const week = el('div', { className: 'alb-week' });
+    for (const d of ['M', 'T', 'W', 'R', 'F']) {
+      const col = el('div', { className: 'alb-day' }, [el('b', { text: { M: 'Mon', T: 'Tue', W: 'Wed', R: 'Thu', F: 'Fri' }[d]! })]);
+      courses.filter((c) => c.days.includes(d)).sort((a, b) => a.start - b.start)
+        .forEach((c) => col.append(el('div', { className: 'alb-block', html: `<b>${c.title}</b><br>${fmtTime(c.start)} · ${c.room}` })));
+      week.append(col);
+    }
+    return week;
+  }
+
   function summary() {
     const credits = enrolled.reduce((s, c) => s + c.credits, 0);
     const has8am = enrolled.some((c) => c.start < 9 * 60);
@@ -355,17 +426,10 @@ export function openAlbert(onDone: () => void) {
       persist();
     }
 
-    const week = el('div', { className: 'alb-week' });
-    for (const d of ['M', 'T', 'W', 'R', 'F']) {
-      const col = el('div', { className: 'alb-day' }, [el('b', { text: { M: 'Mon', T: 'Tue', W: 'Wed', R: 'Thu', F: 'Fri' }[d]! })]);
-      enrolled.filter((c) => c.days.includes(d)).sort((a, b) => a.start - b.start)
-        .forEach((c) => col.append(el('div', { className: 'alb-block', html: `<b>${c.title}</b><br>${fmtTime(c.start)} · ${c.room}` })));
-      week.append(col);
-    }
     main.append(
       el('h2', { text: `${title}` }),
       el('p', { className: 'big', text: `Score ${score} · ${credits} credits` }),
-      week,
+      timetable(enrolled),
       el('p', { text: enrolled.length ? 'Saved to Next Class. Day 1 is Monday.' : 'Your previous schedule is unchanged.' }),
       el('ul', { className: 'alb-notes', html: notes.map((n) => `<li>${n}</li>`).join('') + waitlisted.map((w) => `<li>🕒 Waitlist #${w.pos}: ${w.course.title}${w.pos <= 5 ? ' (looking good)' : ' (pray)'}</li>`).join('') }),
       el('p', { className: 'fine', text: reward > 0 ? `+$${reward}: your parents were so relieved they Venmo'd you.` : 'No reward. Albert wins this round.' }),
@@ -374,4 +438,5 @@ export function openAlbert(onDone: () => void) {
   }
 
   render();
+  return { requestExit };
 }

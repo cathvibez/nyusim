@@ -1,3 +1,4 @@
+import { unreadCount } from '../game/contacts';
 // Heads-up display: clock, money, stamina, objective, action button, phone, joystick.
 import { el, uiRoot, isTouch } from './dom';
 import { nextGoal, todoLeft, daysOn } from '../game/days';
@@ -183,6 +184,7 @@ export class Hud {
     if (goal) this.story.textContent = '★  ' + goal.text + '  ›';
     this.viewSwitch.classList.toggle('hidden', !viewUnlocked());
     const left = todoLeft();
+    this.phoneBtn.classList.toggle('has-unread', unreadCount() > 0);
     this.phoneBadge.textContent = String(left);
     this.phoneBadge.classList.toggle('hidden', !left);
     this.phoneBtn.classList.toggle('glow', !!save.flags.todoIntro && !save.flags.phoneSeen && daysOn());

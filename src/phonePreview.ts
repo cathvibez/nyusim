@@ -48,11 +48,10 @@ async function mount(id: string) {
   function show() {
     if (document.querySelector('.phone-card')) return;
     if (id === 'family') return openFamilyChat(() => {}, () => {});
-    openPhone({ music, albert: outside, race: outside, map: outside });
+    openPhone({ music, race: outside, map: outside });
+    if (id === 'albert') document.querySelector<HTMLElement>('.app-albert')?.click();
     if (id === 'contact') {
-      const contacts = [...document.querySelectorAll<HTMLElement>('.app')].find(b => b.textContent?.includes('Contacts'));
-      contacts?.click();
-      document.querySelector<HTMLElement>('.contact-row')?.click();
+      document.querySelector<HTMLElement>('.messages-app')?.click();
     }
   }
   reopen.onclick = show;

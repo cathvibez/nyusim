@@ -12,7 +12,7 @@ It's orientation week. You're standing by the Washington Square Park fountain wi
 
 ## Phone workshop
 
-Open [the phone workshop](./phone.html) to try Home, Maya’s conversation and the JFK family chat side by side. Change the viewport to check narrow or landscape layouts. Reset previews starts all three over. The workshop uses disposable sample data and leaves the game save untouched.
+Open [the phone workshop](./phone.html) to try Home, Maya’s conversation and the JFK family chat side by side. Open [Albert on the phone](./phone.html?screen=albert) to practice registration. Change the viewport to check narrow or landscape layouts. Reset previews starts all three over. The workshop uses disposable sample data and leaves the game save untouched.
 
 New phone screens should use `openHandset` in [handset.ts](src/ui/handset.ts). Conversations share `phoneThread` and `bubble`. Add new preview cases to [phonePreview.ts](src/phonePreview.ts) and check the phone workshop test in `npm test`.
 

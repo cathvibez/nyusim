@@ -935,6 +935,7 @@ test('homepage plays the flight once and hands off to the first day', async t =>
   await page.clock.runFor(11300);
   assert.deepEqual(await rendering(), [360, false]);
   await tap(/Have you landed/);
+  await tap(/Messages/);
   await tap(/Just landed/);
   await page.getByText(/finally go to sleep/).waitFor();
   await tap(/Collect my luggage/);
@@ -1008,6 +1009,7 @@ test('JFK preview supports touch and preserves an existing day', async t => {
   await page.goto(url + '?jfk');
   const tap = name => page.getByRole('button', { name }).tap();
   await tap(/Have you landed/);
+  await tap(/Messages/);
   await tap(/so tired/);
   await page.getByText(/Sleep in the car/).waitFor();
   await tap(/Collect my luggage/);
@@ -1030,6 +1032,55 @@ test('JFK preview supports touch and preserves an existing day', async t => {
   }), [4, 29]);
 });
 
+test('phone combines To-do and reminders and keeps Albert inside the handset', async t => {
+  const page = await newPage(t, { viewport: { width: 320, height: 568 }, hasTouch: true });
+  await page.goto(url + 'phone.html?screen=home');
+  const tap = text => page.getByText(text, { exact: true }).tap();
+  await tap('To-do');
+  await page.locator('.story-next').first().waitFor();
+  await page.getByLabel('New reminder').fill('Return library book');
+  await tap('+15m');
+  await tap('Add');
+  await tap('‹ Back');
+  assert.equal(await page.locator('.app-label').filter({ hasText: /^(Map & Bike|Reminders|Stats|How to play)$/ }).count(), 0);
+  await page.locator('.rem-widget').tap();
+  await page.getByLabel('Mark done', { exact: true }).tap();
+  await tap('Clear completed');
+  await tap('‹ Back');
+  assert.equal(await page.locator('.rem-widget').count(), 0);
+  await tap('Albert');
+  await page.locator('.phone-card .alb-filter').fill('Chen');
+  await page.getByText('Add to cart').first().tap();
+  await tap('My Schedule');
+  await page.getByText('Register in Albert for a weekly schedule.').waitFor();
+  await tap('Class Search');
+  await tap('Remove');
+  await page.getByLabel('Close Albert').tap();
+  await page.locator('.app-grid').waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem('nyusim.save.v1')), null);
+});
+
+test('Messages keeps unseen texts unread when the phone closes mid-conversation', async t => {
+  const page = await newPage(t, { viewport: { width: 320, height: 568 }, hasTouch: true });
+  await page.clock.install();
+  await page.goto(url + 'phone.html?screen=home');
+  const unread = page.locator('.messages-icon.has-unread');
+  await unread.waitFor();
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  await unread.tap();
+  assert.equal(await page.locator('.incoming').count(), 1);
+  assert.equal(await page.getByText(/two coffees/).count(), 0);
+  await page.getByRole('button', { name: 'Close phone' }).tap();
+  await page.clock.runFor(1200);
+  await page.getByText('Reopen phone').tap();
+  await unread.tap();
+  await page.getByText(/two coffees/).waitFor();
+  assert.equal(await page.locator('.incoming').count(), 1);
+  await page.getByText('‹ Messages').tap();
+  await page.getByText('‹ Back').tap();
+  assert.equal(await unread.count(), 0);
+});
+
 test('phone workshop shares one shell across home, contacts and JFK without touching saves', async t => {
   const page = await newPage(t, {viewport:{width:1320,height:900}});
   await page.goto(url + 'phone.html');
@@ -1049,12 +1100,14 @@ test('phone workshop shares one shell across home, contacts and JFK without touc
     }
   }
   await page.locator('iframe').last().scrollIntoViewIfNeeded();
+  await family.locator('.messages-icon.has-unread').click();
   await family.locator('.phone-replies button').last().scrollIntoViewIfNeeded();
   await family.getByRole('button',{name:/so pretty/}).click();
   await family.getByText(/through your eyes/).waitFor();
   await family.getByRole('button',{name:'Close phone'}).click();
   await family.locator('.phone-card').waitFor({state:'detached'});
   await family.getByText('Reopen phone').click();
+  await family.getByRole('button', { name: 'Messages' }).click();
   await family.getByText(/Honey, have you landed/).waitFor();
   assert.equal(await page.evaluate(()=>localStorage.getItem('nyusim.save.v1')),null);
 });

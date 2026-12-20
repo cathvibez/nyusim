@@ -243,6 +243,9 @@ button.danger { background: var(--red); color: #fff; border: none; border-radius
 /* Keep each course and its action together across search, cart and confirmation. */
 @media (max-width: 980px) {
   .albert { grid-template-columns: minmax(0, 1fr); }
+}
+.alb-body { container-type: inline-size; }
+@container (max-width: 980px) {
   .alb-main { scroll-padding-bottom: 116px; }
   .alb-table, .alb-table tbody { display: block; background: transparent; }
   .alb-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
@@ -1346,3 +1349,94 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
 .credit-track button[aria-pressed=true]::before { content: '♫'; color: #98edcd; }
 .credit-track button[aria-pressed=true] { color: #98edcd; }
 .credit-track a { margin-left: 26px; }
+
+/* Phone notifications */
+.messages-icon {
+  position: relative;
+  background: linear-gradient(#63f47a, #0bbb43);
+}
+.messages-icon::before {
+  content: '';
+  width: 74%;
+  height: 66%;
+  background: white;
+  border-radius: 50%;
+  box-shadow: -9px 13px 0 -12px white;
+}
+.messages-icon.has-unread::after, .phone-btn.has-unread::after {
+  content: '';
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #ff353b;
+  border: 2px solid white;
+  top: -4px;
+  right: -4px;
+}
+.phone-btn.has-unread::after { left: -4px; right: auto; }
+.arrival-home {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  align-items: center;
+  gap: 12px;
+  background: radial-gradient(ellipse at 50% 42%, #ca83f866, transparent 66%);
+}
+.arrival-home b { font: 600 30px var(--font); }
+.arrival-home img { width: min(70%, 25dvh); image-rendering: pixelated; }
+.arrival-home .app { padding: 12px 24px; border-radius: 24px; background: #ffffff20; }
+.arrival-home .app-label { font-size: 15px; }
+.jfk .actions > .notification::before {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  background: url('/sprites/item_smartphone.png') center / contain no-repeat;
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+  margin-right: 6px;
+}
+.typing { color: #807b8b; letter-spacing: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .incoming { animation: message-pop .24s ease-out; transform-origin: bottom left; }
+  .incoming.sent { transform-origin: bottom right; }
+  .typing { animation: typing-pulse .45s alternate infinite; }
+  @keyframes message-pop { from { opacity: 0; transform: translateY(6px) scale(.86); } }
+  @keyframes typing-pulse { to { opacity: .6; } }
+}
+
+/* Albert shares the handset and keeps registration actions below the course list. */
+.phone-screen:has(.mobile-albert) { padding: 0; overflow: hidden; }
+.mobile-albert { display: flex; flex-direction: column; flex: 1; min-height: 0; background: #f4f1fa; color: var(--ink); font: 14px var(--body); }
+.mobile-albert .alb-top { padding: 4px 12px; gap: 6px; background: linear-gradient(115deg,#44066e,#761bb8); }
+.mobile-albert .alb-logo b { font-size: 16px; letter-spacing: 1px; }
+.mobile-albert .alb-x { order: -1; min-width: 44px; width: auto; height: 44px; padding: 0; font-size: 14px; }
+.mobile-albert .alb-clock { padding: 5px; font: 600 12px var(--body); font-variant-numeric: tabular-nums; }
+.alb-tabs { display: flex; background: white; }
+.alb-tabs button { flex: 1; min-height: 44px; font: 600 14px var(--body); border: 0; border-bottom: 3px solid transparent; background: none; color: #635771; }
+.alb-tabs button[aria-pressed=true] { color: var(--violet); border-color: var(--violet); }
+.mobile-albert .alb-main { padding: 10px; scroll-padding-bottom: 10px; overscroll-behavior: contain; }
+.alb-filter { width: 100%; padding: 10px 12px; margin-bottom: 10px; border: 1px solid #d6cbe4; border-radius: 12px; font: 16px var(--body); }
+.mobile-albert .alb-table tr[hidden] { display: none; }
+.mobile-albert .alb-table tr { grid-template-areas: "course course" "time time" "room credits" "seats action"; border-color: #e0d8ec; border-radius: 15px; }
+.mobile-albert .alb-table td:first-child { line-height: 1.35; }
+.mobile-albert .alb-table td:first-child b { font-size: 12px; letter-spacing: .04em; }
+.mobile-albert .alb-btn { min-height: 44px; padding: 6px 9px; border-radius: 12px; white-space: normal; }
+.mobile-albert .alb-btn:not(.ghost) { background: var(--violet); color: white; border: none; }
+.mobile-albert .alb-footer { position: static; flex: none; gap: 5px; background: white; padding: 9px 12px 12px; margin: 0; border-top: 1px solid #d6cbe4; }
+.mobile-albert .alb-footer > div { font-size: 12px; max-height: 42px; overflow: auto; }
+.mobile-albert .alb-footer .alb-btn { flex: 1; font-size: 13px; }
+.mobile-albert .alb-footer .primary:only-of-type { width: auto; flex: auto; }
+.mobile-albert .alb-login { margin: 8px auto; }
+.mobile-albert .duo-phone { width: 100%; border: none; border-radius: 16px; transform: none; }
+.mobile-albert .alb-result { flex-wrap: wrap; }
+.mobile-albert .alb-day { border-radius: 12px; padding: 10px; }
+.mobile-albert .alb-day > b { text-align: left; }
+.mobile-albert .alb-block { padding: 8px; }
+@media (max-height: 450px) {
+  .mobile-albert .alb-top { padding-block: 0; }
+  .mobile-albert .alb-footer { padding: 4px 8px; }
+  .mobile-albert .alb-planner { display: none; }
+}

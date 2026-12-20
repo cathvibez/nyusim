@@ -1,14 +1,12 @@
 import { parkTracks } from '../content/parkMusic';
 import type { ParkMusic } from '../game/parkMusic';
 import { confirmAction } from './speech';
-import { myElo, earnedBadges } from '../game/chessRating';
+import { openAlbert } from '../minigames/albert/albert';
 import { TASKS } from '../content/days';
-import { enrolledCourses, nextMeeting } from '../game/schedule';
 import { PHOTO_SPOTS, photoCount, hasPhoto, polaroidHtml } from '../content/photos';
 import { COLLECTIBLES, foundCount, isFound, SET_TITLE } from '../content/collectibles';
-// The in-game phone: hub for mini-games, stats and help.
-import { el, isTouch } from './dom';
-import { openHandset, bubble, phoneThread } from './handset';
+import { el } from './dom';
+import { openHandset, bubble, phoneThread, messagesApp, deliver } from './handset';
 import { save, session, resetSave, fmtClock, fmtDayClock, calendarMinutes, currentDay } from '../game/state';
 import { CONTACT_INFO, savedContacts, textsFrom, unreadCount, markRead, spotKnown, spotsRevealed, type ContactId } from '../game/contacts';
 import { daysOn, nextGoal, isDone, todoLeft, setStoryFlag } from '../game/days';
@@ -16,21 +14,22 @@ import { reminders, addReminder, toggleReminder, deleteReminder, clearDone, over
 
 export interface PhoneApps {
   music: ParkMusic;
-  albert(): void;
   race(): void;
   map(pin?: string): void;
 }
 
 export function openPhone(apps: PhoneApps) {
   session.busy = true;
+  let registration: ReturnType<typeof openAlbert> | undefined;
   const { screen, close } = openHandset('Phone', () => {
     apps.music.onChange = undefined;
     session.busy = false;
-  });
+  }, exit => registration ? registration.requestExit(exit) : exit());
   if (daysOn() && save.flags.todoIntro) setStoryFlag('phoneSeen');
 
   const home = () => {
     apps.music.onChange = undefined;
+    screen.scrollTop = 0;
     screen.innerHTML = '';
     screen.append(
       el('div', { className: 'phone-status', html: `<span>${fmtDayClock(session.clock)}</span><span>NYU-WiFi ▂▄▆ · $${save.money.toFixed(0)}</span>` }),
@@ -38,7 +37,7 @@ export function openPhone(apps: PhoneApps) {
     );
     const next = reminders().filter((r) => !r.done).sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity))[0];
     if (next) {
-      const w = el('button', { className: `rem-widget${isOverdue(next) ? ' late' : ''}`, onClick: remindersPage }, [
+      const w = el('button', { className: `rem-widget${isOverdue(next) ? ' late' : ''}`, onClick: () => todoPage(true) }, [
         el('span', { className: 'rem-widget-k', text: '🔔 Up next' }),
         el('span', { text: next.text }),
       ]);
@@ -47,7 +46,7 @@ export function openPhone(apps: PhoneApps) {
     }
     const grid = el('div', { className: 'app-grid' });
     const app = (icon: string, label: string, color: string, fn: () => void, badge?: string) => {
-      const b = el('button', { className: 'app', onClick: fn }, [
+      const b = el('button', { className: label === 'Albert' ? 'app app-albert' : 'app', onClick: fn }, [
         el('div', { className: 'app-icon', text: icon }),
         el('div', { className: 'app-label', text: label }),
       ]);
@@ -55,24 +54,27 @@ export function openPhone(apps: PhoneApps) {
       if (badge) b.append(el('span', { className: 'app-badge', text: badge }));
       grid.append(b);
     };
-    if (daysOn() && save.flags.todoIntro) app('★', 'To-do', '#d39022', todoPage, todoLeft() ? String(todoLeft()) : undefined);
-    app('🗓️', 'Albert', '#57068c', () => { close(); apps.albert(); }, daysOn() || save.albert.runs ? undefined : '!');
+    const due = overdueCount() + (save.flags.todoIntro ? todoLeft() : 0);
+    app('★', 'To-do', '#d39022', () => todoPage(), due ? String(due) : undefined);
+    app('🗓️', 'Albert', '#57068c', () => {
+      screen.replaceChildren();
+      registration = openAlbert(() => { registration = undefined; home(); }, screen);
+    }, daysOn() || save.albert.runs ? undefined : '!');
     app('⏱️', 'Next Class', '#e63946', () => { close(); apps.race(); });
-    app('🗺️', 'Map & Bike', '#2a9d8f', () => { close(); apps.map(); });
-    const late = overdueCount();
-    app('🔔', 'Reminders', '#ffb703', remindersPage, late ? String(late) : undefined);
-    const unread = unreadCount();
-    app('📇', 'Contacts', '#264653', contacts, unread ? String(unread) : undefined);
+    grid.append(messagesApp(unreadCount() > 0, () => {
+      const pending = savedContacts().filter(id => unreadCount(id));
+      if (pending.length === 1) thread(pending[0]);
+      else contacts();
+    }));
     app('📷', 'Polaroids', '#e76f51', album, photoCount() ? `${photoCount()}/${PHOTO_SPOTS.length}` : undefined);
     app('🧳', 'Lost & Found', '#8d6e63', lostFound, foundCount() ? `${foundCount()}/${COLLECTIBLES.length}` : undefined);
-    app('📊', 'Stats', '#f4a261', stats);
-    app('❓', 'How to play', '#457b9d', help);
     app('⚙️', 'Settings', '#6c757d', settings);
     app('💿', 'Credits', '#dc795b', credits);
     screen.append(grid);
   };
 
   const page = (title: string, body: HTMLElement) => {
+    screen.scrollTop = 0;
     screen.innerHTML = '';
     screen.append(
       el('div', { className: 'phone-page-head' }, [el('button', { className: 'back', text: '‹ Back', onClick: home }), el('b', { text: title })]),
@@ -81,10 +83,18 @@ export function openPhone(apps: PhoneApps) {
   };
 
   /** A single main destination, completed history and discovered side quests. */
-  const todoPage = () => {
+  const todoPage = (jumpToReminders = false) => {
+    const body = el('div', { className: 'phone-body todo' });
+    if (daysOn() && save.flags.todoIntro) appendStory(body);
+    const heading = el('h4', { text: 'Reminders' });
+    body.append(heading, reminderList());
+    page('To-do', body);
+    if (jumpToReminders) screen.scrollTop = heading.getBoundingClientRect().top - screen.getBoundingClientRect().top;
+  };
+
+  const appendStory = (body: HTMLElement) => {
     const day = currentDay();
     const goal = nextGoal();
-    const body = el('div', { className: 'phone-body todo' });
     const title = day === 1 ? 'Moving in' : save.flags.firstClass ? 'Beyond the Square' : 'Finding your place';
     body.append(el('p', { className: 'todo-day', text: `Day ${day} · ${title}` }));
     if (goal) body.append(el('button', { className: 'story-next', onClick: () => {
@@ -106,10 +116,9 @@ export function openPhone(apps: PhoneApps) {
     body.append(el('h4', { text: 'Side quests · optional' }));
     if (!side.length) body.append(el('small', { text: 'Meet people around the Square to discover more.' }));
     for (const task of side) body.append(el('p', { className: 'story-side', text: (isDone(task) ? '✓ ' : '') + task.text }));
-    page('To-do', body);
   };
 
-  const remindersPage = () => {
+  const reminderList = () => {
     const body = el('div', { className: 'phone-body rem' });
     const draw = () => {
       body.innerHTML = '';
@@ -138,7 +147,6 @@ export function openPhone(apps: PhoneApps) {
 
       // ---- list
       const list = [...reminders()].sort((a, b) => Number(a.done) - Number(b.done) || (a.due ?? Infinity) - (b.due ?? Infinity));
-      if (!list.length) body.append(el('p', { className: 'rem-empty', text: 'Nothing to do. Suspicious. Add something, or pick a suggestion below.' }));
       const ul = el('ul', { className: 'rem-list' });
       for (const r of list) {
         const meta = [r.auto ? 'auto ✓' : '', dueLabel(r)].filter(Boolean).join(' · ');
@@ -162,28 +170,7 @@ export function openPhone(apps: PhoneApps) {
       }
     };
     draw();
-    page('Reminders', body);
-  };
-
-  const stats = () => {
-    const meeting = nextMeeting();
-    const schedule = enrolledCourses().map(c => {
-      const record = save.race.attendance?.[c.id];
-      return `<li>${c.title} · ${c.days} ${fmtClock(c.start)} · ${c.room}<br>${c.professor} · ${record ? record.grade + ' · ' + record.visits + ' visits' : 'No grade yet'}</li>`;
-    }).join('');
-    const best = Object.entries(save.race.best).map(([k, v]) => `<li>${k}: ${v.toFixed(0)}s to spare</li>`).join('') || '<li>No classes made yet</li>';
-    page('Stats', el('div', { className: 'phone-body', html: `
-      <h4>💵 Wallet</h4><p>$${save.money.toFixed(2)}</p>
-      <h4>♟️ Chess corner ${save.flags.parkChampion ? '🏆 Champion' : ''}</h4><p>Elo ${myElo()}${save.chess.rated ? '' : ' (no rated games yet)'} · ${save.chess.wins}W · ${save.chess.losses}L · ${save.chess.draws}D<br>Badges: ${earnedBadges().map((b) => `${b.icon} ${b.name}`).join(' · ') || 'beat a hustler to earn one'}</p>
-      <h4>⏱️ Next Class</h4>${meeting ? `<b>${meeting.weekday} · ${fmtClock(meeting.course.start)} · ${meeting.course.title}</b><ul>${schedule}</ul>` : 'Register in Albert for a weekly schedule.'}<p>${save.race.onTime}/${save.race.runs} on time</p><ul>${best}</ul>
-      <h4>🥙 Lunch Rush</h4><p>${save.lunch.served} customers served · best shift $${save.lunch.bestTips.toFixed(2)}</p>
-      <h4>🎹 Jazz Hands</h4><p>${save.piano.runs} sets played · best score ${save.piano.bestScore}</p>
-      <h4>🎤 Look-alike judging</h4><p>Best ${save.lookalike.bestCorrect}/5 · lifetime ${save.lookalike.net >= 0 ? '+' : '−'}$${Math.abs(save.lookalike.net)}</p>
-      <h4>🗓️ Albert</h4><p>Best schedule score: ${save.albert.bestScore}<br>${save.albert.bestSchedule.join('<br>')}</p>
-      <h4>🐿️ Squirrel Dex</h4><p>${save.squirrel.dex.length}/6 breeds · ${save.squirrel.heistWins} rescues</p>
-      <h4>🎟️ Invitations</h4><p>${[save.flags.sunsetSet && 'Sunset encore',save.flags.archFinal && 'Arch Invitational', save.chess.beaten.length >= 3 && 'Park chess final', save.lunch.served >= 20 && 'Staff meals'].filter(Boolean).join(' · ') || 'Keep playing to unlock events.'}</p>
-      <h4>🤝 Friends</h4><p>${Object.entries(save.friendship).map(([k, v]) => `${k} ×${v}`).join(' · ') || 'Go say hi to people'}</p>
-    ` }));
+    return body;
   };
 
   const album = () => {
@@ -217,16 +204,18 @@ export function openPhone(apps: PhoneApps) {
         ...(n ? [el('span', { className: 'contact-dot', text: String(n) })] : []),
       ]));
     }
-    page('Contacts', body);
+    page('Messages', body);
   };
 
   const thread = (id: ContactId) => {
-    markRead(id);
     const info = CONTACT_INFO[id];
     const body = phoneThread(screen, `${info.emoji} ${info.name}`, contacts);
     const texts = textsFrom(id);
     if (!texts.length) body.append(el('p', { className: 'fine', text: `${info.name} hasn’t texted yet.` }));
-    for (const t of texts) body.append(bubble(t.text, { time: fmtClock(t.at) }));
+    const pending = texts.filter(t => !t.read);
+    const render = (t: typeof texts[number]) => bubble(t.text, { time: fmtClock(t.at) });
+    body.append(...texts.filter(t => t.read).map(render));
+    if (pending.length) deliver(body, pending.map(render), undefined, i => markRead(pending[i]));
   };
 
   const lostFound = () => {
@@ -245,18 +234,6 @@ export function openPhone(apps: PhoneApps) {
       ]));
     }
     page('Lost & Found', body);
-  };
-
-  const help = () => {
-    page('How to play', el('div', { className: 'phone-body', html: `
-      ${isTouch() ? '<p><b>Move:</b> drag the stick. Tap 🏃 to run (uses energy).</p>\n      <p><b>Talk:</b> walk up to someone and tap 💬.</p>' : '<p><b>Move:</b> WASD / arrows. Hold <b>Shift</b> to run (uses energy).</p>\n      <p><b>Talk:</b> walk up to someone and press <b>E</b>.</p>'}
-      <p><b>♟️ Chess:</b> the hustlers in the southwest corner of the park play for money.</p>
-      <p><b>⏱️ Next Class:</b> race across the Square before the clock hits :00. Dodge tourists and TikTokers. Sami's halal boosts your run.</p>
-      <p><b>🗓️ Albert:</b> log in at Bobst (or from here) and survive registration day.</p>
-      <p><b>🧳 Lost &amp; Found:</b> 8 things are hidden around the Square, some behind buildings. Walk over one to grab it.</p>
-      <p><b>🔔 Reminders:</b> jot to-dos with an in-game time and your phone pings you when it's due. Suggested tasks check themselves off.</p>
-      <p class="fine">Fan-made and unofficial. Not affiliated with New York University. Map data © OpenStreetMap contributors (ODbL). Pixel sprites: custom Nano Banana set · Rhapsody in Blue recording: Paul Whiteman Concert Orchestra with George Gershwin, 1924 (public domain, Library of Congress National Jukebox). All characters are fictional.</p>
-    ` }));
   };
 
   const musicSwitch = () => {
