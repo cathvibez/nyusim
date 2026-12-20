@@ -1,3 +1,4 @@
+import { localizeLabel } from '../ui/language';
 // Procedurally drawn characters (no image assets). Positions are in meters.
 import Phaser from 'phaser';
 import { S, CHAR_SCALE } from '../config';
@@ -167,6 +168,7 @@ export class Character {
           backgroundColor: '#ffffffd9', padding: { x: 5, y: 2 },
         })
         .setOrigin(0.5, 1);
+      localizeLabel(this.tag);
     }
     this.sync();
   }
@@ -225,6 +227,7 @@ export class Character {
         backgroundColor: '#ffffff', padding: { x: 8, y: 5 }, wordWrap: { width: 220 }, align: 'center',
       })
       .setOrigin(0.5, 1);
+    localizeLabel(this.bubble);
     this.sync();
     this.bubbleTimer = this.scene.time.delayedCall(ms, () => {
       this.bubble?.destroy();

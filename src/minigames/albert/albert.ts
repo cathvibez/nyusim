@@ -1,6 +1,7 @@
 // Mini-game 1: the Albert course registration rush.
 // Plan a cart → survive Duo → wait for 9:00:00 → check boxes, Enroll, Finish Enrolling
 // while seats evaporate, the wheel spins, and the group chat melts down.
+import { localize } from '../../ui/language';
 import { enrolledCourses } from '../../game/schedule';
 import { confirmAction } from '../../ui/speech';
 import { finishActivity, minutes } from '../../game/activities';
@@ -185,7 +186,7 @@ export function openAlbert(onDone: () => void, handset?: HTMLElement) {
       const term = query.trim().toLowerCase();
       let matches = 0;
       CATALOG.forEach((c, i) => {
-        const match = [c.code, c.title, c.professor].some(value => value.toLowerCase().includes(term));
+        const match = [c.code, c.title, c.professor, localize(c.title), localize(c.professor)].some(value => value.toLowerCase().includes(term));
         tbody.rows[i].hidden = !match;
         if (match) matches++;
       });

@@ -1,3 +1,4 @@
+import { applyLanguage } from './language';
 // The movie owns its canvas, audio and input until the park takes over.
 // Keep this separate from save.seenIntro, which controls the park welcome.
 const seenKey = 'nyusim.flightSeen.v1';
@@ -85,6 +86,7 @@ async function previewNight() {
   location.reload();
 }
 
+applyLanguage();
 if(params.has('night')) void previewNight();
 else if (params.has('jfk')) land();
 else if (shouldPlay()) {

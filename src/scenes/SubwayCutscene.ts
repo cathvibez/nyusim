@@ -1,3 +1,4 @@
+import { localize } from '../ui/language';
 // Animated subway car interior cutscene: your student rides the chosen line with scrolling
 // tunnel/bridge views, live LED stop map, swaying straps, PA announcements, and station arrival.
 import Phaser from 'phaser';
@@ -294,7 +295,7 @@ export class SubwayCutscene extends Phaser.Scene {
 
     // Top LED line (direction + next stop)
     const dirLabel = outcome.dir === 'down' ? 'DOWNTOWN' : 'UPTOWN';
-    this.ledTitle = this.add.text(boxX + 58, boxY + 10, `${dirLabel} ${outcome.line} · NEXT: ${outcome.stops[1] ?? outcome.stationSign}`.toUpperCase(), {
+    this.ledTitle = this.add.text(boxX + 58, boxY + 10, localize(`${dirLabel} ${outcome.line} · NEXT: ${outcome.stops[1] ?? outcome.stationSign}`.toUpperCase()), {
       fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
       fontSize: '12px',
       fontStyle: '700',
@@ -605,10 +606,10 @@ export class SubwayCutscene extends Phaser.Scene {
     // Update top LED headline
     const dirLabel = outcome.dir === 'down' ? 'DOWNTOWN' : 'UPTOWN';
     if (p >= 0.78) {
-      this.ledTitle.setText(`NOW ARRIVING: ${outcome.stationSign}`).setColor('#6ef09c');
+      this.ledTitle.setText(localize(`NOW ARRIVING: ${outcome.stationSign}`)).setColor('#6ef09c');
     } else {
       const nextStop = outcome.stops[Math.min(n - 1, currentIdx + 1)] ?? outcome.stationSign;
-      this.ledTitle.setText(`${dirLabel} ${outcome.line} · NEXT: ${nextStop}`.toUpperCase()).setColor('#ffd166');
+      this.ledTitle.setText(localize(`${dirLabel} ${outcome.line} · NEXT: ${nextStop}`.toUpperCase())).setColor('#ffd166');
     }
   }
 
@@ -627,7 +628,7 @@ export class SubwayCutscene extends Phaser.Scene {
 
     // Crisp speech bubble cleanly above the student's head (and below the YORK ST plaque!)
     const box = this.add.container(360, 206);
-    const txt = this.add.text(0, 0, outcome.reaction, {
+    const txt = this.add.text(0, 0, localize(outcome.reaction), {
       fontFamily: 'Fredoka Variable, system-ui, sans-serif',
       fontSize: '14px',
       fontStyle: '600',

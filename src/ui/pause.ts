@@ -1,3 +1,4 @@
+import { languageButton } from './language';
 // Pause menu: freezes the world and offers Resume, Redo Day / Next Day, controls, and saved settings.
 import { confirmAction } from './speech';
 import { el, modal, isTouch, toast } from './dom';
@@ -67,14 +68,14 @@ export function openPause(cb: PauseCallbacks) {
   const show = (t: Tab) => {
     tab = t;
     card.replaceChildren(...(t === 'menu' ? menu() : t === 'controls' ? controls() : settings()));
-    (card.querySelector('button') as HTMLButtonElement | null)?.focus({ preventScroll: true });
+    card.querySelector<HTMLButtonElement>('button:not(.language-toggle)')?.focus({ preventScroll: true });
   };
 
   const header = (title: string, back = true) =>
     el('div', { className: 'pause-head' }, [
       back ? el('button', { className: 'pause-back', text: '‹ Back', attrs: { 'aria-label': 'Back' }, onClick: () => show('menu') }) : el('span'),
       el('h2', { text: title }),
-      el('span', { className: 'pause-badge', text: 'PAUSED' }),
+      back ? el('span', { className: 'pause-badge', text: 'PAUSED' }) : languageButton(),
     ]);
 
   const snapSummary = () => {

@@ -1,3 +1,4 @@
+import { languageButton } from './ui/language';
 import Phaser from 'phaser';
 import '@fontsource-variable/fredoka';
 import './styles.css';
@@ -70,7 +71,10 @@ function intro() {
     persist();
   });
   card.append(
-    el('div', { className: 'intro-badge', text: 'NYU SIM' }),
+    el('div', { className: 'intro-head' }, [
+      el('div', { className: 'intro-badge', text: 'NYU SIM' }),
+      languageButton(),
+    ]),
     el('h1', { text: 'Survive the Square' }),
     el('p', { text: 'It\'s orientation week. You just got to NYU.' }),
     save.flags.story

@@ -240,7 +240,8 @@ interface PendingPurchase {
 
 export function openMachineModal(onDone: (bought: boolean) => void) {
   let bought = false;
-  let lang: Lang = (sub().lang as Lang) || 'en';
+  const chineseUI = document.documentElement.lang === 'zh-CN';
+  let lang: Lang = (sub().lang as Lang) || (chineseUI ? 'zh' : 'en');
   const m = modal('subway', () => onDone(bought), { button: true });
   const { card } = m;
 
@@ -290,7 +291,7 @@ export function openMachineModal(onDone: (bought: boolean) => void) {
     );
   };
 
-  const render = (screen: 'lang' | 'menu' = sub().lang ? 'menu' : 'lang', msg?: string) => {
+  const render = (screen: 'lang' | 'menu' = sub().lang || chineseUI ? 'menu' : 'lang', msg?: string) => {
     const t = T[lang];
     if (screen === 'lang') {
       card.replaceChildren(

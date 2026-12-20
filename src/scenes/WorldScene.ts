@@ -1,3 +1,4 @@
+import { localizeLabel } from '../ui/language';
 import { callDue, weekGoal } from '../content/orientation';
 import { familyCall, openMeeting } from '../ui/orientation';
 import Phaser from 'phaser';
@@ -577,6 +578,8 @@ export class WorldScene extends Phaser.Scene {
         npc.sign = this.add.text(X, Y - 18, def.sign ?? '', { fontFamily: 'Fredoka Variable, sans-serif', fontSize: '12px', color: '#fff', backgroundColor: '#57068c', padding: { x: 4, y: 1 }, fontStyle: '700' })
           .setOrigin(0.5, 1).setDepth(1e6);
       }
+      if (npc.badge) localizeLabel(npc.badge);
+      if (npc.sign) localizeLabel(npc.sign);
       this.npcs.push(npc);
     }
   }

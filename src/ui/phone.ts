@@ -1,3 +1,4 @@
+import { languageButton } from './language';
 import { callDue, meetings, weekGoal } from '../content/orientation';
 import { familyCall } from './orientation';
 import { birthday, objects } from '../flight/birthday';
@@ -42,7 +43,7 @@ export function openPhone(apps: PhoneApps) {
     if (next) {
       const w = el('button', { className: `rem-widget${isOverdue(next) ? ' late' : ''}`, onClick: () => todoPage(true) }, [
         el('span', { className: 'rem-widget-k', text: '🔔 Up next' }),
-        el('span', { text: next.text }),
+        el('span', { text: next.text, attrs: { translate: next.auto ? 'yes' : 'no' } }),
       ]);
       if (next.due !== undefined) w.append(el('small', { text: dueLabel(next) }));
       screen.append(w);
@@ -175,7 +176,7 @@ export function openPhone(apps: PhoneApps) {
         const meta = [r.auto ? 'auto ✓' : '', dueLabel(r)].filter(Boolean).join(' · ');
         ul.append(el('li', { className: `rem-item${r.done ? ' done' : ''}${isOverdue(r) ? ' late' : ''}` }, [
           el('button', { className: 'rem-check', text: r.done ? '✓' : '', attrs: { 'aria-label': r.done ? 'Mark not done' : 'Mark done' }, onClick: () => { toggleReminder(r.id); draw(); } }),
-          el('div', { className: 'rem-text' }, [el('span', { text: r.text }), ...(meta ? [el('small', { text: meta })] : [])]),
+          el('div', { className: 'rem-text' }, [el('span', { text: r.text, attrs: { translate: r.auto ? 'yes' : 'no' } }), ...(meta ? [el('small', { text: meta })] : [])]),
           el('button', { className: 'rem-del', text: '×', attrs: { 'aria-label': 'Delete reminder' }, onClick: () => { deleteReminder(r.id); draw(); } }),
         ]));
       }
@@ -312,6 +313,7 @@ export function openPhone(apps: PhoneApps) {
   const settings = () => {
     const body = el('div', { className: 'phone-body' });
     body.append(
+      languageButton(),
       musicSwitch().button,
       el('p', { text: 'Progress is saved in this browser automatically.' }),
       el('button', { className: 'danger', text: 'Reset save data', onClick: async () => { if (await confirmAction('Reset save data', 'Erase all progress? This reloads the game.', 'Erase progress')) resetSave(); } }),

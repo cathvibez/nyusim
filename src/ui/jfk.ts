@@ -1,3 +1,4 @@
+import { languageButton } from './language';
 import { journey, livingExpenses, type Journey } from './journey';
 import { carousel, checkedBag } from '../flight/carousel';
 import { loadTrolley, type AirportProgress } from './trolley';
@@ -96,6 +97,7 @@ export async function arrive(root: HTMLElement, leave: () => void) {
   },'airport-sound');
   let muted=true;
   sound.setAttribute('aria-pressed','false');
+  root.append(languageButton());
   let interval = 0;
   const clamp = (v:number,min:number,max:number) => Math.max(min,Math.min(max,v));
   function resize() {

@@ -1,6 +1,7 @@
 // Contacts: people in the Square give you their number once they like you.
 // Saved numbers live in the phone's Messages app, along with the texts they send.
 import { save, session, calendarMinutes, persist } from './state';
+import { localize } from '../ui/language';
 import { toast } from '../ui/dom';
 import { PHOTO_SPOTS, hasPhoto } from '../content/photos';
 
@@ -45,7 +46,7 @@ export function markRead(message: Text) {
 export function sendText(from: ContactId, text: string) {
   cs().texts.push({ from, text, at: session.clock });
   persist();
-  const first = text.split('\n')[0];
+  const first = localize(text).split('\n')[0];
   toast(`💬 ${CONTACT_INFO[from].name}: ${first.length > 60 ? `${first.slice(0, 57)}…` : first}`, 'info', 4500);
 }
 

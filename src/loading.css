@@ -102,3 +102,33 @@
   border: 0;
   background: #000;
 }
+
+.language-toggle {
+  font: 700 14px/1.25 system-ui, sans-serif;
+  color: #57068c;
+  background: #fff7e7;
+  border: 2px solid #2e2a3a;
+  border-radius: 16px;
+  padding: 8px 12px;
+  min-height: 40px;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.language-toggle:hover { background: #eee2ff; }
+.language-toggle:active { transform: translateY(2px); }
+.intro-head { position: relative; }
+.intro-head .language-toggle {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  min-height: 0;
+  padding: 4px 10px;
+}
+.intro-head .language-toggle::after { content: ''; position: absolute; inset: -8px -4px; }
+:lang(zh-CN) .intro h1 { font-size: min(7.5vw, 32px); }
+.jfk > .language-toggle { position: absolute; top: max(1.5%, env(safe-area-inset-top)); right: max(2%, env(safe-area-inset-right)); }
+.phone-body .language-toggle { display: block; margin-bottom: 12px; }
+/* Keep the trolley's full-width packing board clear. Return to the hall to switch. */
+.jfk:has(.pack) > .language-toggle { display: none; }

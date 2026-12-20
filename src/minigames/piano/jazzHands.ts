@@ -623,7 +623,7 @@ export function openJazzHands(onDone: () => void) {
           el('span', { className: 'jz-best', text: best.rhapsody ? `Best: ${best.rhapsody}` : 'Not played yet' }),
         ]),
         el('button', { className: 'jz-song lvl-hard', onClick: () => { stopOpening = openBigOpening(card, () => { stopOpening = null; intro(); }); } }, [
-          el('span', { className: 'jz-lvl', text: 'Combo' }),
+          el('span', { className: 'jz-lvl', text: 'Combo', attrs: { 'data-music-combo': '' } }),
           el('b', { text: '🎆 The Big Opening' }),
           el('span', { className: 'jz-blurb', text: 'Learn the famous opening line on a real piano layout: the run, the wobble, the fall.' }),
           el('span', { className: 'jz-best', text: best.opening ? `Best: ${best.opening}` : 'Not played yet' }),

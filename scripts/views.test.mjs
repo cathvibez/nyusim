@@ -1273,6 +1273,32 @@ for (const [device, width, height] of [['desktop', 1280, 720], ['touch', 390, 84
   }
 }
 
+test('Language switches in place and persists across views and reloads', async t => {
+  const page = await newPage(t, { hasTouch: true, viewport: { width: 375, height: 780 } });
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await page.getByRole('button', { name: '简体中文' }).tap();
+  assert.equal(await page.locator('html').getAttribute('lang'), 'zh-CN');
+  await page.getByRole('button', { name: '走进公园 →' }).tap();
+  await page.locator('[data-view=perspective]').tap();
+  await ready(page, 'perspective');
+  await page.reload();
+  await ready(page, 'perspective');
+  await page.getByRole('button', { name: '暂停 (Esc)' }).tap();
+  assert.equal(await page.locator('.pause h2').innerText(), '休息一下');
+  await page.getByRole('button', { name: 'English' }).tap();
+  assert.equal(await page.locator('.pause h2').innerText(), 'Taking a breather');
+  assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+  await page.getByRole('button', { name: 'Resume' }).tap();
+  await page.getByRole('button', { name: 'Open phone (P)' }).tap();
+  await page.getByText('Settings', { exact: true }).tap();
+  await page.getByRole('button', { name: '简体中文' }).tap();
+  await page.getByRole('button', { name: '关闭手机' }).tap();
+  await page.locator('[data-view=classic]').tap();
+  await ready(page, 'classic');
+  assert.match(await page.locator('.hud-clock').innerText(), /第1天/);
+});
+
 for (const [profile, width, height] of [['desktop', 1280, 720], ['touch', 390, 844]]) {
   test('Performance park ' + profile, async t => {
     const page = await newPage(t, {
@@ -1281,3 +1307,46 @@ for (const [profile, width, height] of [['desktop', 1280, 720], ['touch', 390, 8
     await measurePark(page, url, ready, enter, profile);
   });
 }
+
+test('Simplified Chinese keeps NPC labels, meal totals and mini-game choices in sync', async t => {
+  const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true });
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await page.getByRole('button', { name: '简体中文' }).tap();
+  await page.locator('.intro .big-btn').tap();
+  await page.locator('.intro').waitFor({ state: 'detached' });
+  const badge = () => page.evaluate(() => window.__game.scene.keys.world.npcs.find(n => n.def.id === 'halal').badge.text);
+  assert.equal(await badge(), '🥙 午餐高峰');
+  await page.evaluate(() => {
+    const world = window.__game.scene.keys.world;
+    world.saveData.settings.textSpeed = 'instant';
+    const { x, y } = world.npcs.find(n => n.def.id === 'halal').ch;
+    world.teleportPlayer([x, y]);
+  });
+  await page.locator('.hud-prompt').filter({ hasText: '和Sami交谈' }).tap();
+  await page.getByText('请给我一份鸡肉盖饭。').tap();
+  await page.getByText('只要白酱，谢谢。').tap();
+  await page.getByText('鸡肉盖饭 · $9.00 · 15分钟 · 付款后余额 $31.00').waitFor();
+  await page.getByRole('button', { name: '取消' }).tap();
+  await page.locator('.dialogue').waitFor({ state: 'hidden' });
+  assert.equal(await page.evaluate(() => window.__game.scene.keys.world.saveData.money), 40);
+  for (const [hook, label] of [
+    ['openPianoClass', '入座 ▶'], ['openLunchRush', '开窗营业 · 90分钟'],
+    ['openJazzHands', '圣者的行进'], ['openLookalike', '坐上评委席 · 20分钟'],
+    ['openSquirrelWhisperer', '🥜 拿起花生 · 15分钟'],
+  ]) {
+    await page.evaluate(key => window.__game.scene.keys.world.hooks[key](), hook);
+    await page.getByText(label, { exact: true }).waitFor();
+    if (hook === 'openJazzHands') {
+      await page.locator('.jz-song.locked').tap();
+      await page.getByText('等等，慢着。', { exact: false }).waitFor();
+      await page.getByText('行吧。Steinhardt 在哪儿？').tap();
+      await page.getByText('🎼 练习（先上钢琴入门课）').waitFor();
+    }
+    await page.locator('.quit-btn').tap();
+    await page.locator('.modal-backdrop').waitFor({ state: 'detached' });
+  }
+  await page.locator('.pause-btn').tap();
+  await page.getByRole('button', { name: 'English' }).tap();
+  assert.equal(await badge(), '🥙 Lunch Rush');
+});

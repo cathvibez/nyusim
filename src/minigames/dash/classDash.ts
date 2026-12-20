@@ -1,3 +1,4 @@
+import { localize } from '../../ui/language';
 // Mini-game: Next Class, the arcade dash.
 // A 30–40 second lane runner up a Washington Square path to your building, then the
 // door gauntlet: ID tap (Reggie at Silver / Bobst turnstile) and elevator vs. stairs.
@@ -285,7 +286,7 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
           c.fillStyle = '#354441'; c.fillRect(x+21,y-62,5,62);
           c.fillStyle = '#25715d'; c.fillRect(x,y-58,pathL-8,19);
           c.fillStyle = '#fff'; c.font = 'bold 10px system-ui'; c.textAlign='center';
-          c.fillText(silver ? 'WSP E' : stern ? 'W 4 ST' : 'WSP S',x+(pathL-8)/2,y-45);
+          c.fillText(localize(silver ? 'WSP E' : stern ? 'W 4 ST' : 'WSP S'),x+(pathL-8)/2,y-45);
         }
       }
       // finish: the building
@@ -305,7 +306,7 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
         for(const dx of [-40,3]) c.fillRect(W/2+dx,fy-40,37,36);
         c.fillStyle = '#57068c'; c.fillRect(0,fy-76,W,30);
         c.fillStyle = '#fff'; c.font = 'bold 15px system-ui'; c.textAlign = 'center';
-        c.fillText(route.to, W / 2, fy-55, W-20);
+        c.fillText(localize(route.to), W / 2, fy-55, W-20);
       }
       // side trees (behind)
       const drawImg = (im: HTMLImageElement, x: number, y: number, scale: number, flip = false, alpha = 1) => {
@@ -347,7 +348,7 @@ export function openClassDash(onDone: (arrivedAt?: string) => void) {
           drawImg(img.brayden, x, y + 4, 75 / img.brayden.height);
           c.font = '18px system-ui';
           c.textAlign = 'center';
-          if (!o.hit) c.fillText('🔴 LIVE', x, y - 74);
+          if (!o.hit) c.fillText(localize('🔴 LIVE'), x, y - 74);
         } else if (o.kind === 'pigeons') {
           for (let i = 0; i < 3; i++) {
             const fly = o.hit ? age * 60 : 0;

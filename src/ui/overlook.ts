@@ -1,3 +1,4 @@
+import { localize } from './language';
 import { SPEAKERS } from '../content/speakers';
 import { speechCard } from './speech';
 import { brooklynThoughts } from '../content/transitions';
@@ -122,7 +123,7 @@ export async function walkToBridge(card: HTMLElement, camera: () => void, back: 
           thought.textContent = '';
         }
         skip.hidden=false;
-        if(action.textContent!=='Walk to the river') action.textContent='Walk to the river';
+        if(action.textContent!==localize('Walk to the river')) action.textContent='Walk to the river';
       }
       const hide = walking && z > 0;
       if (controls.hidden !== hide) controls.hidden = hide;

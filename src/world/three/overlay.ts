@@ -97,8 +97,8 @@ export class Overlay {
     if (Math.abs(x - player.x) < 66 && dist < 5) {
       bottom = Math.min(bottom, player.y - player.scale * this.world.player.height / S - 26);
     }
-    const name = def.prop === 'kiosk' || def.prop === 'desk' ? def.sign ?? 'ALBERT'
-      : ch.tag?.visible && dist < 14 ? def.name : '';
+    const name = def.prop === 'kiosk' || def.prop === 'desk' ? npc.sign?.text ?? 'ALBERT'
+      : ch.tag?.visible && dist < 14 ? ch.tag.text : '';
     const activity = badge?.visible ? (dist < 14 ? badge.text : badge.text.split(' ')[0]) : '';
     const speech = ch.bubble?.visible ? ch.bubble : undefined;
     if (!name && !activity && !speech) return;

@@ -1,3 +1,4 @@
+import { localize } from './language';
 import { unreadCount } from '../game/contacts';
 // Heads-up display: clock, money, stamina, objective, action button, phone, joystick.
 import { el, uiRoot, isTouch } from './dom';
@@ -101,7 +102,7 @@ export class Hud {
       this.lookButton.classList.toggle('hidden', !name);
     }
     const label = this.looking ? 'Back to park' : 'View ' + name;
-    if (name && this.lookButton.textContent !== label) this.lookButton.replaceChildren(el('span', { text: label }));
+    if (name && this.lookButton.textContent !== localize(label)) this.lookButton.replaceChildren(el('span', { text: label }));
     return this.looking;
   }
 
@@ -202,7 +203,7 @@ export class Hud {
     const hour = session.clock / 60;
     const icon = hour < 6 || hour >= 20 ? '🌙' : hour < 9 ? '🌅' : hour < 17 ? '☀️' : '🌇';
     const clock = `${icon} ${fmtDayClock()}`;
-    if (this.clockEl.textContent !== clock) {
+    if (this.clockEl.textContent !== localize(clock)) {
       this.clockEl.textContent = clock;
       const night = Math.min(1, Math.max(0, (hour - 18) / 3, (8 - hour) / 3));
       const dusk = Math.max(0, 1 - Math.abs(hour - 18) / 2);

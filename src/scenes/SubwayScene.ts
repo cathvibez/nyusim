@@ -1,3 +1,4 @@
+import { localize } from '../ui/language';
 // Playable W 4 St–Washington Sq subway station scene:
 // Walk through the mezzanine (5 ways to pay at the turnstile), step onto the island platform,
 // watch live Uptown/Downtown trains roll in (or summon a line via the countdown board),
@@ -140,7 +141,7 @@ export class TrackTrain {
       const mx = dx * S;
       const pill = scene.add.rectangle(mx, markerY, 44, 13, 0x2a9d8f, 0.94).setStrokeStyle(1.5, 0xffffff);
       const arrow = dir === 'up' ? '▲' : '▼';
-      const lbl = scene.add.text(mx, markerY, `${arrow} BOARD`, {
+      const lbl = scene.add.text(mx, markerY, localize(`${arrow} BOARD`), {
         fontFamily: 'Fredoka Variable, sans-serif',
         fontSize: '8.5px',
         fontStyle: '700',
@@ -406,16 +407,16 @@ export class TrackTrain {
     const dirTag = this.dir === 'up' ? 'UP' : 'DN';
     if (this.phase === 'boarding') {
       const left = Math.max(1, Math.ceil(7.5 - this.phaseT));
-      this.statusText.setText(`${dirTag} BOARDING · ${left}s`).setColor('#6ef09c');
+      this.statusText.setText(localize(`${dirTag} BOARDING · ${left}s`)).setColor('#6ef09c');
     } else if (this.phase === 'approach' || this.phase === 'opening') {
-      this.statusText.setText(`${dirTag} ARRIVING NOW`).setColor('#6ef09c');
+      this.statusText.setText(localize(`${dirTag} ARRIVING NOW`)).setColor('#6ef09c');
     } else if (this.phase === 'closing' || this.phase === 'depart') {
-      this.statusText.setText(`${dirTag} STAND CLEAR`).setColor('#ff9f68');
+      this.statusText.setText(localize(`${dirTag} STAND CLEAR`)).setColor('#ff9f68');
     } else {
       const next = this.signLine;
       this.statusBulletBg.setFillStyle(LINE_BY_ID[next].hex);
       this.statusBulletTxt.setText(next);
-      this.statusText.setText(`${dirTag} NEXT · ${Math.max(1, Math.ceil(2.2 - this.phaseT))}s`).setColor('#ffd166');
+      this.statusText.setText(localize(`${dirTag} NEXT · ${Math.max(1, Math.ceil(2.2 - this.phaseT))}s`)).setColor('#ffd166');
     }
   }
 }
@@ -678,7 +679,7 @@ export class SubwayScene extends Phaser.Scene {
     sg.lineStyle(1.5, 0x1f5f3a, 1).strokeCircle(sx + 26, sy + 2, 5.5).strokeCircle(sx + 26, sy + 56, 5.5);
     // EXIT sign
     sg.fillStyle(0x111111, 1).fillRoundedRect(sx - 2, sy - 16, 48, 13, 2);
-    this.add.text(sx + 22, sy - 9.5, '↑ EXIT', {
+    this.add.text(sx + 22, sy - 9.5, localize('↑ EXIT'), {
       fontFamily: 'Helvetica, Arial, sans-serif', fontSize: '8.5px', fontStyle: '700', color: '#7ee081', resolution: 2,
     }).setOrigin(0.5).setDepth(21);
 
@@ -700,7 +701,7 @@ export class SubwayScene extends Phaser.Scene {
     mg.fillStyle(0x1b2029, 1).fillRect(mx + 9, my - 23, 5, 11);
     mg.fillStyle(0xf4d35e, 1).fillRect(mx - 11, my - 6, 14, 4); // card dispenser tray
     mg.lineStyle(2, 0x2e2a3a, 1).strokeRoundedRect(mx - 19, my - 38, 38, 40, 4);
-    this.add.text(mx, my - 42, '🏧 MetroCard', {
+    this.add.text(mx, my - 42, localize('🏧 MetroCard'), {
       fontFamily: 'Fredoka Variable, sans-serif', fontSize: '9px', fontStyle: '700', color: '#2e2a3a',
       backgroundColor: '#ffd166', padding: { x: 4, y: 1.5 }, resolution: 2,
     }).setOrigin(0.5, 1).setDepth(300);
@@ -786,7 +787,7 @@ export class SubwayScene extends Phaser.Scene {
       const sg = this.add.graphics().setDepth(275);
       sg.fillStyle(0x111111, 0.92).fillRoundedRect(X - w / 2, Y - 8, w, 16, 3);
       sg.lineStyle(1, 0xffffff, 0.7).lineBetween(X - w / 2 + 2, Y - 5.5, X + w / 2 - 2, Y - 5.5);
-      this.add.text(X, Y + 1, label, {
+      this.add.text(X, Y + 1, localize(label), {
         fontFamily: 'Helvetica, Arial, sans-serif', fontSize: '7.5px', fontStyle: '700', color: '#ffffff', resolution: 2,
       }).setOrigin(0.5).setDepth(276);
     };
@@ -810,7 +811,7 @@ export class SubwayScene extends Phaser.Scene {
     kg.fillStyle(0xff6319, 1).fillCircle(kx - 6, ky - 12, 2.5);
     kg.fillStyle(0x9aa4b8, 1).fillRect(kx - 1, ky - 13, 9, 2.5);
     kg.lineStyle(1.8, 0x2e2a3a, 1).strokeRoundedRect(kx - 13, ky - 34, 26, 36, 4);
-    this.add.text(kx, ky - 36, '📺 Trains', {
+    this.add.text(kx, ky - 36, localize('📺 Trains'), {
       fontFamily: 'Fredoka Variable, sans-serif', fontSize: '8.5px', fontStyle: '700', color: '#2e2a3a',
       backgroundColor: '#ffd166', padding: { x: 4, y: 1.5 }, resolution: 2,
     }).setOrigin(0.5, 1).setDepth(300);

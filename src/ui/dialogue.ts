@@ -1,3 +1,4 @@
+import { localize } from './language';
 // Promise-based dialogue box: `await say(...)` resolves with the chosen option index.
 import { speechCard } from './speech';
 import { el, uiRoot } from './dom';
@@ -34,7 +35,9 @@ export function say(speaker: Speaker, text: string, choices: Choice[] = []): Pro
   b.classList.remove('hidden');
 
   b.setAttribute('aria-label', speaker.name);
-  const textEl = el('span');
+  // Translate the whole line before revealing it character by character.
+  text = localize(text);
+  const textEl = el('span', { attrs: { translate: 'no' } });
   const choiceWrap = el('div', { className: 'dlg-choices' });
   const stage = speaker.portrait && !speaker.compact ? el('div', { className: 'dlg-stage' }) : undefined;
   const line = speechCard(speaker, textEl, undefined, stage);
