@@ -40,7 +40,7 @@ const games: Record<string, () => void> = {
   },
   chess: () => openChess('teddy', done, query.has('free') ? 'practice' : undefined),
   albert: () => openAlbert(done),
-  lunch: () => openLunchRush(done),
+  lunch: () => openLunchRush(done, query.has('friends')),
   classroom: () => {
     const course = CATALOG.find(c => c.id === query.get('course')) ?? CATALOG[1];
     const late = query.has('late');

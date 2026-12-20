@@ -493,13 +493,22 @@ kbd { font-family: var(--font); font-size: 12.5px; font-weight: 600; background:
 .lr-stack.coin { width: 58px; }
 .lr-stack-count { position: absolute; right: 0; bottom: 0; font-family: var(--font); font-size: 13px; font-weight: 700; color: #ffd166; }
 .lr-stack:hover .lr-pile-chip { filter: brightness(1.08); }
-.lr-till-readout .lr-due b { color: #fff; }
-.lr-till-readout .lr-given.match b { color: #6ef09c; }
-.lr-till-readout .lr-given.over b { color: #ff8a80; }
-.lr-till.match { border-color: #52d681; box-shadow: 0 0 0 3px rgba(82,214,129,.45); }
-.lr-till.match .lr-give-btn.ready { animation: lr-match-pulse .9s ease-in-out infinite; }
-@keyframes lr-match-pulse { 50% { transform: scale(1.08); box-shadow: 0 0 0 4px rgba(82,214,129,.45), 0 2px 0 #1b4332; } }
-@media (prefers-reduced-motion: reduce) { .lr-till.match .lr-give-btn.ready { animation: none; } }
+.lr-reader {
+  align-self: center; display: flex; align-items: center; gap: 12px; padding: 8px 14px;
+  border: 3px solid var(--ink); border-radius: 14px; background: #eee7dc; color: var(--ink);
+  box-shadow: inset 0 -4px #bcb4af, 0 3px #121722; cursor: pointer;
+}
+.lr-reader svg { width: 38px; }
+.lr-reader b { background: #10332e; color: #96ffbd; font: bold 18px monospace; padding: 12px 8px; border-radius: 6px; }
+.lr-reader i {
+  width: 9px; height: 7px; border-radius: 2px; background: #89909b; margin-right: 26px;
+  box-shadow: 13px 0 #89909b, 26px 0 #89909b, 0 -12px #89909b, 13px -12px #89909b, 26px -12px #89909b,
+              0 12px #d85546, 13px 12px #edb445, 26px 12px #36a771;
+}
+.lr-reader.approved { background: #a9efbb; }
+@media (prefers-reduced-motion: no-preference) {
+  .lr-reader.approved { transform: translateY(-32px) scale(.88); transition: transform .3s ease-out; }
+}
 .lr-till.active .lr-change-dish:hover { border-color: #ffd166; }
 .lr-dish-empty { font-size: 11.5px; color: #8c97aa; font-family: var(--font); margin: 0 auto; }
 .lr-pile-chip { display: inline-grid; place-items: center; font-family: var(--font); font-size: 11px; font-weight: 700; animation: lr-drop .14s ease-out; }
@@ -526,6 +535,7 @@ kbd { font-family: var(--font); font-size: 12.5px; font-weight: 600; background:
   .lr-prep-deck { grid-template-columns: 82px 1fr 90px; gap: 5px; }
   .lr-bottle-svg { width: 32px; height: 52px; }
   .lr-steam-table { gap: 4px; padding: 4px; }
+  .lr-till-readout span { flex-direction: column; gap: 1px; }
   .lr-till-body { grid-template-columns: 1fr; }
   .lr-money-svg { width: 50px; height: 28px; }
 }

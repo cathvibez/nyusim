@@ -7,6 +7,7 @@ import { SPEAKERS } from '../../content/speakers';
 // grab drinks from the ice chest, and count bills & quarters right in the integrated counter drawer.
 import { finishActivity, minutes, bedtime } from '../../game/activities';
 import { save, addMoney, persist, bumpFriend } from '../../game/state';
+import { lunchOrders } from '../../game/lunchOrders';
 import { el, modal } from '../../ui/dom';
 
 const SHIFT_SEC = 60;
@@ -32,9 +33,10 @@ interface Customer {
   name: string;
   face: string;
   order: Order;
+  friend?: Order;
+  packed?: boolean;
   quip?: string;
-  /** Cash bill handed over in cents (1000=$10, 1500=$15, 2000=$20), or 'venmo'. */
-  pays: number | 'venmo';
+  pays: number | 'venmo' | 'card'; // Cash is in cents.
   patience: number;
   waited: number;
   quirk?: 'regular' | 'tourist' | 'dining';
@@ -52,15 +54,10 @@ const DAN: Order = { item: 'lamb', white: 0, hot: 2, drink: 'soda' };
 
 const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
 const centsOf = (o: Order) => ITEMS.find((i) => i.id === o.item)!.cents + DRINK_CENTS[o.drink];
+const totalOf = (c: Pick<Customer, 'order' | 'friend'>) => centsOf(c.order) + (c.friend ? centsOf(c.friend) : 0);
+const currentPlate = (c: Customer) => c.packed && c.friend ? c.friend : c.order;
 const fmtCents = (c: number) => `$${(c / 100).toFixed(2)}`;
 const same = (a: Order, b: Order) => a.item === b.item && a.white === b.white && a.hot === b.hot && a.drink === b.drink;
-
-/** Pick a natural cash bill just above the order total so coin/bill counting is quick and fun. */
-function cashBillFor(totalCents: number): number {
-  if (totalCents < 1000) return 1000; // pays $10 bill -> change $0.25–$2.50
-  if (totalCents < 1500) return Math.random() < 0.65 ? 1500 : 2000; // pays $15 or $20
-  return 2000;
-}
 
 // ---------------------------------------------------------------- Tiny tactile Web Audio foley
 let actx: AudioContext | null = null;
@@ -106,32 +103,39 @@ function playSfx(kind: 'scoop' | 'squirt' | 'clink' | 'coin' | 'bill' | 'serve' 
 
 const shifts = ['First shift', 'Lunch rush', 'After class', 'Midnight rush', 'Sami’s day off'];
 const shiftLevel = () => Math.min(4, Math.floor(save.lunch.served / 4));
-function makeCustomer(id: number, elapsed: number, level: number, queue: readonly Customer[]): Customer {
+function makeCustomer(id: number, elapsed: number, level: number, orders: ReturnType<typeof lunchOrders>, practicePair: boolean, queue: readonly Customer[]): Customer {
   const nextGuest = () => pick(customers.filter(guest => !queue.some(q => q.face === guest.face)));
   const patience = Math.max(16, 29 - level * 2 - elapsed / 10);
   if (level >= 2 && (id === 4 || (id > 6 && Math.random() < 0.15))) {
     return {
       id, name: 'Dan (regular)', face: 'sprites/portrait_dan.png', order: { ...DAN },
-      quip: '“The usual!”', pays: cashBillFor(centsOf(DAN)), patience: patience + 3, waited: 0, quirk: 'regular',
+      quip: '“The usual!”', pays: orders.payment(centsOf(DAN)), patience: patience + 3, waited: 0, quirk: 'regular',
     };
   }
-  const order: Order = {
-    item: level === 0 ? 'chicken' : id === 1 ? pick(['chicken', 'lamb', 'falafel'] as ItemId[]) : pick(ITEMS).id,
-    white: level ? pick([0, 1, 1, 2]) : 1,
-    hot: level ? pick([0, 0, 1, 2]) : id % 2 ? 0 : 1,
-    drink: !level || (level < 3 && id <= 2) ? 'none' : pick(['none', 'none', 'water', 'soda'] as DrinkId[]),
+  const meal = level === 0 ? orders.firstShiftMeal() : {
+    item: id === 1 ? pick(['chicken', 'lamb', 'falafel'] as ItemId[]) : pick(ITEMS).id,
+    white: pick([0, 1, 1, 2]),
+    hot: pick([0, 0, 1, 2]),
   };
+  const order: Order = { ...meal, drink: orders.drink() };
+  if (practicePair || orders.forTwo()) {
+    const friend: Order = {
+      item: pick(ITEMS.filter(i => i.id !== order.item)).id,
+      white: pick([0, 1, 1, 2]), hot: pick([0, 0, 1, 2]), drink: orders.drink(),
+    };
+    return {
+      id, ...nextGuest(), order, friend,
+      pays: orders.payment(totalOf({ order, friend })), patience: patience + 8, waited: 0,
+    };
+  }
   const total = centsOf(order);
-  // Customer #1 always pays cash so you immediately try counting coins/bills in the unified till;
-  // afterwards ~65% cash / ~35% Venmo.
-  const pays: Customer['pays'] = id === 1 || Math.random() < 0.65 ? cashBillFor(total) : 'venmo';
   if (id > 2 && Math.random() < 0.13) {
-    return { id, name: 'Tourist', face: 'sprites/portrait_tourist_mom.png', order, quip: '“From Ohio!”', pays: cashBillFor(total), patience: patience + 3, waited: 0, quirk: 'tourist' };
+    return { id, name: 'Tourist', face: 'sprites/portrait_tourist_mom.png', order, quip: '“From Ohio!”', pays: orders.payment(total), patience: patience + 3, waited: 0, quirk: 'tourist' };
   }
   if (level >= 2 && id > 3 && Math.random() < 0.13) {
-    return { id, name: 'Frosh', face: 'sprites/portrait_frosh_customer.png', order, quip: '“Dining Dollars?”', pays: cashBillFor(total), patience: patience + 2, waited: 0, quirk: 'dining', diningPending: true };
+    return { id, name: 'Frosh', face: 'sprites/portrait_frosh_customer.png', order, quip: '“Dining Dollars?”', pays: orders.payment(total, true), patience: patience + 2, waited: 0, quirk: 'dining', diningPending: true };
   }
-  return { id, ...nextGuest(), order, pays, patience, waited: 0 };
+  return { id, ...nextGuest(), order, pays: orders.payment(total), patience, waited: 0 };
 }
 
 // ---------------------------------------------------------------- Big Diegetic Food & Tool SVGs
@@ -380,8 +384,10 @@ function orderChipsHtml(o: Order): string {
   return chips.join('');
 }
 
-export function openLunchRush(onDone: () => void) {
-  let level = shiftLevel();
+export function openLunchRush(onDone: () => void, practicePair = false) {
+  let orders: ReturnType<typeof lunchOrders>;
+  const currentLevel = () => Math.max(practicePair ? 1 : 0, shiftLevel());
+  let level = currentLevel();
   let reaction = 0;
   let t = 0;
   let running = false;
@@ -389,7 +395,7 @@ export function openLunchRush(onDone: () => void) {
   let queue: Customer[] = [];
   let spawnTimer = 0;
 
-  let phase: 'build' | 'pay' | 'react' = 'build';
+  let phase: 'build' | 'card' | 'pay' | 'react' = 'build';
   const ticket: Order = { item: 'chicken', white: 0, hot: 0, drink: 'none' };
   let picked = false;
   let lastScoopedPan: PanId | null = null;
@@ -432,7 +438,7 @@ export function openLunchRush(onDone: () => void) {
         el('span', { className: 'lr-step-arrow', text: '→' }),
         el('div', { className: 'lr-step-card', html: `<div class="lr-step-bottles">${bottleSvg('white', 1)}${bottleSvg('hot', 1)}</div><b>2. Sauce</b>` }),
         el('span', { className: 'lr-step-arrow', text: '→' }),
-        el('div', { className: 'lr-step-card', html: `<div class="lr-step-pay">${quarterSvg()}</div><b>3. Change</b>` }),
+        el('div', { className: 'lr-step-card', html: `<div class="lr-step-pay">${quarterSvg()}</div><b>3. Checkout</b>` }),
       ]),
       el('div', { className: 'lr-dan-card' }, [
         el('img', { attrs: { src: 'sprites/portrait_dan.png', alt: 'Dan' } }),
@@ -461,7 +467,8 @@ export function openLunchRush(onDone: () => void) {
   const flashEl = el('div', { className: 'lr-flash' });
 
   const start = () => {
-    level = shiftLevel();
+    level = currentLevel();
+    orders = lunchOrders(level);
     resetTicket();
     running = true;
     queue = [];
@@ -490,7 +497,7 @@ export function openLunchRush(onDone: () => void) {
   const spawnCustomer = (audible = true) => {
     if (queue.length >= MAX_QUEUE) return;
     nextId += 1;
-    queue.push(makeCustomer(nextId, t, level, queue));
+    queue.push(makeCustomer(nextId, t, level, orders, practicePair && nextId === 1, queue));
     if (audible) playSfx('arrive');
     renderWindow();
     renderCounter();
@@ -542,7 +549,7 @@ export function openLunchRush(onDone: () => void) {
           el('div', { className: 'lr-dd-btns' }, [
             el('button', {
               className: 'lr-dd-btn no',
-              text: '🚫 Cash / Venmo only',
+              text: 'Cash, card or Venmo',
               onClick: () => {
                 playSfx('ding');
                 tips += 0.5;
@@ -560,14 +567,19 @@ export function openLunchRush(onDone: () => void) {
           ]),
         ]),
       );
-    } else if (phase === 'pay') {
-      const paid = cur.pays as number;
-      const total = centsOf(cur.order);
+    } else if (phase === 'card' || phase === 'pay') {
+      const paid = cur.pays;
+      const total = totalOf(cur);
       bubble.replaceChildren(
         el('div', { className: 'lr-pay-bubble' }, [
           el('span', { className: 'lr-pay-tag', html: `🍽️ <b>Total ${fmtCents(total)}</b>` }),
-          el('span', { className: 'lr-pay-hand', html: `Hands you <b>${fmtCents(paid)}</b> ↓` }),
+          el('span', { className: 'lr-pay-hand', html: typeof paid === 'number' ? `Hands you <b>${fmtCents(paid)}</b> ↓` : '💳 Credit / debit' }),
         ]),
+      );
+    } else if (cur.friend) {
+      bubble.replaceChildren(
+        el('div', { className: 'lr-quip', text: cur.packed ? '✓ Mine’s packed! This one’s for my friend.' : 'Two, please! Mine first, then my friend’s.' }),
+        el('div', { className: 'lr-chips', html: orderChipsHtml(currentPlate(cur)) }),
       );
     } else if (cur.quirk === 'regular') {
       bubble.innerHTML = `<div class="lr-usual-tag">🧢 <b>“The usual!”</b></div>`;
@@ -678,7 +690,7 @@ export function openLunchRush(onDone: () => void) {
     if (!cur || cur.diningPending) return null;
     if (phase === 'pay') return !cashCountedOnce ? 'till' : null;
     if (served > 0 || phase !== 'build') return null;
-    const want = cur.order;
+    const want = currentPlate(cur);
     if (!picked) return want.item === 'combo' ? 'chicken' : want.item;
     if (want.item === 'combo' && ticket.item === 'chicken') return 'lamb';
     if (want.item === 'combo' && ticket.item === 'lamb') return 'chicken';
@@ -729,14 +741,16 @@ export function openLunchRush(onDone: () => void) {
     // 3. Center Aluminum Platter Prep Station
     const trayLabel = !cur
       ? 'Waiting for next order…'
+      : phase === 'card' ? 'Tap the reader ↓'
       : payingActive
         ? 'Served! Count change below ↓'
         : !picked
           ? 'Scoop from a pan ↑'
+          : cur.friend && !cur.packed ? 'Pack first platter 🥡'
           : `${ITEMS.find((i) => i.id === ticket.item)!.label} · Tap to Serve 🍽️`;
     const platter = el('div', {
-      className: `lr-platter-mat${picked && cookingActive ? ' ready' : ''}${payingActive ? ' served' : ''}${guide === 'serve' ? ' guided' : ''}`,
-      attrs: picked && cookingActive ? { role: 'button', tabindex: '0', 'aria-label': 'Serve platter' } : {},
+      className: `lr-platter-mat${picked && cookingActive ? ' ready' : ''}${payingActive || phase === 'card' ? ' served' : ''}${guide === 'serve' ? ' guided' : ''}`,
+      attrs: picked && cookingActive ? { role: 'button', tabindex: '0', 'aria-label': cur.friend && !cur.packed ? 'Pack first platter' : 'Serve platter' } : {},
       onClick: () => { if (picked && cookingActive) serve(); },
     }, [
       el('div', { html: `${pointer('serve')}${livePlatterSvg(ticket, picked)}` }),
@@ -766,21 +780,18 @@ export function openLunchRush(onDone: () => void) {
     ]);
 
     // 5. Integrated Countertop Cash & Coin Drawer (ALWAYS part of the same counter — never a second screen!)
-    const totalCents = cur ? centsOf(cur.order) : 0;
+    const totalCents = cur ? totalOf(cur) : 0;
     const paidCents = cur && typeof cur.pays === 'number' ? cur.pays : 0;
     const giving = givenCents();
 
-    const dueCents = Math.max(0, paidCents - totalCents);
-    const matchState = giving === dueCents ? 'match' : giving > dueCents ? 'over' : 'short';
     const tillReadout = el('div', { className: 'lr-till-readout' }, payingActive
       ? [
           el('span', { html: `<small>TOTAL</small><b>${fmtCents(totalCents)}</b>` }),
           el('span', { html: `<small>PAID</small><b class="in">${fmtCents(paidCents)}</b>` }),
-          el('span', { className: 'lr-due', html: `<small>DUE</small><b>${fmtCents(dueCents)}</b>` }),
-          el('span', { className: `lr-given ${matchState}`, html: `<small>GIVEN</small><b class="out">${fmtCents(giving)}</b>` }),
+          el('span', { html: `<small>GIVEN</small><b class="out">${fmtCents(giving)}</b>` }),
         ]
       : [
-          el('span', { className: 'lr-till-idle', text: '💵 Cash & Coin Drawer · Ready' }),
+          el('span', { className: 'lr-till-idle', text: 'Cash · Credit / debit · Venmo' }),
         ]);
 
     const moneySlots = el('div', { className: 'lr-till-slots' }, [
@@ -838,7 +849,7 @@ export function openLunchRush(onDone: () => void) {
       onClick: () => clearMoney(),
     });
 
-    const tillDrawer = el('div', { className: `lr-till${payingActive ? ' active' : ''}${payingActive && matchState === 'match' && giving > 0 ? ' match' : ''}${guide === 'till' ? ' guided' : ''}` }, [
+    const tillDrawer = el('div', { className: `lr-till${payingActive ? ' active' : ''}${guide === 'till' ? ' guided' : ''}` }, [
       el('div', { className: 'lr-till-top' }, [tillReadout, el('div', { className: 'lr-till-actions' }, [undoBtn, handOverBtn])]),
       el('div', { className: 'lr-till-body' }, [moneySlots, dishPile]),
     ]);
@@ -852,7 +863,16 @@ export function openLunchRush(onDone: () => void) {
           platter,
           cooler,
         ]),
-        tillDrawer,
+        phase === 'card' ? el('div', { className: 'lr-till active' }, [
+          el('button', {
+            className: 'lr-reader',
+            attrs: { 'aria-label': 'Hand over card reader' },
+            html: `<svg viewBox="0 0 42 40" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
+              <path d="M8 16q3 4 0 8M15 12q6 8 0 16M22 8q9 12 0 24M29 4q12 16 0 32"/></svg>
+              <b>${fmtCents(totalCents)}</b><i aria-hidden="true"></i>`,
+            onClick: handReader,
+          }),
+        ]) : tillDrawer,
       ]),
     );
   };
@@ -866,9 +886,9 @@ export function openLunchRush(onDone: () => void) {
   const serve = () => {
     const cur = front();
     if (!cur || phase !== 'build' || !picked || cur.diningPending) return;
-    if (!same(ticket, cur.order)) {
+    const want = currentPlate(cur);
+    if (!same(ticket, want)) {
       playSfx('oops');
-      const want = cur.order;
       const why = ticket.item !== want.item ? `Wanted ${ITEMS.find((i) => i.id === want.item)!.label}!`
         : ticket.white !== want.white ? (want.white === 0 ? 'No white sauce!' : want.white === 2 ? 'Wanted EXTRA white!' : 'Wrong white sauce!')
         : ticket.hot !== want.hot ? (want.hot > ticket.hot ? 'More hot sauce! 🔥' : 'Too spicy! 🥵')
@@ -879,21 +899,34 @@ export function openLunchRush(onDone: () => void) {
       return;
     }
     playSfx('serve');
+    if (cur.friend && !cur.packed) {
+      cur.packed = true;
+      resetTicket();
+      renderAll();
+      return;
+    }
     if (cur.pays === 'venmo') {
       completeSale(true, 'Venmo’d exact 📱');
       return;
     }
     // Same UI! Activate the integrated cash/coin drawer right below the platter!
-    phase = 'pay';
+    phase = cur.pays === 'card' ? 'card' : 'pay';
     changePieces = [];
     renderAll();
   };
 
+  const handReader = () => {
+    if (phase !== 'card') return;
+    counterHost.querySelector('.lr-reader')?.classList.add('approved');
+    playSfx('ding');
+    completeSale(true, 'Card approved ✓');
+  };
+
   const submitChange = () => {
     const cur = front();
-    if (!cur || phase !== 'pay') return;
+    if (!cur || phase !== 'pay' || typeof cur.pays !== 'number') return;
     cashCountedOnce = true;
-    const expected = (cur.pays as number) - centsOf(cur.order);
+    const expected = cur.pays - totalOf(cur);
     const given = givenCents();
     if (given === expected) {
       playSfx('ding');
@@ -919,7 +952,7 @@ export function openLunchRush(onDone: () => void) {
       combo += 1;
       bestCombo = Math.max(bestCombo, combo);
       const speed = Math.max(0, 1 - cur.waited / cur.patience);
-      const tip = Math.round((0.75 + speed * 1.5 + Math.min(combo, 5) * 0.25 + (cur.quirk === 'regular' ? 1.5 : 0)) * 4) / 4;
+      const tip = Math.round((0.75 + speed * 1.5 + Math.min(combo, 5) * 0.25 + (cur.quirk === 'regular' || cur.friend ? 1.5 : 0)) * 4) / 4;
       tips += tip;
       flash('good', `+$${tip.toFixed(2)} tip · ${note}`);
     } else {
@@ -1050,6 +1083,9 @@ export function openLunchRush(onDone: () => void) {
         else toggleDrink(next);
       } else if (k === 'backspace') clearTray();
       else if (k === 'enter') { e.preventDefault(); serve(); }
+    } else if (phase === 'card' && k === 'enter') {
+      e.preventDefault();
+      handReader();
     } else if (phase === 'pay') {
       if (k === '5') addMoneyPiece('500');
       else if (k === '1') addMoneyPiece('100');

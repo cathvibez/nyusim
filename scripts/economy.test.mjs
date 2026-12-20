@@ -340,3 +340,43 @@ test('Home activities are reachable without a class and Noor earns friendship on
   assert.ok(chatWithNoor(2));
   assert.equal(stored.friendship['class-noor'], before+2);
 });
+
+test('Sami’s first shift mixes all four platters and sauce requests', async () => {
+  const { lunchOrders } = await server.ssrLoadModule('/src/game/lunchOrders.ts');
+  const orders = lunchOrders();
+  for (let round = 0; round < 2; round++) {
+    const meals = Array.from({ length: 4 }, orders.firstShiftMeal);
+    assert.deepEqual(meals.map(m => m.item).sort(), ['chicken', 'combo', 'falafel', 'lamb']);
+    assert.deepEqual(meals.map(m => [m.white, m.hot]).sort(), [[0, 1], [1, 0], [1, 1], [2, 0]]);
+  }
+});
+
+test('Friend orders start after the first shift and become more frequent', async () => {
+  const { lunchOrders } = await server.ssrLoadModule('/src/game/lunchOrders.ts');
+  for (let level = 0; level <= 4; level++) {
+    const orders = lunchOrders(level);
+    const pairs = Array.from({ length: 60 }, orders.forTwo).filter(Boolean);
+    assert.equal(pairs.length, [0, 12, 15, 20, 30][level]);
+  }
+});
+
+test('Sami mixes payment methods, early drinks and countable cash change', async () => {
+  const { lunchOrders } = await server.ssrLoadModule('/src/game/lunchOrders.ts');
+  const orders = lunchOrders();
+  const drinks = Array.from({ length: 4 }, orders.drink);
+  assert.equal(drinks.slice(0, 2).filter(d => d !== 'none').length, 1);
+  assert.deepEqual(drinks.sort(), ['none', 'none', 'soda', 'water']);
+
+  let lastChange = 0;
+  for (const total of [850, 850, 975, 1025, 1225, 1600, 2000, 2350, 2350]) {
+    const payments = Array.from({ length: 3 }, () => orders.payment(total));
+    assert.ok(payments.includes('card') && payments.includes('venmo'));
+    for (const paid of [payments.find(p => typeof p === 'number'), orders.payment(total, true)]) {
+      const change = paid - total;
+      assert.ok(change > 0 && change % 25 === 0);
+      assert.notEqual(change, lastChange);
+      assert.ok(Math.floor(change / 500) + Math.floor(change % 500 / 100) + change % 100 / 25 <= 14);
+      lastChange = change;
+    }
+  }
+});
