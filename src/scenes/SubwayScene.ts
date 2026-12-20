@@ -1,3 +1,4 @@
+import { formatMoney } from '../game/money';
 import { localize } from '../ui/language';
 // Playable W 4 St–Washington Sq subway station scene:
 // Walk through the mezzanine (5 ways to pay at the turnstile), step onto the island platform,
@@ -1548,7 +1549,7 @@ export class SubwayScene extends Phaser.Scene {
   }
 
   private refreshHud() {
-    if (this.moneyEl) this.moneyEl.textContent = `💵 $${save.money.toFixed(2)}`;
+    if (this.moneyEl) this.moneyEl.textContent = `💵 $${formatMoney(save.money)}`;
     if (this.cardEl) this.cardEl.textContent = `🎫 ${cardShortLabel()}`;
     if (this.goalEl) {
       this.goalEl.textContent = this.paid

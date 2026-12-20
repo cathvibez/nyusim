@@ -1,3 +1,4 @@
+import { formatMoney } from './money';
 // Subway state: how you pay, day-based 7-Day Unlimited tracking, and whether the subway is unlocked.
 import { save, persist, currentDay } from './state';
 
@@ -71,13 +72,13 @@ export const cardLabel = () => {
   if (!c) return 'No MetroCard';
   if (isCardUnlimited()) {
     const left = unlimitedDaysLeft();
-    const extra = c.balance > 0 ? ` + $${c.balance.toFixed(2)}` : '';
+    const extra = c.balance > 0 ? ` + $${formatMoney(c.balance)}` : '';
     return `MetroCard · 7-Day Unlimited (${left}d left${extra})`;
   }
   if (c.unlimitedEndDay !== undefined && currentDay() > c.unlimitedEndDay) {
-    return `MetroCard · $${c.balance.toFixed(2)} (pass expired)`;
+    return `MetroCard · $${formatMoney(c.balance)} (pass expired)`;
   }
-  return `MetroCard · $${c.balance.toFixed(2)}`;
+  return `MetroCard · $${formatMoney(c.balance)}`;
 };
 
 /** Compact label for the Subway HUD pill. */
@@ -85,5 +86,5 @@ export const cardShortLabel = () => {
   const c = sub().card;
   if (!c) return 'No card';
   if (isCardUnlimited()) return `Unlimited (${unlimitedDaysLeft()}d)`;
-  return `$${c.balance.toFixed(2)}`;
+  return `$${formatMoney(c.balance)}`;
 };

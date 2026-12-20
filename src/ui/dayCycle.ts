@@ -1,3 +1,4 @@
+import { formatMoney } from '../game/money';
 import { currentDay, dailyStats, fmtClock, save, session } from '../game/state';
 import { el, modal } from './dom';
 
@@ -25,7 +26,7 @@ export function showRecap(sleep: () => void, cancel?: () => void) {
   const day = currentDay();
   const stats = dailyStats();
   const m = modal('day-end dorm-night');
-  const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+  const dollars = (cents: number) => `$${formatMoney(cents / 100)}`;
   const row = (label: string, value: string | number) => el('div', { className: 'day-stat' }, [
     el('span', { text: label }), el('b', { text: String(value) }),
   ]);
@@ -41,7 +42,7 @@ export function showRecap(sleep: () => void, cancel?: () => void) {
     el('h2', { text: `Day ${day} · Goddard Hall` }),
     row('Earned', dollars(stats.earned)),
     row('Spent', dollars(stats.spent)),
-    row('Wallet', `$${save.money.toFixed(2)}`),
+    row('Wallet', `$${formatMoney(save.money)}`),
     row('Classes', stats.classes),
     row('New contacts', Object.keys(save.contacts?.saved ?? {}).length - stats.contacts),
     row('Photos', Object.keys(save.photos ?? {}).length - stats.photos),

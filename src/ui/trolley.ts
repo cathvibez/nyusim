@@ -1,3 +1,4 @@
+import { formatMoney } from '../game/money';
 import { luggageArt } from '../flight/luggage';
 import { balance, columns, drop, gift, luggage, porterFee, purse, risk, rows, shopping, size, without, type Placement } from '../game/trolley';
 import { el } from './dom';
@@ -150,7 +151,7 @@ export function loadTrolley(host:HTMLElement, state:AirportProgress, money:numbe
   });
   const porter=action(get('.helpers'),'Hire a porter',()=>{
     if(money<porterFee) { tip.textContent='Not enough cash. June can help for free.'; return; }
-    prompt('A second trolley',`Porter fee $${porterFee.toFixed(2)} · Wallet $${money.toFixed(2)} → $${(money-porterFee).toFixed(2)}`,
+    prompt('A second trolley',`Porter fee $${porterFee.toFixed(2)} · Wallet $${formatMoney(money)} → $${formatMoney(money-porterFee)}`,
       'Pay $'+porterFee.toFixed(2),()=>{state.porter=true;save();test(true);});
   });
   function test(hired:boolean) {

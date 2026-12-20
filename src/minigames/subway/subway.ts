@@ -1,3 +1,4 @@
+import { formatMoney } from '../../game/money';
 import { SPEAKERS } from '../../content/speakers';
 import { speechCard } from '../../ui/speech';
 import { walkToBridge } from '../../ui/overlook';
@@ -69,7 +70,7 @@ const stationHead = (title: string, sub2?: string) => el('div', { className: 'su
 ]);
 
 const walletRow = () => el('div', { className: 'sub-wallet' }, [
-  el('span', { text: `💵 $${save.money.toFixed(2)}` }),
+  el('span', { text: `💵 $${formatMoney(save.money)}` }),
   el('span', { text: `🎫 ${cardLabel()}` }),
 ]);
 
@@ -100,7 +101,7 @@ export function openTurnstileModal(opts: {
       walletRow(),
       el('div', { className: 'sub-confirm-box' }, [
         el('b', { text: `Tap credit card for $${FARE.toFixed(2)}?` }),
-        el('small', { text: canPay ? `Wallet after tap: $${after.toFixed(2)}` : 'Insufficient funds in your wallet.' }),
+        el('small', { text: canPay ? `Wallet after tap: $${formatMoney(after)}` : 'Insufficient funds in your wallet.' }),
       ]),
       el('div', { className: 'btn-row' }, [
         el('button', { text: 'Cancel', onClick: () => render() }),
@@ -160,7 +161,7 @@ export function openTurnstileModal(opts: {
             if (unlimited) return swipe();
             card.replaceChildren(
               stationHead('Confirm MetroCard swipe', `Day ${currentDay()} · W 4 St`),
-              el('p', { text: `MetroCard after $${(s.card!.balance-FARE).toFixed(2)} · Wallet $${save.money.toFixed(2)} unchanged` }),
+              el('p', { text: `MetroCard after $${formatMoney(s.card!.balance-FARE)} · Wallet $${formatMoney(save.money)} unchanged` }),
               el('div', { className:'btn-row' }, [
                 el('button', { text:'Cancel', onClick: () => render() }),
                 el('button', { className:'primary', text:`Confirm $${FARE.toFixed(2)}`, onClick:swipe }),
@@ -209,7 +210,7 @@ export function openSwipeGuyModal(opts: {
     walletRow(),
     el('div', { className: 'sub-confirm-box' }, [
       el('b', { text: 'Pay $1.00 for a swipe through the gate?' }),
-      el('small', { text: canPay ? `Wallet after: $${(save.money - 1).toFixed(2)} · No questions asked.` : 'You don’t even have $1.00.' }),
+      el('small', { text: canPay ? `Wallet after: $${formatMoney(save.money - 1)} · No questions asked.` : 'You don’t even have $1.00.' }),
     ]),
     el('div', { className: 'btn-row' }, [
       el('button', { text: 'No thanks', onClick: () => m.close() }),
@@ -258,7 +259,7 @@ export function openMachineModal(onDone: (bought: boolean) => void) {
       el('div', { className: 'mvm-confirm-row total' }, [el('span', { text: t.total }), el('b', { text: `$${total.toFixed(2)}` })]),
       el('div', { className: 'mvm-confirm-row' }, [
         el('span', { text: t.balanceAfter }),
-        el('b', { text: canAfford ? `$${after.toFixed(2)}` : t.broke }),
+        el('b', { text: canAfford ? `$${formatMoney(after)}` : t.broke }),
       ]),
     ];
 
@@ -285,7 +286,7 @@ export function openMachineModal(onDone: (bought: boolean) => void) {
             payBtn,
             el('button', { className: 'mvm-btn alt', text: t.cancel, onClick: () => render('menu') }),
           ]),
-          el('small', { className: 'mvm-fine', text: `📅 Day ${currentDay()} · 💵 $${save.money.toFixed(2)} · ${cardLabel()}` }),
+          el('small', { className: 'mvm-fine', text: `📅 Day ${currentDay()} · 💵 $${formatMoney(save.money)} · ${cardLabel()}` }),
         ]),
       ]),
     );
@@ -347,7 +348,7 @@ export function openMachineModal(onDone: (bought: boolean) => void) {
             }),
             el('button', { className: 'mvm-btn alt', text: `🌐 ${t.lang}`, onClick: () => render('lang') }),
           ]),
-          el('small', { className: 'mvm-fine', text: `📅 Day ${d} · 💵 $${save.money.toFixed(2)} · ${cardLabel()}${sub().card ? '' : ' · new card fee $1'}` }),
+          el('small', { className: 'mvm-fine', text: `📅 Day ${d} · 💵 $${formatMoney(save.money)} · ${cardLabel()}${sub().card ? '' : ' · new card fee $1'}` }),
           el('small', { className: 'mvm-fine', text: 'Prices subject to change. (They will change. Upward.)' }),
         ]),
       ]),
@@ -457,11 +458,11 @@ export function openDestinationModal(opts: {
     const cost = isCardUnlimited() ? 0 : FARE;
     const wallet = save.money - (useCard ? 0 : cost);
     const source = isCardUnlimited() ? '7-Day Unlimited' : useCard ? 'MetroCard' : 'Wallet';
-    const balance = useCard ? ' · MetroCard $' + (sub().card!.balance - cost).toFixed(2) : '';
+    const balance = useCard ? ' · MetroCard $' + formatMoney(sub().card!.balance - cost) : '';
     m.card.replaceChildren(
       el('h2', { text: 'Back to W 4 St' }),
       el('p', { text: wallet < 0 ? 'Insufficient funds for the train.' :
-        `${source} · $${cost.toFixed(2)} fare · Wallet after $${wallet.toFixed(2)}${balance}` }),
+        `${source} · $${cost.toFixed(2)} fare · Wallet after $${formatMoney(wallet)}${balance}` }),
       el('div', { className: 'btn-row' }, [
         el('button', { className: 'primary', text: `Confirm $${cost.toFixed(2)} · Ride ${opts.line} · ${ride} min`,
           attrs: wallet < 0 ? { disabled: '' } : undefined, onClick: payReturn }),

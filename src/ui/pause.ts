@@ -1,3 +1,4 @@
+import { formatMoney } from '../game/money';
 import { languageButton } from './language';
 // Pause menu: freezes the world and offers Resume, Redo Day / Next Day, controls, and saved settings.
 import { confirmAction } from './speech';
@@ -84,9 +85,9 @@ export function openPause(cb: PauseCallbacks) {
     if (!snap.card) return 'No MetroCard';
     const c = snap.card;
     if (c.unlimitedStartDay !== undefined && c.unlimitedEndDay !== undefined && snap.day >= c.unlimitedStartDay && snap.day <= c.unlimitedEndDay) {
-      return `7-Day Unlimited${c.balance > 0 ? ` + $${c.balance.toFixed(2)}` : ''}`;
+      return `7-Day Unlimited${c.balance > 0 ? ` + $${formatMoney(c.balance)}` : ''}`;
     }
-    return `$${c.balance.toFixed(2)}`;
+    return `$${formatMoney(c.balance)}`;
   };
 
   const menu = () => {
@@ -100,7 +101,7 @@ export function openPause(cb: PauseCallbacks) {
           html: `<span>🔄</span>Redo Day ${d}`,
           onClick: async () => {
             const snap = save.dayStart;
-            const moneyTxt = snap ? `$${snap.money.toFixed(2)}` : `$${save.money.toFixed(2)}`;
+            const moneyTxt = snap ? `$${formatMoney(snap.money)}` : `$${formatMoney(save.money)}`;
             if (!await confirmAction(`Redo Day ${d}?`, `Your clock, wallet (${moneyTxt}), and MetroCard (${snapSummary()}) will reset to their original Day ${d} values.`, 'Redo day')) return;
             redoDay();
             toast(`🔄 Redid Day ${d} — wallet & MetroCard restored to original values`, 'info', 3400);

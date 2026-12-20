@@ -1,3 +1,4 @@
+import { formatMoney } from '../game/money';
 import { localize } from './language';
 import { unreadCount } from '../game/contacts';
 // Heads-up display: clock, money, stamina, objective, action button, phone, joystick.
@@ -193,7 +194,7 @@ export class Hud {
 
   refresh() {
     this.refreshTodo();
-    this.moneyEl.textContent = `$${save.money.toFixed(0)}`;
+    this.moneyEl.textContent = `$${formatMoney(save.money, 0)}`;
   }
 
   tick() {

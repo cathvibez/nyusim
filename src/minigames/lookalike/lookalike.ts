@@ -1,3 +1,4 @@
+import { formatMoney } from '../../game/money';
 import { scriptedLine } from '../../ui/speech';
 import { SPEAKERS } from '../../content/speakers';
 // Mini-game: the Washington Square Look-Alike Contest (judge mode, with betting).
@@ -256,7 +257,7 @@ export function openLookalike(onDone: () => void) {
         const commit = () => reveal(celeb, lineup, chosen, amt, cards);
         if (!amt) return commit();
         betRow.replaceChildren(
-          el('span', { text: `Wallet $${save.money.toFixed(2)} · If wrong, $${(save.money - amt).toFixed(2)} left` }),
+          el('span', { text: `Wallet $${formatMoney(save.money)} · If wrong, $${formatMoney(save.money - amt)} left` }),
           el('button', { className: 'primary', text: 'Confirm $' + amt, onClick: commit }),
           el('button', { text: 'Cancel', onClick: () => betRow.replaceChildren(...choices) }),
         );

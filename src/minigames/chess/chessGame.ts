@@ -1,3 +1,4 @@
+import { formatMoney } from '../../game/money';
 // Mini-game 3: blitz chess against a Washington Square Park hustler, for money, with time odds.
 import { speechCard } from '../../ui/speech';
 import { finishActivity, minutes, bedtime } from '../../game/activities';
@@ -216,7 +217,7 @@ export function openChess(id: HustlerId | string, onDone: () => void, mode?: 'pr
     }
     resignBtn.classList.add('hidden');
     leaveBtn.classList.remove('hidden');
-    rematchBtn.textContent = stake ? `Rematch $${stake} · Lose → $${(save.money - stake).toFixed(2)}` : `Play again · ${minutes.chess} min`;
+    rematchBtn.textContent = stake ? `Rematch $${stake} · Lose → $${formatMoney(save.money - stake)}` : `Play again · ${minutes.chess} min`;
     if (!bedtime() && save.money >= stake) rematchBtn.classList.remove('hidden');
     render();
     status.scrollIntoView({ block: 'nearest' });

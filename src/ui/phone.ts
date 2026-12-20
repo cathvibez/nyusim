@@ -1,3 +1,4 @@
+import { formatMoney } from '../game/money';
 import { languageButton } from './language';
 import { callDue, meetings, weekGoal } from '../content/orientation';
 import { familyCall } from './orientation';
@@ -36,7 +37,7 @@ export function openPhone(apps: PhoneApps) {
     screen.scrollTop = 0;
     screen.innerHTML = '';
     screen.append(
-      el('div', { className: 'phone-status', html: `<span>${fmtDayClock(session.clock)}</span><span>NYU-WiFi ▂▄▆ · $${save.money.toFixed(0)}</span>` }),
+      el('div', { className: 'phone-status', html: `<span>${fmtDayClock(session.clock)}</span><span>NYU-WiFi ▂▄▆ · $${formatMoney(save.money, 0)}</span>` }),
       el('div', { className: 'phone-hello', html: '<b>NYU Sim</b><br><small>Survive the Square</small>' }),
     );
     const next = reminders().filter((r) => !r.done).sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity))[0];

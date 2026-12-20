@@ -1,3 +1,4 @@
+import { formatMoney } from '../game/money';
 // Content: who lives in the Square, where they stand, and what they say.
 // Dialogue scripts are async functions so branching reads top-to-bottom.
 import { finishActivity, minutes } from '../game/activities';
@@ -152,7 +153,7 @@ const MENU: { id: string; label: string; price: number }[] = [
 
 // Wallet details belong in player choices and receipts, never spoken lines.
 function walletAfter(price: number) {
-  return save.money >= price ? ` · $${(save.money - price).toFixed(2)} left` : '';
+  return save.money >= price ? ` · $${formatMoney(save.money - price)} left` : '';
 }
 
 async function halalTalk(h: GameHooks) {
@@ -192,7 +193,7 @@ async function halalTalk(h: GameHooks) {
   if (c < MENU.length) {
     const item = menu[c];
     if (save.money < item.price) {
-      await say(SPEAKERS.you, `I’m $${(item.price - save.money).toFixed(2)} short. Maybe next time.`);
+      await say(SPEAKERS.you, `I’m $${formatMoney(item.price - save.money)} short. Maybe next time.`);
       endTalk();
       return;
     }

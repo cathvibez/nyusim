@@ -1,3 +1,4 @@
+import { formatMoney } from './game/money';
 import { morningWindow } from './ui/morning';
 // Standalone Vite development page. Each tab has its own practice save.
 import '@fontsource-variable/fredoka';
@@ -23,7 +24,7 @@ const done = (note = '') => {
   persist();
   document.querySelector('main')!.replaceChildren(
     el('h2', { text: 'Practice • ' + fmtDayClock() }),
-    el('p', { text: '$' + save.money.toFixed(2) + ' ' + note }),
+    el('p', { text: '$' + formatMoney(save.money) + ' ' + note }),
     el('button', { text: 'Play again', onClick: () => location.reload() }),
     el('button', { text: 'Reset practice', onClick: () => { sessionStorage.removeItem('nyusim.practice'); location.reload(); } }),
   );
