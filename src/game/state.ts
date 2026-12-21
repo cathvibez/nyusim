@@ -150,26 +150,59 @@ function cloneCard(c?: MetroCard | null): MetroCard | null {
   return c ? { ...c } : null;
 }
 
+function migratePass(card: MetroCard | null | undefined, day: number, clock: number) {
+  if (!card || card.unlimitedUntil === undefined) return;
+  const daysLeft = Math.ceil((card.unlimitedUntil - clock) / MIDNIGHT);
+  if (daysLeft > 0 && card.unlimitedEndDay === undefined) {
+    card.unlimitedStartDay = day;
+    card.unlimitedEndDay = day + daysLeft - 1;
+  }
+  delete card.unlimitedUntil;
+}
+
+function migrateCoursework(data: Pick<SaveData, 'grades' | 'coursework'>, day: number) {
+  // examSlot walks forward one day at a time and needs a valid starting date.
+  if (!Number.isSafeInteger(day)) throw new Error('Invalid save day');
+  const legacyGrades = !data.coursework && data.grades;
+  for (const course of CATALOG) {
+    if (legacyGrades && legacyGrades[course.id]?.count > 0) {
+      const slot = examSlot(course, day);
+      (data.coursework ??= {})[course.id] = [{ posted: day, slot, reviewed: [], homework: [], exam: [] }];
+    }
+    for (const unit of data.coursework?.[course.id] ?? []) {
+      if (unit.slot) continue;
+      // Earlier remote exams could fall on non-teaching days. Keep historical dates.
+      if (!Number.isSafeInteger(unit.posted)) throw new Error('Invalid lecture day');
+      const slot = examSlot(course, unit.posted);
+      if (unit.exam.length === 3 || unit.posted + 6 < day) slot.day = unit.posted + 6;
+      unit.slot = slot;
+    }
+  }
+}
+
+export let saveLoadFailed = false;
+
 function load(): SaveData {
   if (phonePreview) return { ...fresh(), calendarTimes: true, flags: { story: true, todoIntro: true } };
   try {
     const raw = storage().getItem(KEY);
-    if (raw) {
+    if (raw !== null) {
       const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid save');
       const s: SaveData = { ...fresh(), ...parsed, settings: { ...DEFAULT_SETTINGS, ...parsed.settings } };
-      if ((parsed.mapV ?? 1) < 2) { if (s.spot) s.spot.x += 150; s.mapV = 2; } // spot is in meters
+      if ((parsed.mapV ?? 1) < 2) {
+        if (s.spot) s.spot.x += 150;
+        if (s.dayStart?.spot) s.dayStart.spot.x += 150;
+        s.mapV = 2;
+      }
       if (!Number.isInteger(s.outfit) || !outfits[s.outfit]) s.outfit = 0;
       s.day = Math.max(1, Math.floor(s.day ?? 1));
-      // Migrate legacy minute-based unlimitedUntil to day-based unlimitedStartDay/EndDay
-      const c = s.subway?.card;
-      if (c && c.unlimitedUntil && c.unlimitedEndDay === undefined) {
-        const refClock = s.spot?.clock ?? (10 * 60 + 41);
-        const daysLeft = Math.max(0, Math.ceil((c.unlimitedUntil - refClock) / (24 * 60)));
-        if (daysLeft > 0) {
-          c.unlimitedStartDay = s.day;
-          c.unlimitedEndDay = s.day + daysLeft - 1;
-        }
-        delete c.unlimitedUntil;
+      // Redo Day must use the original pass, clock and lecture history.
+      migratePass(s.subway?.card, s.day, s.spot?.clock ?? (10 * 60 + 41));
+      migrateCoursework(s, s.day);
+      if (s.dayStart?.day === s.day) {
+        migratePass(s.dayStart.card, s.dayStart.day, s.dayStart.clock);
+        migrateCoursework(s.dayStart, s.dayStart.day);
       }
       // Older reminders and contact timestamps were relative to the current day.
       if (!s.calendarTimes) {
@@ -179,28 +212,11 @@ function load(): SaveData {
         for (const id of Object.keys(numbers)) numbers[id] += offset;
         s.calendarTimes = true;
       }
-      // Earlier saves scheduled remote exams, sometimes on non-teaching days.
-      const legacyGrades = !s.coursework && s.grades;
-      for (const course of CATALOG) {
-        if (legacyGrades && legacyGrades[course.id]) {
-          const slot = examSlot(course, s.day);
-          (s.coursework ??= {})[course.id] = [{ posted: s.day, slot, reviewed: [], homework: [], exam: [] }];
-        }
-        for (const records of [s.coursework, s.dayStart?.coursework]) {
-          for (const unit of records?.[course.id] ?? []) {
-            if (unit.slot) continue;
-            const slot = examSlot(course, unit.posted);
-            // Keep historical results on their original dates.
-            if (unit.exam.length === 3 || unit.posted + 6 < s.day) slot.day = unit.posted + 6;
-            unit.slot = slot;
-          }
-        }
-      }
-      if (legacyGrades && s.dayStart) s.dayStart.coursework = { ...s.coursework };
       return s;
     }
   } catch {
-    /* ignore corrupted saves */
+    // A fresh fallback must never overwrite the original on startup or pagehide.
+    saveLoadFailed = true;
   }
   if(weekPreview) {
     const s=fresh();
@@ -240,7 +256,7 @@ let resetting = false;
 
 // Position checkpoints use the same storage target without refreshing the HUD.
 export function writeCheckpoint() {
-  if (resetting) return;
+  if (resetting || saveLoadFailed) return;
   try {
     if (!phonePreview) storage().setItem(KEY, JSON.stringify(save));
   } catch {

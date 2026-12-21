@@ -159,6 +159,7 @@ const labels: Record<string, string> = {
   'The park is the middle of everything.': '校园生活从这座公园开始。',
   'Jess (orientation leader)': 'Jess（迎新组长）',
   'First stop, the NYU ID desk at Kimmel. Tap the gold star to find it.': '第一站，去 Kimmel 办学生证。点金色星星就能找到办证处。',
+  'Your save couldn’t load. The original is protected. Progress in this session is temporary.': '存档加载失败，已保留原存档。本次游戏进度仅临时有效。',
   'Walk into the park →': '走进公园 →',
   'Hey! You must be new. Welcome to NYU! 💜': '嗨！你是新生吧？欢迎来到纽约大学！💜',
   "Here's your Welcome Week checklist. It's on your phone now.": '这是你的迎新周任务清单，已经发到你手机上了。',

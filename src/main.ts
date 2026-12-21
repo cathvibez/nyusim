@@ -9,7 +9,7 @@ import { SPEAKERS } from './content/speakers';
 import { WorldScene } from './scenes/WorldScene';
 import { SubwayScene } from './scenes/SubwayScene';
 import { SubwayCutscene } from './scenes/SubwayCutscene';
-import { save, persist, session, on } from './game/state';
+import { save, saveLoadFailed, persist, session, on } from './game/state';
 import { el, modal } from './ui/dom';
 import { ATTRIBUTION } from './world/mapData';
 import { initialView } from './world/worldView';
@@ -82,8 +82,12 @@ function intro() {
     save.flags.story
       ? speechCard(SPEAKERS.leader, el('span', { text: 'First stop, the NYU ID desk at Kimmel. Tap the gold star to find it.' }))
       : el('p', { text: 'The park is the middle of everything.' }),
-    el('button', { className: 'primary big-btn', text: 'Walk into the park →', onClick: close }),
   );
+  if (saveLoadFailed) card.append(el('p', {
+    attrs: { role: 'alert' },
+    text: 'Your save couldn’t load. The original is protected. Progress in this session is temporary.',
+  }));
+  card.append(el('button', { className: 'primary big-btn', text: 'Walk into the park →', onClick: close }));
 }
 
 // Let the selected renderer draw before revealing the HUD or intro.
