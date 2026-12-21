@@ -34,6 +34,23 @@ The 2.5D view keeps the [original walk cycles](../../public/sprites/player_walk_
 
 In this [2× close-up of the park](game-trees-2.5d.jpg), broad clusters of olive and gold leaves frame the dark forks of the trees. The renderer draws the park and its labels at the same resolution, up to 3× display density and six million pixels per canvas.
 
+## Buildings around the square
+
+Walk north to the row houses, then follow the park edge clockwise. In 2.5D, stop near Silver, Goddard, Bobst or Kimmel and choose **View** to see the entrance from across the street. Return to the park or start walking to release the camera.
+
+| Classic · Washington Square North | 2.5D · Washington Square North |
+| --- | --- |
+| ![Brick row houses with stone stoops and iron railings](square-north-classic.jpg) | ![The row houses with the stepped One Fifth tower behind them](square-north-2.5d.jpg) |
+
+These photographs guided the [shared facade drawings](../../src/world/squareArt.ts). The game draws the masonry and glass locally. Classic shows the south side's street fronts inside their lots to keep the sidewalk clear. In 2.5D the drawings wrap around the building footprints, with separate geometry for the cornices, columns and projecting bays. Both views use the existing map entrances.
+
+| Side | Photo references | Details to compare |
+| --- | --- | --- |
+| North | [The Row](https://commons.wikimedia.org/wiki/File:The_Row_on_Washington_Square_North.jpg), [One Fifth](https://www.compass.com/building/one-fifth-avenue-manhattan-ny/281888545268827205/), [Two Fifth](https://streeteasy.com/building/2-5-avenue-new_york) | Three-bay brick houses, paired stoops, dark railings and the contrasting tower silhouettes on either side of Fifth Avenue. |
+| East | [Silver Center](https://commons.wikimedia.org/wiki/File:New_York_University,_Washington_Square_East.JPG), [Pless](https://steinhardt.nyu.edu/current-students/international-programming-and-advocacy/resources), [Goddard Hall](https://commons.wikimedia.org/wiki/File:Paulette_Goddard_Hall_79_Washington_Square_East.jpg) | Silver’s green copper trim and upper colonnade, pale masonry at Pless and Goddard’s tall round arches. |
+| South | [Bobst Library](https://wikimapia.org/13925/NYU-Elmer-Holmes-Bobst-Library), [Kimmel Center](https://glarchitects.com/nyucenterforstudentlife), [Global Center](https://www.machado-silvetti.com/nyu-global-center-for-academic-and-spiritual-life-story), [Judson Memorial Church](https://commons.wikimedia.org/wiki/File:Judson_Memorial_Church_%2851660334986%29.jpg) | Deep red piers and vertical glass at Bobst, Kimmel’s glazed stair hall, the patterned screens at the Global Center and Judson’s arched windows and bell tower. |
+| West | [Lipton Hall](https://sara-matiz-24gg.squarespace.com/nyu-lipton-hall-landmark), [32 Washington Square West](https://www.apartments.com/32-washington-sq-w-new-york-ny/lfe65se/) | Projecting brick piers, grouped metal window frames and light stone bands. |
+
 ## Concept gallery
 
 ### 2D · Cozy pixel art
