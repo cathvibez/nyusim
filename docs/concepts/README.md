@@ -18,9 +18,19 @@ These screenshots show the same student at the fountain on Day 1. Switch views t
 
 | Classic | 2.5D |
 | --- | --- |
-| ![Original illustrated fountain, piano and student](game-classic.jpg) | ![Pixel characters on a sunlit stone plaza looking toward the Arch](game-2.5d.jpg) |
+| ![Illustrated fountain with eight inward jets, piano and student](game-classic.jpg) | ![Pixel characters beside the stepped fountain looking toward the Arch](game-2.5d.jpg) |
 
-The 2.5D view keeps the [original walk cycles](../../public/sprites/student_walk.png). A [fixed perspective camera](../../src/world/three/ThreeWorld.ts) follows the player while [the Arch and fountain](../../src/world/three/landmarks.ts) give the plaza depth. The [tree canopies](../../src/world/three/trees.ts) dip when they would hide a character. Moving the sun changes how shadows fall across the paving.
+The [Park Conservancy’s plaza photo](https://www.washingtonsqpark.org/) and [NYC Parks’ overhead view](https://www.nycgovparks.org/pagefiles/94/fountains-washington-sq-park-cr-da.jpg) show the steps descending into the water and the eight capped posts around the rim. [NYU’s close-up](https://events.nyu.edu/live/image/gid/3/width/1260/height/630/crop/1/103_nyu_wsp_059.jpg) shows the tall central spray. Both game views use the [same layout](../../src/world/fountainDesign.ts) for the steps, posts and water jets.
+
+Walk north from the fountain and stop just south of the Arch. Pull back one or two zoom steps to see the whole inscription.
+
+| Classic | 2.5D |
+| --- | --- |
+| ![The park-facing Arch with shield panels and a coffered passage](arch-classic.jpg) | ![The modeled Arch framing Fifth Avenue, with the eagle above the keystone](arch-2.5d.jpg) |
+
+The [view from the park](https://commons.wikimedia.org/wiki/File:Washington_Square_Arch_%2840430304445%29.jpg) and [close-up of the carvings](https://commons.wikimedia.org/wiki/File:Washington_Square_Arch,_New_York.jpg) guided the [shared drawing](../../src/world/archArt.ts). The [Fifth Avenue photo](https://blog.looktour.net/5-8/) shows the two [Washington figures](https://culturenow.org/site/washington-square-arch) beneath the north inscription. Both views leave the passage between the piers open.
+
+The 2.5D view keeps the [original walk cycles](../../public/sprites/player_walk_2x.png). A [fixed perspective camera](../../src/world/three/ThreeWorld.ts) follows the player while [the Arch and fountain](../../src/world/three/landmarks.ts) give the plaza depth. The [tree canopies](../../src/world/three/trees.ts) dip when they would hide a character. Moving the sun changes how shadows fall across the paving.
 
 In this [2× close-up of the park](game-trees-2.5d.jpg), broad clusters of olive and gold leaves frame the dark forks of the trees. The renderer draws the park and its labels at the same resolution, up to 3× display density and six million pixels per canvas.
 
