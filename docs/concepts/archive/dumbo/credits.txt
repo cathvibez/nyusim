@@ -6,5 +6,5 @@ https://commons.wikimedia.org/wiki/File%3AAerial_views_of_DUMBO_Brooklyn%2C_Down
 Creative Commons Attribution 3.0 Unported
 https://creativecommons.org/licenses/by/3.0/
 
-NYU Sim uses a silent excerpt (00:06.5 to 00:23.5), resized and transcoded
-to MP4, and a JPEG still from that excerpt. The camera crops frames to 5:4.
+An earlier NYU Sim build used a silent excerpt (00:06.5 to 00:23.5), resized and transcoded
+to MP4, and a JPEG still from that excerpt. Archived with the original credit. The game now renders the entire view.

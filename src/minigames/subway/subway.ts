@@ -471,6 +471,5 @@ export function openDestinationModal(opts: {
     );
   };
   const { card } = m;
-  const film = () => brooklynArrival(card, opts.line, opts.min, chooseReturn);
-  void walkToBridge(card, film, chooseReturn);
+  void walkToBridge(card, photo => brooklynArrival(card, opts.line, opts.min, chooseReturn, photo), chooseReturn);
 }

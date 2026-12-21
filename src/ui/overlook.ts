@@ -5,7 +5,7 @@ import { brooklynThoughts } from '../content/transitions';
 import { save, persist } from '../game/state';
 import { el } from './dom';
 
-export async function walkToBridge(card: HTMLElement, camera: () => void, back: () => void) {
+export async function walkToBridge(card: HTMLElement, camera: (photo?: string) => void, back: () => void) {
   const still = save.settings.reduceFlashing || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const canvas = el('canvas', { className:'river-walk', attrs:{'aria-label':'DUMBO waterfront · drag to look around'} });
   const skip = el('button', {text:'Skip'});
@@ -67,7 +67,17 @@ export async function walkToBridge(card: HTMLElement, camera: () => void, back: 
   };
   const land = () => { canvas.classList.remove('emerge'); z=-1; walking=false; controls.hidden=false; atRiver(); };
   skip.onclick = land;
-  action.onclick = () => z <= 0 ? leave(camera) : startWalk();
+  action.onclick = () => {
+    if (z > 0) return startWalk();
+    let photo: string | undefined;
+    try {
+      // Skip and a final drag can both arrive before the next animation frame.
+      photo = world?.photograph(z, x, yaw, tilt);
+    } catch {
+      // The viewfinder also works with the bundled render of this overlook.
+    }
+    leave(() => camera(photo));
+  };
   canvas.addEventListener('webglcontextlost', () => { atRiver(); leave(camera); }, {signal});
   const keys = new Set<string>();
   window.addEventListener('keydown', e => {

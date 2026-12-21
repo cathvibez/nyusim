@@ -868,6 +868,8 @@ test('narrow screens keep Albert actions visible and free chess preserves the wa
 
 test('DUMBO keeps a framed memory across the return journey and reload', async t => {
   const page = await newPage(t, { viewport: { width: 375, height: 667 }, hasTouch: true });
+  const media = [];
+  page.on('request', r => { if (r.url().includes('/brooklyn/')) media.push(r.url()); });
   await page.goto(url);
   await ready(page, 'classic');
   await enter(page);
@@ -886,7 +888,9 @@ test('DUMBO keeps a framed memory across the return journey and reload', async t
   await page.getByText(/seen this view on postcards/).waitFor();
   await page.getByText('Raise camera').tap();
   assert.equal(await page.locator('.river-walk').count(), 0);
-  await page.getByText('Frame photo').tap();
+  await page.locator('.bk-camera').waitFor();
+  assert.equal(await page.locator('.bk-arrival video').count(), 0);
+  assert.match(await page.locator('.bk-camera img').getAttribute('src'), /^data:image\/jpeg;base64,/);
   await page.getByRole('button', { name: 'Zoom in' }).tap();
   await page.waitForFunction(() => document.querySelector('.bk-view img').naturalWidth > 0);
   const left = () => page.locator('.bk-view img').evaluate(img => img.offsetLeft);
@@ -901,6 +905,7 @@ test('DUMBO keeps a framed memory across the return journey and reload', async t
   await page.getByText('Retake').tap();
   assert.equal(await page.evaluate(() => window.__game.scene.keys.world.saveData.photos?.dumbo), undefined);
   await page.getByRole('button', { name: 'Take the photo' }).tap();
+  const preview = await page.locator('.bk-arrival .pol-pic img').getAttribute('src');
   await page.getByText('Keep photo').tap();
   await page.getByText('Return to W 4 St').tap();
   await page.getByText('Walk free · 50 min').tap();
@@ -911,6 +916,8 @@ test('DUMBO keeps a framed memory across the return journey and reload', async t
   await page.locator('.app').filter({ hasText: 'Polaroids' }).tap();
   await page.getByText(/DUMBO · Day 1/).waitFor();
   await page.waitForFunction(() => document.querySelector('.album .pol-pic img')?.naturalWidth === 500);
+  assert.equal(await page.locator('.album .pol-pic img').getAttribute('src'), preview);
+  assert.deepEqual(media, []);
   assert.equal(await page.evaluate(() => window.__game.scene.keys.world.saveData.money), 40);
 });
 
@@ -1069,9 +1076,10 @@ test('reduced motion and a missing waterfront renderer still allow the assignmen
     game.scene.sleep('subway');
     game.scene.keys.subway.onCutsceneDone({ ok:true, line:'F', min:14, text:'York St' });
   });
-  await page.getByText('Frame photo').click();
-  assert.ok(await page.locator('.bk-view video').evaluate(video => video.paused && !video.src));
-  await page.waitForFunction(() => document.querySelector('.bk-view img').naturalWidth > 0);
+  await page.locator('.bk-camera').waitFor();
+  assert.equal(await page.locator('.bk-arrival video').count(), 0);
+  assert.equal(await page.locator('.bk-camera img').getAttribute('src'), 'brooklyn/overlook.jpg');
+  await page.waitForFunction(() => document.querySelector('.bk-view img').naturalWidth === 1600);
   await page.getByRole('button', {name:'Take the photo'}).click();
   await page.getByText('Keep photo').click();
   await page.getByText('Return to W 4 St').click();

@@ -9,6 +9,21 @@ export function overlook(canvas: HTMLCanvasElement) {
   renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(64, 1, .05, 400);
+  // Keep the sunset in the rendered image so the Polaroid includes the sky.
+  const sky = document.createElement('canvas');
+  sky.width = 1;
+  sky.height = 512;
+  const ctx = sky.getContext('2d')!;
+  const sunset = ctx.createLinearGradient(0, 0, 0, sky.height);
+  sunset.addColorStop(0, '#7063aa');
+  sunset.addColorStop(.33, '#fdb494');
+  sunset.addColorStop(.62, '#ffdb99');
+  sunset.addColorStop(1, '#ed9960');
+  ctx.fillStyle = sunset;
+  ctx.fillRect(0, 0, 1, sky.height);
+  const background = new T.CanvasTexture(sky);
+  background.colorSpace = T.SRGBColorSpace;
+  scene.background = background;
   scene.fog = new T.FogExp2(0xffc19b, .006);
   scene.add(new T.HemisphereLight(0xffefd9, 0x9774bb, 1.75));
   const sun = new T.DirectionalLight(0xffcf94, 2);
@@ -165,35 +180,44 @@ export function overlook(canvas: HTMLCanvasElement) {
   const disc = new T.Mesh(new T.CircleGeometry(7,48),new T.MeshBasicMaterial({color:0xfff5cc,fog:false}));
   disc.position.set(-94,31,-78);
   scene.add(disc);
-  let width=0,height=0;
+  let width = 0, height = 0;
+  function draw(z: number, x: number, yaw: number, tilt: number, photo = false) {
+    if (photo) {
+      // Overscan the 5:4 viewfinder so the player can pan before cropping.
+      renderer.setDrawingBufferSize(1600, 900, 1);
+      camera.aspect = 16 / 9;
+    } else if (width !== canvas.clientWidth || height !== canvas.clientHeight) {
+      width = canvas.clientWidth;
+      height = canvas.clientHeight;
+      if (!width || !height) return;
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height;
+    }
+    // Stay at eye level on the stairs and turn only past the warehouses.
+    // Compose for the print's aspect ratio regardless of the phone orientation.
+    const stairs = T.MathUtils.smoothstep(z, 9, 17);
+    const turn = 1 - T.MathUtils.smoothstep(z, -.2, 4.8);
+    const landscape = T.MathUtils.smoothstep(photo ? 5 / 4 : camera.aspect, .55, 1.75);
+    camera.fov = 64 - 18 * turn * landscape;
+    camera.updateProjectionMatrix();
+    camera.position.set(x, 1.7 - Math.max(0, z - 9.2) * .5, z);
+    camera.rotation.set(tilt + .12 + .29 * stairs, yaw + turn * (1.17 - .34 * landscape), 0, 'YXZ');
+    disc.quaternion.copy(camera.quaternion);
+    renderer.render(scene, camera);
+  }
   return {
-    draw(z:number,x:number,yaw:number,tilt:number) {
-      if (width!==canvas.clientWidth || height!==canvas.clientHeight) {
-        width=canvas.clientWidth; height=canvas.clientHeight;
-        if (!width || !height) return;
-        renderer.setSize(width,height,false);
-        camera.aspect=width/height;
-        camera.updateProjectionMatrix();
-      }
-      // Stay at eye level relative to each tread. Look up the flight,
-      // level out on the street, then turn left only past the warehouses.
-      const stairs = T.MathUtils.smoothstep(z,9,17);
-      const turn = 1-T.MathUtils.smoothstep(z,-.2,4.8);
-      const landscape = T.MathUtils.smoothstep(camera.aspect,.55,1.75);
-      const fov = 64-18*turn*landscape;
-      if (camera.fov!==fov) {
-        camera.fov=fov;
-        camera.updateProjectionMatrix();
-      }
-      camera.position.set(x,1.7-Math.max(0,z-9.2)*.5,z);
-      camera.rotation.set(tilt+.12+.29*stairs, yaw+turn*(1.17-.34*landscape),0,'YXZ');
-      disc.quaternion.copy(camera.quaternion);
-      renderer.render(scene,camera);
+    draw,
+    // Read the final exposure immediately, before releasing the WebGL context.
+    photograph(z: number, x: number, yaw: number, tilt: number) {
+      if (context.isContextLost()) return;
+      draw(z, x, yaw, tilt, true);
+      if (!context.isContextLost()) return canvas.toDataURL('image/jpeg', .95);
     },
     dispose() {
+      background.dispose();
       blocks.dispose(); cube.dispose(); material.dispose();
       disc.geometry.dispose(); disc.material.dispose(); renderer.dispose();
-      renderer.forceContextLoss();
+      if (!context.isContextLost()) renderer.forceContextLoss();
     },
   };
 }

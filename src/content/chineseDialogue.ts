@@ -1086,12 +1086,6 @@ export const dialogue: Record<string, string> = {
   "Of course, 宝贝. I’ll put the kettle on. You can tell us about the park.": "当然可以，宝贝。我去烧壶水。给我们讲讲公园里的事吧。",
   "End call": "挂断",
   // brooklyn
-  "The Manhattan Bridge above the brick warehouses of DUMBO": "DUMBO 砖砌仓库上方的曼哈顿大桥",
-  "BROOKLYN  /  NEW YORK": "布鲁克林 / 纽约",
-  "Between the warehouses, Washington Street frames the Manhattan Bridge.": "华盛顿街两旁的仓库为曼哈顿大桥框出一幅画面。",
-  "Film by the Dronalist · CC BY 3.0": "影片：The Dronalist · CC BY 3.0",
-  "Play film": "播放影片",
-  "Frame photo": "取景",
   "Pause": "暂停",
   "Replay": "重播",
   "Replace album photo": "替换相册照片",

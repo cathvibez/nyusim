@@ -31,8 +31,8 @@ Start a fresh game or open [the isolated story preview](http://localhost:5182/?s
 
 1. Pick up the ID at Kimmel, order lunch at Sami’s and enroll in at least one course on Albert at Bobst. Check in at Goddard and enter again to sleep.
 2. Tap the linen shade, swipe up or press Enter to reveal the west-facing view of the fountain and Arch from Goddard. Choose **Keep looking** when you’re ready to see the park gain depth. **Head outside** returns to the north-facing walking view. At Silver, attend the first session with Reggie. Even a Monday-only schedule gets a welcome meeting there. The professor assigns the DUMBO photo.
-3. Enter W 4 St and take the downtown F to York St. The short first-person walk compresses the route to the river. Tap to pause, drag to look or use the movement keys. Raise the camera and choose **Frame photo**. Save the shot, return to the park and check Phone → Polaroids.
-4. For just the waterfront, open [arrival practice](http://localhost:5182/playtest.html?game=subway). On the first visit, pause at the stairs until you choose **Walk to the river**, then take in the view until you choose **Raise camera**. The first walk and morning reveal can be skipped. Reduced motion starts at the overlook with film playback opt-in.
+3. Enter W 4 St and take the downtown F to York St. The short first-person walk compresses the route to the river. Tap to pause, drag to look or use the movement keys. Choose **Raise camera**, drag to frame the view and tap the shutter. Save the shot, return to the park and check Phone → Polaroids.
+4. For just the waterfront, open [arrival practice](http://localhost:5182/playtest.html?game=subway). On the first visit, pause at the stairs until you choose **Walk to the river**, then take in the view until you choose **Raise camera**. The first walk and morning reveal can be skipped. Reduced motion starts at the overlook. If WebGL is unavailable, the camera uses a still rendered from the same scene.
 
 [Replay the shade scene](http://localhost:5182/playtest.html?game=morning) without changing your story save. The sash and lock stay fixed. A silent eight-second film combines an original 180 × 240 pixel drawing with a render of the game’s own 2.5D park. Playback runs at 80% speed. The blind follows the first 4.2 seconds of the film. It holds at 1.4 seconds and again on the completed view until you advance. From 1.55 to 5.7 seconds, the picture gains depth from the lawn up to the sky. Reduced motion or a failed video load reveals a still instead.
 
@@ -74,7 +74,7 @@ First class plus either lead reveals the route to York St. Keep park arcade game
 
 **Arrival reveal.** Take the downtown F from W 4 St to York St. Keep the subway ride underground. At the exit, follow the light up the steps. The rectangle of daylight echoes the dorm window. As the player crosses the last step, the camera drops to eye level. Give control back for the first look around DUMBO. Let the player turn toward the river and walk to the Brooklyn Bridge overlook.
 
-**First photograph.** Raise the camera at the overlook. Match the 3D skyline to real footage in the viewfinder. Let the player find their own frame. The shutter freezes it into a dated Polaroid that slides beside the pixel ID portrait. On return, compare it with the archive print or see it pinned on the club wall. Later visits go straight to exploration.
+**First photograph.** Raise the camera at the overlook. Keep the player’s viewing angle as the 2.5D waterfront opens in the viewfinder. Drag or zoom to compose the shot. The shutter freezes it into a dated Polaroid that slides beside the pixel ID portrait. On return, compare it with the archive print or see it pinned on the club wall. Later visits go straight to exploration.
 
 The first walkable section covers the stairs and one overlook. Test the first turn and the moment the player raises the camera before expanding the map.
 

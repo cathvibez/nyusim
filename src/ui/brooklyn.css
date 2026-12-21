@@ -4,40 +4,30 @@
   display:grid; place-items:center; padding:0; border:0; border-radius:0;
   background:#17141f; color:#fff7df; font-family:var(--font); isolation:isolate;
 }
-.bk-view { position:absolute; inset:0; overflow:hidden; z-index:-1; }
-.bk-view img,.bk-view video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
-.bk-view video { opacity:0; }
-.bk-view video.playing { opacity:1; }
-.bk-view:not(.bk-camera)::after { content:''; position:absolute; inset:0; background:linear-gradient(#100d1c88,transparent 28%,transparent 44%,#120c1ae8); }
+.bk-backdrop { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:blur(12px) brightness(.43); z-index:-1; }
+.bk-view img { position:absolute; max-width:none; pointer-events:none; }
+.bk-postcard svg { display:block; width:100%; }
 .bk-info,.bk-controls { position:absolute; display:flex; gap:12px; align-items:center; justify-content:space-between; width:min(92%,920px); }
 .bk-info { top:calc(16px + var(--safe-t)); font-size:14px; text-shadow:0 2px 3px #17141f; }
 .bk-controls { bottom:calc(38px + var(--safe-b)); justify-content:center; }
 .bk-arrival button { color:#fff8dd; padding:11px 16px; border:2px solid #fff8dd; border-radius:9px; background:#221e2ae8; box-shadow:0 4px #100d1c; font:600 16px var(--font); }
 .bk-arrival .bk-action { color:#201a2c; background:#ffcf69; border-color:#ffdf97; }
 .bk-arrival .bk-shutter { width:60px; height:60px; padding:0; border:4px solid white; border-radius:50%; background:#f5604e; box-shadow:inset 0 0 0 4px #201a2c; }
-.bk-title { width:min(90%,920px); align-self:end; margin-bottom:calc(108px + var(--safe-b)); text-shadow:0 2px 8px #17141f; }
-.bk-title small { letter-spacing:3px; font-weight:600; color:#ffde98; }
-.bk-title h2 { font-size:clamp(48px,9vw,112px); line-height:1; letter-spacing:.02em; }
-.bk-title p { font-size:clamp(16px,2vw,21px); max-width:38ch; margin:0; }
-.bk-arrival a { position:absolute; bottom:calc(9px + var(--safe-b)); color:#efe6d9; font-size:12px; }
-.bk-camera { position:relative; z-index:0; touch-action:none; cursor:grab; user-select:none; inset:auto; width:min(94vw,calc((100dvh - 210px - var(--safe-t) - var(--safe-b))*1.25)); aspect-ratio:5/4; outline:2px solid #fff7df; margin-bottom:36px; }
+.bk-camera-controls button:first-child { position:absolute; right:calc(50% + 54px); border-radius:50%; width:48px; height:48px; padding:0; }
+.bk-camera-controls .bk-shutter:active { transform:scale(.91); }
+.bk-camera-controls .bk-shutter:disabled { opacity:.6; }
+.bk-camera { position:relative; overflow:hidden; z-index:0; touch-action:none; cursor:grab; user-select:none; inset:auto; width:min(94vw,calc((100dvh - 210px - var(--safe-t) - var(--safe-b))*1.25)); aspect-ratio:5/4; border-radius:4px; outline:2px solid #fff7df; box-shadow:0 6px 28px #100d1c66; margin-bottom:36px; }
+.bk-camera:focus-visible { outline:3px solid #ffdf97; }
 .bk-camera:active { cursor:grabbing; }
 .bk-hint { position:absolute; bottom:8px; left:50%; transform:translateX(-50%); background:#191622ad; border-radius:6px; padding:4px 10px; white-space:nowrap; font-size:13px; }
 .bk-camera::after { content:''; position:absolute; inset:0; background:linear-gradient(90deg,transparent calc(100% - 1px),#fff5 0),linear-gradient(transparent calc(100% - 1px),#fff5 0); background-size:calc(100%/3) calc(100%/3); }
 .pol-pic img { width:100%; height:100%; object-fit:cover; }
 .bk-arrival .polaroid.big { width:min(74vw,calc(100dvh - 185px),380px); max-width:none; padding:10px; margin:0 0 32px; }
-@media (prefers-reduced-motion:no-preference) {
- .bk-view:not(.bk-camera) { animation:bk-reveal 1.1s ease-out; }
- @keyframes bk-reveal { from { clip-path:inset(0 50%); } to { clip-path:inset(0); } }
-}
 @media (max-height:470px) {
- .bk-title { margin-bottom:88px; }
- .bk-title h2 { font-size:32px; }
- .bk-title p { font-size:14px; }
  .bk-arrival .bk-controls { bottom:25px; }
 }
 .river-walk { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:grab;
-  background: linear-gradient(#7063aa,#fdb494 33%,#ffdb99 62%,#ed9960); }
+  background:#7063aa; }
 .river-walk ~ .bk-info { text-shadow:0 1px 4px #20192f; font-weight:600; gap:6px }
 .river-walk ~ .bk-info button {font-size:14px; padding:10px}
 .river-walk ~ .bk-controls[hidden],.river-walk ~ .bk-info button[hidden]{display:none}
