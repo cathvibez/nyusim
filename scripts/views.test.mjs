@@ -1797,6 +1797,24 @@ test('baggage hall lets you leave, meet June and get help without changing your 
   assert.equal(await page.evaluate(()=>localStorage.getItem('nyusim.save.v1')),null);
 });
 
+test('the trolley hook previews its handbag, accepts a tap or drag and lets the player take it back', async t => {
+  const page = await newPage(t, { viewport: { width: 320, height: 568 }, hasTouch: true });
+  await page.goto(url + '?jfk=trolley');
+  const hook = page.locator('.pack .hook');
+  const bag = page.getByRole('button', { name: 'Handbag', exact: true });
+  await hook.tap();
+  assert.equal(await bag.getAttribute('aria-pressed'), 'true');
+  assert.ok(await hook.locator('canvas').isVisible());
+  assert.equal(await page.locator('.floor .piece').count(), 7);
+  await hook.tap();
+  await page.getByRole('button', { name: 'Handbag on hook' }).tap();
+  assert.equal(await page.locator('.floor .piece').count(), 6);
+  await page.getByRole('button', { name: 'Take off' }).tap();
+  await bag.dragTo(hook);
+  assert.equal(await hook.getAttribute('aria-label'), 'Handbag on hook');
+  assert.equal(await page.locator('.floor .piece').count(), 6);
+});
+
 test('trolley drops only the loose case and allows a second push', async t => {
   const page=await newPage(t,{viewport:{width:844,height:390}});
   await page.goto(url+'?jfk=trolley');
