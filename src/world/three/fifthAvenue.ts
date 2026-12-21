@@ -48,28 +48,16 @@ export function townhouses(wall: Wall, h: number, count: number, firstBrick = HO
   for (let i = 0; i < count; i++) {
     const start = unit * i, end = start + unit;
     const brick = i ? HOUSE_BRICK[i % HOUSE_BRICK.length] : firstBrick;
-    panel(start, end, 0, attic, brick, 0.025, 0.025, 7);
-    panel(start, end, 0, 1.08, shadow, 0.055);
-    panel(start, end, attic - 0.5, attic, 0x6d4034, 0.065);
-    panel(start, end, 1.08, 1.29, limestone, 0.13);
-    panel(start, end, attic, h, limestone, 0.05);
-    panel(start, start + 0.12, 0, attic, 0x663d35, 0.055);
     const entrance = i % 2 === 0 ? 2 : 0;
+    wall.elevation(entrance ? 'row' : 'mews', 0, h, start, end);
+    portico(wall, start + unit * (entrance + 0.5) / 3, doors[i % doors.length]);
+    // Project the pale lintels just far enough to cast a thin shadow.
     for (let col = 0; col < 3; col++) {
-      const mid = start + unit * (col + 0.5) / 3;
-      for (let floor = 0; floor < 4; floor++) {
-        if (floor === 0 && col === entrance) {
-          portico(wall, mid, doors[i % doors.length]);
-          continue;
-        }
-        const y = floor === 3 ? attic + 0.39 : 1.66 + floor * (attic - 1.3) / 3;
-        const top = y + [2.8, 2.29, 2.03, 0.92][floor];
-        const half = floor === 3 ? 0.6 : 0.79;
-        const tile = glazing(i * 3 + col, floor, wall.x);
-        panel(mid - half, mid + half, y, top, 0xffffff, 0.09, 0.09, tile);
-        if (floor === 3) continue;
-        panel(mid - 0.93, mid + 0.93, top, top + 0.21, limestone, 0.18);
-        panel(mid - 0.94, mid + 0.94, y - 0.14, y, limestone, 0.19);
+      const x = start + unit * (col + 0.5) / 3;
+      for (const j of [0, 1, 2]) {
+        if (j === 2 && col === entrance) continue;
+        const y = h * (1 - (39 + j * 51) / 225);
+        box(x - unit * 0.11, x + unit * 0.11, y, y + 0.17, 0, 0.2, limestone);
       }
     }
     const left = start + (entrance ? 0.25 : unit / 3 + 0.18);
@@ -127,10 +115,12 @@ export function twoFifth(mesh: Masonry, upper: Poly, bottom: number, height: num
       for (let f = 0; f < floors; f++) {
         const y = bottom + story * f;
         const tile = 3 + glazing(col, f, index);
-        panel(s + 0.18, s + bay - 0.18, y + 0.29, y + story - 0.31, 0xffffff, 0.06, 0.06, tile);
+        const margin = balcony ? 0.12 : 0.37;
+        panel(s + margin, s + bay - margin, y + story * 0.23, y + story * 0.86, 0xf2f2f0, 0.06, 0.06, tile);
+        panel(s + margin - 0.08, s + bay - margin + 0.08, y + story * 0.18, y + story * 0.23, 0xc7b7a4, 0.14);
         if (balcony) {
           box(s - 0.07, s + bay + 0.07, y, y + 0.17, -0.04, 1.42, 0xf5e8d6);
-          panel(s, s + bay, y + 0.16, y + 0.56, 0x655855, 1.39);
+          panel(s, s + bay, y + 0.16, y + 0.56, 0xf4eadb, 1.39);
           panel(s, s + bay, y + 0.63, y + 0.71, iron, 1.39);
           for (const p of [s, s + bay * 0.5, s + bay - 0.08]) panel(p, p + 0.08, y + 0.16, y + 0.66, iron, 1.4);
         }
@@ -149,13 +139,13 @@ export function oneFifth(mesh: Masonry, x: number, z: number) {
     const l = x - w / 2, r = x + w / 2, b = z - depth / 2, f = z + depth / 2;
     const ring: Poly = [[l + corner, b], [r - corner, b], [r, b + corner], [r, f - corner],
       [r - corner, f], [l + corner, f], [l, f - corner], [l, b + corner]];
-    mesh.volume(ring, base, h, 0xbb885c, 0x806656, ({ panel, length, index }) => {
+    mesh.volume(ring, base, h, 0xaa886a, 0x806656, ({ panel, length, index }) => {
       if (length < 2.5) return;
       const n = Math.max(1, Math.round(length / 2.13)), bay = length / n;
       const story = (h - base) / floors;
       for (let i = 0; i < n; i++) {
         const s = i * bay;
-        panel(s, s + bay * 0.28, base, h, 0xd7ad78, 0.11);
+        panel(s, s + bay * 0.28, base, h, 0xd4b997, 0.11);
         if (i % 3 === 0) panel(s, s + bay * 0.11, base, h + 0.34, 0xefca99, 0.16);
         panel(s + bay * 0.28, s + bay * 0.42, base, h, 0x775340, 0.05);
         panel(s + bay * 0.42, s + bay * 0.89, base, h, 0x90644d, 0.03);
@@ -169,12 +159,12 @@ export function oneFifth(mesh: Masonry, x: number, z: number) {
     });
     base = h;
   }
-  tier(31, 36, 22, 15, 1.7);
-  tier(25, 30, 25, 2, 2.2);
-  tier(21, 26, 26.5, 1, 2.2);
-  tier(17, 19, 31, 3, 1.6);
-  tier(12, 13, 32.5, 1, 1.5);
-  tier(8, 9, 37, 3, 1.1);
+  tier(31, 36, 27, 15, 1.7);
+  tier(25, 30, 31, 2, 2.2);
+  tier(21, 26, 33, 1, 2.2);
+  tier(17, 19, 39, 3, 1.6);
+  tier(12, 13, 41, 1, 1.5);
+  tier(8, 9, 47, 3, 1.1);
   const cap: Poly = [[x - 4, z - 4.5], [x + 4, z - 4.5], [x + 4, z + 4.5], [x - 4, z + 4.5]];
   cap.forEach(([a, b], i) => {
     const [c, d] = cap[(i + 1) % cap.length];

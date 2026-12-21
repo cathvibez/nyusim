@@ -212,6 +212,43 @@ test('Classic and 2.5D share movement, station trips and the saved view', async 
   assert.equal(await page.locator('.park-view').count(), 0);
 });
 
+test('park facades keep separate crops and matching day and night sheets across views', async t => {
+  const page = await newPage(t);
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page);
+  const { size, crops } = await page.evaluate(() => {
+    const w = window.__game.scene.keys.world;
+    const sheet = w.textures.get('square-elevations');
+    const fronts = w.map.buildingSprites.flatMap(s => s.fronts ?? []).filter(f => f.texture === sheet);
+    const frames = [...new Set(fronts.map(f => f.frame))];
+    return {
+      size: [sheet.source[0].width, sheet.source[0].height],
+      crops: frames.map(f => ({ name: f.name, x: f.cutX, y: f.cutY, w: f.cutWidth, h: f.cutHeight })),
+    };
+  });
+  for (const name of ['row', 'silver', 'goddard', 'bobst', 'kimmel', 'judson', 'lipton']) {
+    assert.ok(crops.some(c => c.name === name), name + ' missing from Classic');
+  }
+  for (const a of crops) {
+    assert.ok(a.x >= 0 && a.y >= 128 && a.x + a.w <= size[0] && a.y + a.h <= size[1], a.name);
+    for (const b of crops) if (a !== b) {
+      assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y,
+        a.name + ' overlaps ' + b.name);
+    }
+  }
+  await page.locator('[data-view=perspective]').click();
+  await ready(page, 'perspective');
+  const sheets = await page.evaluate(() => {
+    const materials = new Set();
+    window.__game.scene.keys.world.views.active.scene.traverse(({ material }) => {
+      if (material?.map && material.emissiveMap) materials.add(material);
+    });
+    return [...materials].map(m => [m.map, m.emissiveMap].map(t => [t.image.width, t.image.height]));
+  });
+  assert.ok(sheets.some(pair => pair.every(([w, h]) => w === size[0] && h === size[1])));
+});
+
 test('campus views look from the park and release the camera on movement or view change', async t => {
   const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await page.goto(url + '?view=2.5d');

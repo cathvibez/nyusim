@@ -1,247 +1,187 @@
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import { COLORS, S } from '../config';
-import type { Pt } from './geometry';
 import type { Building } from './mapData';
 import { houseCount, northBrick, TWO_FIFTH, twoFifthUpper } from './northSide';
+import { elevation, paintSquare, panels, sheetHeight, sheetWidth, type Panel } from './squareArt';
 
 type Graphics = Phaser.GameObjects.Graphics;
-const iron = COLORS.outline, sill = 0xf6e2be, trim = 0xc6a589;
-const panes = [0x384051, 0x556779, 0x425367, 0x6e8187];
+const iron = COLORS.outline, sill = 0xf6e2be;
+const key = 'square-elevations';
 
-/** Draw the recognizable south elevations at Classic's much smaller scale.
- * Keep details square to the screen but follow the slope of the actual street. */
-export function classicFacade(g: Graphics, b: Building, a: Pt, c: Pt, H: number) {
-  const width = a[0] - c[0];
-  if (width < 3 * S || Math.abs(a[1] - c[1]) > width * 0.1) return false;
-  const bottom = (x: number) => Math.round(c[1] + (a[1] - c[1]) * x / width);
-  const rect = (color: number, x: number, y: number, w: number, h: number) =>
-    g.fillStyle(color).fillRect(Math.round(c[0] + x), bottom(x + w / 2) - Math.round(y + h), Math.round(w), Math.round(h));
-  const streetFront = (a[1] + c[1]) / 2 >= (b.b.maxY - 1) * S;
-  const houses = streetFront ? houseCount(b.id, width / S) : 0;
-  if (houses) {
-    const unit = width / houses;
-    for (let i = 0; i < houses; i++) {
-      const start = i * unit, door = (houses - i) % 2 ? 0 : 2;
-      rect(northBrick(b.id, houses - i - 1)!, start, 1, unit, H - 1);
-      rect(0x6c3f38, start, 0, 2, H);
-      rect(trim, start, 0, unit, 5);
-      rect(sill, start, H - 11, unit, 12);
-      rect(0x8b6956, start, H - 4, unit, 2);
-      rect(0x673c38, start, H - 13, unit, 2);
-      for (let col = 0; col < 3; col++) {
-        const mid = start + (col + 0.5) * unit / 3;
-        rect(iron, mid - 5, H - 10, 10, 5);
-        for (let j = 0; j < 3; j++) {
-          const y = 6 + j * (H - 19) / 3;
-          if (j === 0 && col === door) {
-            rect(iron, mid - 10, 0, 20, 17);
-            rect(0x5e3931, mid - 6, 3, 12, 10);
-            rect(0x90a3a2, mid - 6, 14, 12, 2);
-            for (const s of [mid - 11, mid + 8]) rect(sill, s, 0, 3, 17);
-            rect(sill, mid - 13, 17, 26, 3);
-            for (let n = 0; n < 3; n++) rect(trim, mid - 11 - n, -n * 3, 22 + n * 2, 2);
-            continue;
-          }
-          rect(iron, mid - 7, y, 14, 10);
-          rect(panes[(i + col + j * 3) % 4], mid - 6, y + 1, 12, 8);
-          rect(trim, mid - 1, y, 2, 10);
-          rect(sill, mid - 9, y + 10, 18, 2);
-          rect(trim, mid - 8, y - 1, 16, 1);
-          if (j === 0) {
-            rect(iron, mid - 13, y + 2, 26, 2);
-            for (let n = -12; n <= 12; n += 4) rect(iron, mid + n, y - 2, 1, 5);
-          }
-        }
-      }
-    }
-    return true;
-  }
-
-  if (b.id === TWO_FIFTH) {
-    const bays = Math.round(width / (3 * S));
-    for (let i = 0; i < bays; i++) {
-      const x = width * (i + 0.5) / bays;
-      for (let j = 0; j < 4; j++) {
-        const y = j * (H - 5) / 4;
-        if (streetFront && !j && (bays - i - 1) % 4 === 1) {
-          rect(iron, x - 10, 0, 20, 14);
-          rect(sill, x - 13, 13, 26, 3);
-          continue;
-        }
-        rect(iron, x - 8, y + 2, 16, 9);
-        rect(panes[(i + j) % 4], x - 7, y + 3, 14, 7);
-        rect(trim, x - 1, y + 2, 2, 9);
-        rect(sill, x - 10, y + 11, 20, 2);
-      }
-    }
-    rect(sill, 0, H - 4, width, 5);
-    return true;
-  }
-
-  if (b.id === '248166266') {
-    const bays = Math.max(1, Math.round(width / (7 * S)));
-    for (let i = 0; i < bays; i++) {
-      const x = width * (i + 0.5) / bays;
-      const r = Math.floor(width / bays * 0.34);
-      g.fillStyle(iron).fillCircle(c[0] + x, bottom(x) - H * 0.57, r);
-      rect(iron, x - r, 2, r * 2, H * 0.57);
-      for (let j = -1; j <= 1; j++) {
-        const u = x + j * r * 0.66;
-        for (let k = 0; k < 4; k++) rect(panes[(k + i) % 4], u - r * 0.28, k * H * 0.14 + 3, r * 0.56, H * 0.14 - 3);
-        rect(iron, u - 4, H - 13, 8, 8);
-      }
-    }
-    rect(sill, 0, H - 4, width, 4);
-    return true;
-  }
-
-  if (b.id === '248166208') { // Bobst Library
-    const groups = Math.round(width / (15 * S));
-    for (let i = 0; i < groups; i++) {
-      const x = width * (i + 0.5) / groups;
-      for (const s of [-25, 0, 25]) {
-        rect(iron, x + s - 10, 1, 20, H - 3);
-        for (let j = 0; j < 6; j++) rect(panes[(i + j) % 4], x + s - 8, j * H / 6 + 3, 16, H / 6 - 5);
-      }
-    }
-    return true;
-  }
-
-  const silver = b.id === '248166211';
-  if (!silver && b.id !== '155075464') return false;
-  const bays = Math.round(width / (3.3 * S));
-  const bay = width / bays, story = H / 8;
-  for (let i = 0; i < bays; i++) {
-    const x = (i + 0.5) * bay;
-    for (let j = 0; j < 8; j++) {
-      const glass = !silver && (!i || i === bays - 1 || j >= 6 || !j);
-      const w = glass ? bay : bay * 0.55;
-      rect(iron, x - w / 2, j * story + 1, w, story - 2);
-      rect(panes[(j * 3 + i) % 4], x - w / 2 + 2, j * story + 2, w - 4, story - 4);
-      rect(trim, x - 1, j * story, 2, story);
-    }
-    if (silver && i) rect(sill, i * bay - 3, 3, 6, story * 6);
-    for (const j of [0, 6, 8]) rect(sill, i * bay, Math.max(0, story * j - 3), bay, 3);
-  }
-  return true;
+function ensureAtlas(scene: Phaser.Scene) {
+  if (scene.textures.exists(key)) return;
+  const sheet = document.createElement('canvas');
+  sheet.width = sheetWidth;
+  sheet.height = sheetHeight;
+  paintSquare(sheet.getContext('2d')!);
+  const texture = scene.textures.addCanvas(key, sheet)!;
+  for (const [name, [x, y, w, h]] of Object.entries(panels)) texture.add(name, 0, x, y, w, h);
+  texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.textures.remove(key));
 }
 
-// Include the north ends of the gable and bell tower in the occlusion test.
-export function classicRoofRise(b: Building) {
-  if (b.id === '248166257') return 42;
-  if (b.id === '248166298') return 15;
-  return 0;
+// The vents, chimney stacks and skylights are visible from above in Classic.
+function roofPlant(g: Graphics, left: number, top: number, width: number, skylight = false) {
+  const count = Math.floor((width - 12) / 54);
+  for (let i = 0; i < count; i++) {
+    const x = left + (width - count * 54) / 2 + i * 54 + 6;
+    g.fillStyle(0x544846).fillRect(x + 4, top + 5, 41, 37);
+    g.fillStyle(0xbbae9d).fillRect(x, top, 40, 35);
+    g.fillStyle(sill).fillRect(x, top, 40, 2);
+    if (skylight) {
+      g.fillStyle(0x394253).fillRect(x + 3, top + 4, 34, 27);
+      for (let j = 0; j < 3; j++) {
+        g.fillStyle(0x74929a).fillRect(x + 5 + j * 11, top + 6, 8, 22);
+        g.fillStyle(0xa6c5c1).fillRect(x + 5 + j * 11, top + 6, 8, 5);
+      }
+    } else {
+      g.fillStyle(iron).fillCircle(x + 20, top + 17, 14);
+      for (let j = -9; j <= 9; j += 4) g.fillStyle(0x77818a).fillRect(x + 10, top + j + 17, 20, 2);
+    }
+  }
 }
 
-/** Roof features use the same graphics object as the walls so they fade
- * with the building when the student walks behind it. */
-export function classicRoof(g: Graphics, b: Building, height: number, fullHeight: number) {
+function pediment(g: Graphics, x: number, y: number, width: number, rise: number, trim: number) {
+  const half = width / 2;
+  g.fillStyle(iron).fillTriangle(x - half - 2, y, x, y - rise - 3, x + half + 2, y);
+  g.fillStyle(trim).fillTriangle(x - half, y, x, y - rise, x + half, y);
+  g.fillStyle(0xc9ac87).fillTriangle(x - half + 15, y - 3, x, y - rise + 6, x + half - 15, y - 3);
+  g.fillStyle(trim).fillRect(x - half, y - 4, width, 5);
+}
+
+// The map looks north. Fold the elevations along the south walk into the
+// building lots so the avenue and interactive doors stay visible. Elsewhere
+// the bottom of each front follows the south edge of the survey footprint.
+export function classicBuilding(scene: Phaser.Scene, g: Graphics, b: Building) {
+  const north = !!northBrick(b.id), fifth = b.id === TWO_FIFTH;
+  const panel = north ? 'row' : fifth ? 'wing' : elevation(b.id);
+  if (b.id === '248166288') {
+    // The low Judson loggia connects the church and the campanile.
+    const x = b.b.minX * S, y = b.b.minY * S + 70, w = (b.b.maxX - b.b.minX) * S;
+    g.fillStyle(iron).fillRect(x - 2, y - 3, w + 4, 176);
+    g.fillStyle(0xbb855e).fillRect(x, y, w, 171);
+    for (const z of [y, y + 32, y + 154]) {
+      g.fillStyle(sill).fillRect(x, z, w, 6);
+      g.fillStyle(0x986449).fillRect(x, z + 6, w, 3);
+    }
+    g.fillStyle(sill).fillCircle(x + w / 2, y + 82, 21).fillRect(x + w / 2 - 21, y + 82, 42, 72);
+    g.fillStyle(iron).fillCircle(x + w / 2, y + 82, 17).fillRect(x + w / 2 - 17, y + 82, 34, 72);
+    return { images: [], depth: y - 70, top: y, labelX: x + w / 2, labelY: y, width: w };
+  }
+  if (!panel) return;
+  ensureAtlas(scene);
   const { minX, maxX, minY, maxY } = b.b;
-  const y = maxY * S - height;
-  if (b.id === TWO_FIFTH) {
-    const upper = twoFifthUpper(b.poly);
-    const h = fullHeight - height;
-    for (let i = 0; i < upper.length; i++) {
-      const [x, z] = upper[i], [u, v] = upper[(i + 1) % upper.length];
-      if (u >= x) continue;
-      const w = (x - u) * S, bottom = (z + v) * S / 2 - height;
-      g.fillStyle(0xe4d5bb).fillRect(u * S, bottom - h - S, w, h + S);
-      const bays = Math.floor(w / (3 * S));
-      for (let j = 0; j < bays; j++) {
-        const left = u * S + j * w / bays;
-        for (let f = 0; f < 6; f++) {
-          const top = bottom - (f + 1) * h / 6;
-          g.fillStyle(panes[(j + f) % 4]).fillRect(left + 2, top + 1, w / bays - 4, h / 6 - 3);
-          if (!j || j === bays - 1) g.fillStyle(iron).fillRect(left - 1, top + h / 6 - 4, w / bays + 2, 3);
-        }
-      }
+  const south = minY > 215;
+  const backdrop = south ? Math.round(minY * S) : Math.round(maxY * S);
+  const depth = south ? backdrop - 1 : backdrop;
+  const images: Phaser.GameObjects.Image[] = [];
+  function front(name: Panel, x: number, y: number, w: number, h: number, count = 1) {
+    g.fillStyle(iron).fillRect(x - 2, y - 2, w + 4, h + 4);
+    for (let i = 0; i < count; i++) {
+      const left = Math.round(x + i * w / count), right = Math.round(x + (i + 1) * w / count);
+      const image = scene.add.image(left, y, key, name).setOrigin(0).setDisplaySize(right - left, h);
+      images.push(image.setDepth(depth + 0.04));
     }
-    const cap = upper.map(([x, z]) => ({ x: x * S, y: z * S - fullHeight }));
-    g.fillStyle(0x938783).fillPoints(cap, true);
-    g.lineStyle(3, sill).strokePoints(cap, true);
-    return true;
+  }
+  const roof = b.poly.map(([x, z]) => ({ x: x * S, y: z * S }));
+  g.fillStyle(0x46353b, 0.32).fillPoints(roof.map(p => ({ x: p.x + 8, y: p.y + 9 })), true);
+  g.fillStyle(0x867872).fillPoints(roof, true);
+  g.lineStyle(5, iron).strokePoints(roof, true);
+  g.lineStyle(2, 0xd2b593).strokePoints(roof, true);
+
+  // Use the width of the front, excluding rear annexes and side courtyards.
+  const edge = b.poly.filter(([, z]) => south ? z < minY + 1 : z > maxY - 1);
+  let left = Math.min(...edge.map(p => p[0])), right = Math.max(...edge.map(p => p[0]));
+  let bottom = backdrop;
+  if (b.id === '248163468') { left = 156; right = maxX; bottom = Math.round(156 * S); } // Lipton
+  if (panel === 'goddard' || panel === 'silver') { left = minX; right = maxX; }
+  if (panel === 'kimmel') { left = 381; right = maxX; }
+  if (panel === 'global') { left = 365; right = 381; }
+  if (panel === 'stern') right = 555;
+  const x = Math.round(left * S), w = Math.round(right * S) - x, mid = x + w / 2;
+  const dining = b.id === '248163466';
+  const height = {
+    row: 152, mews: 145, wing: 132, tower: 236, west: 265, lipton: dining ? 132 : 260,
+    silver: 314, pless: 220, goddard: 211, kimmel: 275, bobst: 310, judson: 191,
+    global: 195, stern: 305, terrace: 222, base: 76,
+  }[panel];
+  const y = south ? backdrop + (panel === 'judson' ? 52 : 34) : bottom - height;
+  const roofY = south ? backdrop : Math.min(y - 52, Math.round(minY * S));
+  // Goddard has a narrow rear wing. Keep the courtyard to its east open.
+  const roofWidth = panel === 'goddard' ? Math.round((535 - left) * S) : w;
+  g.fillStyle(0x54434a).fillRect(x - 2, roofY - 2, roofWidth + 4, y - roofY + 3);
+  g.fillStyle(north ? 0x766668 : 0x988980).fillRect(x, roofY, roofWidth, y - roofY);
+  g.fillStyle(0xe7ccaa).fillRect(x, roofY, roofWidth, 4);
+  for (let i = 15; i < roofWidth - 4; i += 22) g.fillStyle(0x584849, 0.33).fillRect(x + i, roofY + 5, 1, y - roofY - 6);
+  g.fillStyle(0x594447).fillRect(x - 3, y - 7, w + 6, 7);
+  g.fillStyle(sill).fillRect(x - 3, y - 7, w + 6, 3);
+  if (south) {
+    const rear = y + height + 16;
+    if (rear + 46 < maxY * S) roofPlant(g, x + 8, rear, w - 16, panel === 'kimmel');
+    if (rear + 140 < maxY * S) roofPlant(g, x + 24, maxY * S - 78, w - 48);
+  } else if (!north && !fifth) {
+    const plantW = Math.min(roofWidth * 0.4, 132);
+    roofPlant(g, x + 5, y - 51, plantW, panel === 'silver' || panel === 'pless');
+    if (y - roofY > 185) {
+      roofPlant(g, x + 9, roofY + 23, roofWidth - 18);
+      g.fillStyle(0x665958).fillRect(x + 33, roofY + 83, roofWidth - 63, y - roofY - 153);
+      g.fillStyle(0xbbaa97).fillRect(x + 27, roofY + 76, roofWidth - 63, y - roofY - 154);
+      roofPlant(g, x + 38, roofY + 88, roofWidth - 93, true);
+    }
   }
 
-  if (b.id === '248166208' || b.id === '248166266' || b.id === '248166211') {
-    // Set the rooftop equipment back from the parapet. The library has a
-    // broad central roof over its atrium, the east buildings are narrower.
-    const library = b.id === '248166208';
-    const left = minX * S + 17, top = minY * S - height + 16;
-    const w = library ? (maxX - minX) * S - 34 : b.id === '248166266' ? 83 : 236;
-    const h = (maxY - minY) * S - 32;
-    g.fillStyle(0x887b73).fillRect(left, top, w, h);
-    g.lineStyle(3, 0x574d4c).strokeRect(left, top, w, h);
-    for (let i = 20; i < w; i += 26) {
-      g.lineStyle(1, 0x746761).lineBetween(left + i, top, left + i, top + h);
-    }
-    for (const y of [top + 52, top + h - 116]) {
-      for (let x = left + 12; x + 54 < left + w; x += 76) {
-        g.fillStyle(0x50494a).fillRect(x, y, 54, 54);
-        g.fillStyle(0xb9aba0).fillRect(x, y - 6, 50, 51);
-        g.fillStyle(iron).fillCircle(x + 25, y + 19, 18);
-        for (let j = -12; j <= 12; j += 5) g.fillStyle(0x77818a).fillRect(x + 12, y + j + 18, 26, 2);
-      }
-    }
-    return true;
-  }
-
-  if (b.id === '155075464') {
-    // Glazed stair hall along Washington Square South and a stepped glass crown.
-    const x = b.door[0] * S, z = b.door[1] * S - height;
-    g.fillStyle(0x578289).fillRect(x - 110, z, 220, 62);
-    for (let i = -5; i <= 5; i++) g.fillStyle(0xa8c7bf).fillRect(x + i * 20, z, 2, 62);
-    for (let j = 0; j < 3; j++) {
-      const inset = 40 + j * 16;
-      const w = (maxX - minX) * S - inset * 2, h = (maxY - minY) * S - 175 - 30 * j;
-      const top = z + 65 + j * 15;
-      g.fillStyle(0x675d59).fillRect(x - w / 2, top, w, h);
-      g.fillStyle(0xb7a793).fillRect(x - w / 2 + 4, top + 4, w - 8, h - 9);
-      for (let i = 6; i < w - 16; i += 16) g.fillStyle(panes[i % 3]).fillRect(x - w / 2 + i, top + h - 12, 14, 10);
-    }
-    return true;
-  }
-
-  if (northBrick(b.id)) {
-    const houses = houseCount(b.id, maxX - minX);
-    const width = (maxX - minX) * S;
+  if (north) {
+    const houses = houseCount(b.id, w / S) || 1;
     for (let i = 0; i < houses; i++) {
-      const x = maxX * S - (i + 0.1) * width / houses;
-      g.fillStyle(0x67473f).fillRect(x - 6, y - 54, 12, 23);
-      g.fillStyle(0xab6046).fillRect(x - 6, y - 42, 12, 9);
-      g.fillStyle(trim).fillRect(x - 8, y - 57, 16, 14);
-      g.fillStyle(iron).fillRect(x - 5, y - 54, 10, 8);
+      const a = x + Math.round(w * i / houses), end = x + Math.round(w * (i + 1) / houses);
+      const cx = end - 21;
+      g.fillStyle(0x49373d).fillRect(cx + 3, y - 42, 20, 32);
+      g.fillStyle(0xa65442).fillRect(cx, y - 47, 16, 28);
+      g.fillStyle(sill).fillRect(cx - 2, y - 50, 20, 13);
+      g.fillStyle(iron).fillRect(cx + 1, y - 47, 14, 7);
+      front((i + Number(b.id)) % 2 ? 'row' : 'mews', a, y, end - a, height);
     }
-    return true;
+  } else if (fifth) {
+    const upper = twoFifthUpper(b.poly);
+    const l = Math.round(Math.min(...upper.map(p => p[0])) * S);
+    const r = Math.round(Math.max(...upper.map(p => p[0])) * S);
+    const z = Math.round(Math.max(...upper.map(p => p[1])) * S);
+    front('terrace', l, z - 252, r - l, 252, 2);
+    front(panel, x, y, w, height, 2);
+  } else if (panel === 'kimmel') {
+    front(panel, x + 12, y, w - 24, height - 76);
+    front('base', x, y + height - 76, w, 76);
+  } else {
+    if (panel === 'silver') {
+      for (const center of [x + w / 8, x + w * 7 / 8]) {
+        g.fillStyle(iron).fillRect(center - 1, y - 54, 2, 34);
+        g.fillStyle(COLORS.violet).fillRect(center + 1, y - 54, 21, 14);
+        pediment(g, center, y, w / 4, 22, 0x547a69);
+      }
+    } else if (panel === 'judson') {
+      pediment(g, mid, y, w, 37, 0xe4bf91);
+      g.fillStyle(sill).fillCircle(mid, y - 14, 8);
+      g.fillStyle(iron).fillCircle(mid, y - 14, 5);
+      g.fillStyle(iron).fillRect(mid - 1, y - 54, 3, 19).fillRect(mid - 7, y - 49, 15, 3);
+    }
+    const bays = panel === 'goddard' ? 5 : panel === 'mews' ? Math.max(1, Math.round(w / 108))
+      : panel === 'west' && w > 310 ? 2 : 1;
+    front(dining ? 'wing' : panel, x, y, w, height, bays);
   }
+  return { images, depth, top: roofY - 2, labelX: mid, labelY: y - 24, width: w };
+}
 
-  if (b.id === '248166288') return true; // Low porch beside the campanile.
-  if (b.id === '248166257' || b.id === '247858040') {
-    const church = b.id === '248166257';
-    const x = (minX + (church ? 0.45 : 6)) * S;
-    const top = (church ? minY + 0.2 : maxY - 13) * S - height - 42;
-    const size = (church ? 6 : 8) * S;
-    g.fillStyle(church ? 0xd5a373 : 0x925541).fillRect(x, top, size, size + 42);
-    for (const dy of [4, 36]) g.fillStyle(sill).fillRect(x - 3, top + size + dy, size + 6, 3);
-    for (let i = 1; i <= 3; i++) {
-      const cx = x + size * i / 4, cy = top + size + 17;
-      g.fillStyle(iron).fillCircle(cx, cy, 6).fillRect(cx - 6, cy, 12, 14);
-    }
-    g.fillStyle(0x826b5f).fillRect(x, top, size, size);
-    g.lineStyle(4, sill).strokeRect(x, top, size, size);
-    return true;
+// One University Place has an arcaded rooftop pavilion.
+export function classicRoof(g: Graphics, b: Building, height: number) {
+  if (b.id !== '247858040') return false;
+  const x = (b.b.minX + 6) * S, top = (b.b.maxY - 13) * S - height - 42, size = 8 * S;
+  g.fillStyle(0x925541).fillRect(x, top, size, size + 42);
+  for (const dy of [4, 36]) g.fillStyle(sill).fillRect(x - 3, top + size + dy, size + 6, 3);
+  for (let i = 1; i <= 3; i++) {
+    const cx = x + size * i / 4, cy = top + size + 17;
+    g.fillStyle(iron).fillCircle(cx, cy, 6).fillRect(cx - 6, cy, 12, 14);
   }
-
-  if (b.id === '248166298') {
-    const mid = (minX + maxX) * S / 2;
-    const len = (maxY - minY) * S, ridge = y - classicRoofRise(b);
-    for (const side of [-1, 1]) {
-      const x = (side < 0 ? minX : maxX) * S;
-      g.fillStyle(side < 0 ? 0xc57b54 : 0x985339).fillPoints([
-        { x, y }, { x, y: y - len }, { x: mid, y: ridge - len }, { x: mid, y: ridge },
-      ], true);
-    }
-    g.lineStyle(5, 0xe39e71).lineBetween(mid, ridge, mid, ridge - len);
-    return true;
-  }
-  return false;
+  g.fillStyle(0x826b5f).fillRect(x, top, size, size);
+  g.lineStyle(4, sill).strokeRect(x, top, size, size);
+  return true;
 }

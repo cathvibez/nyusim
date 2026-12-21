@@ -3,6 +3,7 @@ import { storefront, cinemaFront } from './street';
 import * as THREE from 'three';
 import { campusName, facesWest } from '../campusArt';
 import { campusRoof, entrance, goddardWall, kimmel, nameplate } from './campus';
+import { elevation } from '../squareArt';
 import { COLORS } from '../../config';
 import { centroid, closestOnPoly, pointInPoly } from '../geometry';
 import { buildings, MAP_H, MAP_W, type Building } from '../mapData';
@@ -211,7 +212,10 @@ export async function addBuildings(scene: THREE.Scene, checkpoint: () => Promise
     if (b.kind === 'arch') continue;
     await checkpoint();
     const campus = campusName(b);
-    const height = b.id === marquee ? 5 : campus ? b.h : visualHeight(b.h);
+    const panel = elevation(b.id);
+    const highRise = panel === 'lipton' || panel === 'west' || b.id === TWO_FIFTH;
+    const height = b.id === marquee ? 5 : campus || panel === 'judson' || panel === 'pless' ? b.h
+      : highRise ? Math.max(visualHeight(b.h), b.h * 0.67) : visualHeight(b.h);
     const mesh = new THREE.Mesh(buildingGeometry(b, height), material);
     mesh.castShadow = mesh.receiveShadow = true;
     scene.add(mesh);

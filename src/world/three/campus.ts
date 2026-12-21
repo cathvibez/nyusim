@@ -13,99 +13,41 @@ function windowBay(w: Wall, mid: number, width: number, y: number, top: number, 
   w.panel(mid - width / 2, mid + width / 2, y, top, 0xffffff, 0.09, 0.09, tile);
 }
 
-// Goddard’s broad round heads sit below a much smaller arcaded attic.
-function arch(w: Wall, x: number, y: number, r: number) {
-  const point = (i: number, radius: number) =>
-    w.at(x - Math.cos(i * Math.PI / 12) * radius, y + Math.sin(i * Math.PI / 12) * radius, 0.16);
-  for (let i = 0; i < 12; i++) {
-    w.face(i < 3 || i >= 9 ? 0x404454 : 0x4a5361, w.at(x, y, 0.16), point(i, r), point(i + 1, r));
-    w.face(i % 2 ? highlight : limestone, point(i, r), point(i, r + 0.21),
-      point(i + 1, r + 0.21), point(i + 1, r));
-  }
-}
-
-// Each street elevation spans several almost-collinear map edges. Lay out
-// the bays across the entire street front, keeping the footprint unchanged.
+// Street-facing walls in the map are split at property and party lines.
+// Span those edges once so an arch or window never restarts halfway along.
 export function goddardWall(w: Wall, h: number, b: Building) {
   const { minX, maxX, minY, maxY } = b.b;
-  if (w.dz < -0.99 && w.x < minX + 0.2) {
+  const west = w.dz < -0.99 && w.x < minX + 0.2;
+  const south = w.dx < -0.99 && w.z > maxY - 0.3;
+  if (west) {
     if (w.z < maxY - 0.2) return;
-    dormBays(new Wall(w.face, w.index, minX, maxY, 0, -1, maxY - minY), h, 3, true);
-  } else if (w.dx < -0.99 && w.z > maxY - 0.3) {
+    w = new Wall(w.face, w.index, minX, maxY, 0, -1, maxY - minY);
+  } else if (south) {
     if (w.x < maxX - 0.2) return;
-    dormBays(new Wall(w.face, w.index, maxX, maxY, -1, 0, maxX - minX), h, 5, false);
-  } else {
-    dormBays(w, h, Math.max(1, Math.round(w.length / 6.5)), false);
+    w = new Wall(w.face, w.index, maxX, maxY, -1, 0, maxX - minX);
   }
-}
-
-function dormBays(w: Wall, h: number, n: number, west: boolean) {
-  const span = w.length / n;
-  const cornice = h - 3.5;
-  const radius = Math.min(4.26, span * 0.39);
-  const spring = cornice - radius - 0.5;
-  for (let i = 0; i < n; i++) {
-    const l = i * span, r = l + span, x = (l + r) / 2;
-    w.panel(l, r, 0, h, 0xe8cca3, 0.02, 0.02, 7);
-    if (span < 3) continue;
-    w.panel(x - radius, x + radius, 0.22, 7.32, iron, 0.055);
-    for (let j = 1; j <= 5; j++) {
-      const y = j * 1.28;
-      w.panel(l, x - radius, y, y + 0.15, shadow, 0.14);
-      w.panel(x + radius, r, y, y + 0.15, shadow, 0.14);
+  if (w.length < 2) return;
+  const bays = west ? 3 : south ? 5 : Math.max(1, Math.round(w.length / 7));
+  const unit = w.length / bays;
+  for (let i = 0; i < bays; i++) {
+    const start = unit * i;
+    w.elevation('goddard', 0, h, start, start + unit);
+    w.box(start, start + 0.25, h * 0.31, h * 0.83, 0, 0.24, limestone);
+    for (const j of [0.27, 0.39, 0.52]) {
+      const y = h * (1 - j);
+      w.box(start + unit * 0.1, start + unit * 0.9, y - 0.14, y, 0, 0.21, limestone);
     }
-    if (west && i === 0) {
-      w.panel(x - radius, x + radius, 3.28, 4.21, 0x234b40, 1.23, 0.15);
-      w.panel(x - radius, x + radius, 3.06, 3.28, 0x183c35, 1.23);
+    if (i === 0 && west || i === bays - 1 && south) {
+      // The dark green corner canopy wraps onto West Fourth Street.
+      const l = start + 0.14 * unit, r = start + 0.86 * unit;
+      w.panel(l, r, 3.05, 3.74, 0x215545, 1.2, 0.12);
+      w.panel(l, r, 2.85, 3.05, 0x143d37, 1.2);
     }
-    for (let j = -1; j <= 1; j++) {
-      const u = x + j * radius * 2 / 3;
-      windowBay(w, u, radius * 0.62, 0.36, 3.91);
-      windowBay(w, u, radius * 0.62, 4.56, 7.15);
-      for (let k = 0; k < 3; k++) {
-        const y = 7.95 + k * (spring - 7.95) / 3;
-        windowBay(w, u, radius * 0.62, y + 0.25, y + (spring - 7.95) / 3);
-      }
-      const attic = Math.min(0.86, radius * 0.26);
-      arch(w, u, h - 1.94, attic);
-      w.panel(u - attic, u + attic, cornice + 0.55, h - 1.94, iron, 0.12);
-      w.panel(u - attic * 0.78, u + attic * 0.78, cornice + 0.68, h - 1.94, glass, 0.13);
-    }
-    arch(w, x, spring, radius);
-    if (west) {
-      if (i > 0) {
-        // Round stone medallions in the spandrels between the big arches.
-        const y = cornice - 1.6;
-        for (const r of [0.71, 0.56, 0.42]) {
-          const out = 0.31 - 0.1 * r;
-          const edge = (k: number) => w.at(l - r * Math.cos(k * Math.PI / 6), y + r * Math.sin(k * Math.PI / 6), out);
-          for (let k = 0; k < 12; k++) {
-            w.face(r > 0.6 ? shadow : r > 0.5 ? highlight : limestone, w.at(l, y, out), edge(k), edge(k + 1));
-          }
-        }
-      }
-      // Pale stone imposts and the narrow bands between the three sashes.
-      for (const s of [x - radius, x + radius]) {
-        w.box(s - 0.23, s + 0.23, 7.9, spring, 0, 0.24, limestone);
-        w.box(s - 0.47, s + 0.47, spring - 0.32, spring + 0.04, 0, 0.4, highlight);
-      }
-      for (let j = 1; j <= 2; j++) {
-        const y = 7.95 + j * (spring - 7.95) / 3;
-        w.box(x - radius, x + radius, y - 0.16, y + 0.25, 0, 0.22, limestone);
-      }
-    }
-    for (const sign of [-1, 1]) {
-      const u = x + sign * radius / 3;
-      w.panel(u - 0.12, u + 0.12, spring, spring + radius * 0.94, bronze, 0.18);
-    }
-    w.box(l, l + 0.4, 7.8, spring, 0, 0.23, limestone);
-    w.box(l, l + 0.66, spring - 0.29, spring + 0.09, 0, 0.37, highlight);
   }
-  for (const y of [0.12, 7.46, cornice, h - 0.68]) {
-    w.box(0, w.length, y, y + 0.27, 0, 0.34, shadow);
-    w.box(0, w.length, y + 0.27, y + 0.46, 0, 0.49, highlight);
+  for (const y of [0.2, 0.30 * h, 0.84 * h, h - 0.44]) {
+    w.box(0, w.length, y, y + 0.24, 0, 0.43, limestone);
   }
-  for (let s = 0.2; s < w.length - 0.25; s += 0.58) w.box(s, s + 0.22, h - 1, h - 0.66, 0, 0.35, bronze);
+  w.box(0, w.length, h - 0.2, h + 0.18, -0.3, 0.69, highlight);
 }
 
 // The low, glazed stair hall projects toward the park. The upper block sits
@@ -116,6 +58,23 @@ export function kimmel(mesh: Masonry, b: Building, h: number) {
     const l = minX + 2.7 + inset, r = maxX - 2.1 - inset;
     const front = minY + 5 + inset, back = maxY - 6 - inset;
     mesh.volume([[l, front], [r, front], [r, back], [l, back]], bottom, top, 0xd6b993, 0x897c70, w => {
+      if (w.dx > 0.98 && !crown) {
+        w.elevation('kimmel', bottom, top);
+        for (const s of [0, w.length * 0.92]) {
+          w.box(s, s + 0.15, bottom, top, 0, 0.35, bronze);
+        }
+        w.box(0, w.length, top - 0.25, top + 0.08, 0, 0.48, limestone);
+        // Segmented glass balcony above the stair hall.
+        for (let i = 0; i < 10; i++) {
+          const x = w.length * (0.27 + i * 0.046), next = x + w.length * 0.046;
+          const bow = (s: number) => 2.75 - 0.032 * (s - w.length / 2) ** 2;
+          for (const [y, h, color] of [[8, 0.34, bronze], [8.34, 3.6, i % 2 ? 0x73969b : 0x779fa8], [11.94, 0.24, bronze]]) {
+            w.face(color, w.at(x, y, bow(x)), w.at(x, y + h, bow(x)), w.at(next, y + h, bow(next)), w.at(next, y, bow(next)));
+          }
+          w.box(x, x + 0.075, 8.3, 12, bow(x), bow(x) + 0.075, bronze);
+        }
+        return;
+      }
       const bays = Math.round(w.length / 4);
       const bay = w.length / bays, story = (top - bottom) / rows;
       for (let i = 0; i < bays; i++) {
@@ -131,6 +90,12 @@ export function kimmel(mesh: Masonry, b: Building, h: number) {
     });
   };
   mesh.volume(b.poly, 0, 7, 0xc7ac87, shadow, w => {
+    if (w.dx > 0.95 && w.length > 20) {
+      w.elevation('base', 0, 7);
+      for (const s of [0, w.length - 1.15]) w.box(s, s + 1.15, 0, 7, 0, 0.36, limestone);
+      w.box(0, w.length, 6.75, 7.14, 0, 0.44, limestone);
+      return;
+    }
     const count = Math.floor(w.length / 3);
     for (let i = 0; i < count; i++) windowBay(w, (i + 0.5) * w.length / count, w.length / count - 0.3, 0.25, 6.5);
     w.box(0, w.length, 6.6, 7, 0, 0.37, limestone);

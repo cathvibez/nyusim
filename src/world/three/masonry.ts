@@ -1,3 +1,4 @@
+import { panels, paintSquare, sheetHeight, sheetWidth, type Panel } from '../squareArt';
 import { shops, shopArt, cinemaArt } from '../village';
 import * as THREE from 'three';
 import { polyArea, type Poly } from '../geometry';
@@ -7,11 +8,12 @@ type Point = [number, number, number];
 // Matching color and emission atlases. Cell zero preserves the vertex color.
 // Two sets of three hold sash and modern windows at three light levels.
 // Cell seven holds brickwork, followed by the storefronts and marquee.
-const CELLS = 8 + shops.length + 1;
+const CELLS = sheetWidth / 128;
+const rowBottom = 1 - 127 / sheetHeight;
 export function facadeTexture(emissive: boolean) {
   const canvas = document.createElement('canvas');
-  canvas.width = CELLS * 128;
-  canvas.height = 128;
+  canvas.width = sheetWidth;
+  canvas.height = sheetHeight;
   const ctx = canvas.getContext('2d')!;
   ctx.scale(4, 4);
   ctx.fillStyle = emissive ? '#000' : '#fff';
@@ -57,6 +59,8 @@ export function facadeTexture(emissive: boolean) {
     if (i === shops.length) cinemaArt(ctx);
     else shopArt(ctx, i, emissive);
   }
+  ctx.resetTransform();
+  paintSquare(ctx, emissive);
   const texture = new THREE.CanvasTexture(canvas);
   texture.anisotropy = 4;
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -72,7 +76,7 @@ export class Masonry {
   private uvs: number[] = [];
   private color = new THREE.Color();
 
-  face = (tint: number, a: Point, b: Point, c: Point, d?: Point, tile = 0) => {
+  face = (tint: number, a: Point, b: Point, c: Point, d?: Point, tile: number | Panel = 0) => {
     const i = this.positions.length / 3;
     const { r, g, b: blue } = this.color.setHex(tint);
     this.positions.push(...a, ...b, ...c);
@@ -83,11 +87,18 @@ export class Masonry {
       this.colors.push(r, g, blue);
       this.indices.push(i, i + 2, i + 3);
     }
-    if (tile) {
+    if (typeof tile === 'string') {
+      // The outside edge runs right to left. Inset the sampling rectangle
+      // slightly to keep adjacent windows out of the distant mip levels.
+      const [x, y, w, h] = panels[tile];
+      const l = (x + 1) / sheetWidth, r = (x + w - 1) / sheetWidth;
+      const top = 1 - (y + 1) / sheetHeight, bottom = 1 - (y + h - 1) / sheetHeight;
+      this.uvs.push(r, bottom, r, top, l, top, l, bottom);
+    } else if (tile) {
       const left = (tile + 1 / 32) / CELLS, right = (tile + 31 / 32) / CELLS;
-      this.uvs.push(left, 0, left, 1, right, 1, right, 0);
+      this.uvs.push(left, rowBottom, left, 1, right, 1, right, rowBottom);
     } else {
-      for (let j = 0; j < (d ? 4 : 3); j++) this.uvs.push(0.5 / CELLS, 0.5);
+      for (let j = 0; j < (d ? 4 : 3); j++) this.uvs.push(0.5 / CELLS, 1 - 64 / sheetHeight);
     }
   };
 
@@ -135,9 +146,13 @@ export class Wall {
   at = (s: number, h: number, out: number): Point =>
     [this.x + this.dx * s + this.dz * out, h, this.z + this.dz * s - this.dx * out];
 
-  panel = (s: number, t: number, y: number, top: number, tint: number, out = 0, lip = out, tile = 0) => {
+  panel = (s: number, t: number, y: number, top: number, tint: number, out = 0, lip = out, tile: number | Panel = 0) => {
     const { at } = this;
     this.face(tint, at(s, y, out), at(s, top, lip), at(t, top, lip), at(t, y, out), tile);
+  };
+
+  elevation = (name: Panel, y: number, top: number, s = 0, end = this.length, out = 0.055) => {
+    this.panel(s, end, y, top, 0xffffff, out, out, name);
   };
 
   box = (s: number, t: number, y: number, top: number, back: number, front: number, tint: number) => {

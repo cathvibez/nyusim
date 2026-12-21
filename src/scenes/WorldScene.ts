@@ -891,7 +891,7 @@ export class WorldScene extends Phaser.Scene {
       const behind = py < s.depth && px > s.rect.x - 6 && px < s.rect.right + 6 && headY < s.rect.bottom && py > s.rect.y;
       const target = behind ? 0.28 : 1;
       s.g.alpha += (target - s.g.alpha) * 0.2;
-      if (s.shops) for (const shop of s.shops) shop.alpha = s.g.alpha;
+      if (s.fronts) for (const front of s.fronts) front.alpha = s.g.alpha;
       if (s.label) s.label.alpha = s.g.alpha;
     }
     for (const t of this.map.treeSprites) {

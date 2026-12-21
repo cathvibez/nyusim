@@ -9,9 +9,9 @@ import { placeFountain } from './classicFountain';
 import Phaser from 'phaser';
 import { S, HEIGHT_K, COLORS } from '../config';
 import { Pt, Poly, centroid } from './geometry';
-import { classicFacade, classicRoof, classicRoofRise } from './classicBuildings';
+import { classicBuilding, classicRoof } from './classicBuildings';
 import { campusName, facesWest } from './campusArt';
-import { northBrick, TWO_FIFTH, WING_BRICK, WING_HEIGHT } from './northSide';
+import { northBrick, TWO_FIFTH, WING_BRICK } from './northSide';
 import {
   collision, MAP_W, MAP_H, areas, roads, paths, buildings, trees, benches, lamps, chessTables, Building, fountain,
 } from './mapData';
@@ -28,7 +28,7 @@ const CHUNK = 1024;
 export interface BuildingSprite {
   b: Building;
   g: Phaser.GameObjects.Graphics;
-  shops?: Phaser.GameObjects.Image[];
+  fronts?: Phaser.GameObjects.Image[];
   label?: Phaser.GameObjects.Text;
   /** Screen-space bounds (px) of the whole extruded building. */
   rect: Phaser.Geom.Rectangle;
@@ -509,11 +509,11 @@ export class MapRenderer {
       if (b.kind === 'arch') continue;
       const g = this.scene.add.graphics();
       const base = buildingColor(b);
-      const fullHeight = lift(b.id === marquee ? 5 : visualHeight(b.h));
-      const vh = b.id === TWO_FIFTH ? WING_HEIGHT : visualHeight(b.h);
-      const H = b.id === marquee ? fullHeight : lift(vh);
+      const vh = visualHeight(b.h);
+      const H = lift(b.id === marquee ? 5 : vh);
       const pts = b.poly.map(px);
-      {
+      const art = classicBuilding(this.scene, g, b);
+      if (!art) {
         // walls: sort edges back-to-front so near walls paint last
         const edges = pts.map((a, i) => ({ a, b: pts[(i + 1) % pts.length] }));
         edges.sort((e1, e2) => Math.max(e1.a[1], e1.b[1]) - Math.max(e2.a[1], e2.b[1]));
@@ -530,15 +530,13 @@ export class MapRenderer {
           g.fillStyle(col, 1);
           g.fillTriangle(a[0], a[1], c[0], c[1], c[0], c[1] - H);
           g.fillTriangle(a[0], a[1], c[0], c[1] - H, a[0], a[1] - H);
-          if (!classicFacade(g, b, a, c, H)) {
-            this.drawWindows(g, a, c, b.h, vh, shade(base, f * 0.62), b.kind);
-          }
+          this.drawWindows(g, a, c, b.h, vh, shade(base, f * 0.62), b.kind);
           g.lineStyle(1.5, shade(base, 0.45), 0.6);
           g.lineBetween(a[0], a[1], c[0], c[1]);
         }
         // roof
         const roof = pts.map(([x, y]) => new Phaser.Math.Vector2(x, y - H));
-        const roofColor = b.id === TWO_FIFTH || northBrick(b.id) ? 0x907d73 : shade(base, 1.06);
+        const roofColor = shade(base, 1.06);
         g.fillStyle(roofColor, 1);
         g.fillPoints(roof, true);
         g.lineStyle(2, shade(roofColor, 0.62), 1);
@@ -547,16 +545,16 @@ export class MapRenderer {
         const c = centroid(pts);
         g.lineStyle(1.5, shade(roofColor, 1.14), 0.9);
         g.strokePoints(roof.map((v) => new Phaser.Math.Vector2(c[0] + (v.x - c[0]) * 0.94, c[1] - H + (v.y - c[1] + H) * 0.94)), true);
-        if (b.id !== marquee && !classicRoof(g, b, H, fullHeight)) this.roofDetails(g, b, roof, base);
+        if (b.id !== marquee && !classicRoof(g, b, H)) this.roofDetails(g, b, roof, base);
       }
 
       const minX = Math.min(...pts.map((p) => p[0]));
       const maxX = Math.max(...pts.map((p) => p[0]));
-      const minY = Math.min(...pts.map((p) => p[1])) - fullHeight - classicRoofRise(b);
+      const minY = art?.top ?? Math.min(...pts.map((p) => p[1])) - H;
       const maxY = Math.max(...pts.map((p) => p[1]));
-      const depth = b.id === marquee ? maxY + 6 * S : maxY;
+      const depth = art?.depth ?? (b.id === marquee ? maxY + 6 * S : maxY);
       g.setDepth(depth);
-      const sprite: BuildingSprite = { b, g, rect: new Phaser.Geom.Rectangle(minX, minY, maxX - minX, maxY - minY), depth };
+      const sprite: BuildingSprite = { b, g, fronts: art?.images, rect: new Phaser.Geom.Rectangle(minX, minY, maxX - minX, maxY - minY), depth };
 
       const row = shopRow(b, b.b.maxY, b.b.maxX - b.b.minX);
       if (row || b.id === marquee) {
@@ -565,14 +563,14 @@ export class MapRenderer {
         const edge = b.id === marquee ? pts : pts.filter(p => p[1] >= maxY - S);
         const start = Math.min(...edge.map(p => p[0]));
         const width = (Math.max(...edge.map(p => p[0])) - start) / shops.length;
-        sprite.shops = shops.map((index, i) =>
+        sprite.fronts = shops.map((index, i) =>
           classicShop(this.scene, index, start + (i + 0.5) * width, maxY, width).setDepth(depth + 0.1));
       }
       // The roof hides west and north entrances. Project the flag toward the park.
       if (campusName(b)) {
         const [x, y] = px(b.door);
         const west = facesWest(b);
-        const door = this.scene.add.graphics().setPosition(x, y).setDepth(west ? depth + 0.1 : y - 3 * S);
+        const door = this.scene.add.graphics().setPosition(x, y).setDepth(depth + 0.1);
         if (west) door.setRotation(-Math.PI / 2);
         const half = west ? 18 : 49;
         const stone = b.id === '248166208' ? 0xa95640 : 0xdac6a5;
@@ -592,17 +590,18 @@ export class MapRenderer {
         door.fillStyle(COLORS.outline).fillRect(half, -30, 2, 30);
         door.fillStyle(COLORS.violet).fillRect(half + 2, -28, 15, 19);
         door.fillStyle(0xffffff).fillRect(half + 8, -24, 3, 11).fillRect(half + 5, -21, 9, 3);
-        if (!west) g.setDepth(minY);
       }
       if (b.name && b.isNYU && b.h > 6) {
         const c = centroid(pts);
         const label = this.scene.add
-          .text(c[0], c[1] - H, shortName(b.name), {
+          .text(art?.labelX ?? c[0], art?.labelY ?? c[1] - H, shortName(b.name), {
+            resolution: 2,
             fontFamily: 'Fredoka Variable, system-ui, sans-serif', fontSize: '20px', color: '#ffffff', fontStyle: '600',
             backgroundColor: '#57068ccc', padding: { x: 8, y: 3 },
           })
           .setOrigin(0.5)
           .setDepth(depth + 0.5);
+        if (art && label.width > art.width - 5) label.setScale((art.width - 5) / label.width);
         sprite.label = label;
       }
       this.buildingSprites.push(sprite);
