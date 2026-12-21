@@ -31,6 +31,20 @@ export const CATALOG: Course[] = [
   { id: 'climb', professor: 'Prof. Vega', code: 'PE-UA 15-001', title: 'Rock Climbing', days: 'F', start: t(10), end: t(11, 30), credits: 2, seats: 4, pop: 1, room: 'Palladium Wall', note: 'Fills in seconds. Legendary.' },
 ];
 
+// Each prompt previews something the student can do in the lecture.
+export const coursePreviews: Record<string, string> = {
+  cs101: 'Find the loop that greets every student.',
+  expos: 'Choose the line that brings a city street to life.',
+  core: 'Hunt for firsthand clues in a sailor’s story.',
+  calc8: 'Read the slope at the top of a hill.',
+  calc12: 'Connect changes in position to velocity.',
+  psych: 'Follow one voice through a noisy café.',
+  econ: 'Weigh a paid shift against study time.',
+  arth: 'Spot the detail that pulls your eye into a painting.',
+  french: 'Introduce yourself to a classmate in French.',
+  climb: 'Learn how to check your partner’s gear.',
+};
+
 export function conflicts(a: Course, b: Course): boolean {
   const shareDay = [...a.days].some((d) => b.days.includes(d));
   return shareDay && a.start < b.end && b.start < a.end;

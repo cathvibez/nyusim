@@ -770,7 +770,8 @@ test('a meal charges once at confirmation and Redo Day restores the morning', as
 
 test('phone, Albert and map controls fit narrow touch screens', async t => {
   const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  await page.goto(url);
+  // Free roam retains the timed registration rush and the Duo screen.
+  await page.goto(url + '?free');
   await ready(page, 'classic');
   await enter(page);
   await page.locator('.map-btn').tap();
@@ -806,7 +807,17 @@ test('phone, Albert and map controls fit narrow touch screens', async t => {
   await page.locator('.duo-approve').tap();
   await page.locator('.alb-table input').check();
   assert.ok(await fits());
-  await page.getByText('Enroll', { exact: true }).waitFor();
+  await page.locator('.alb-countdown').filter({ hasText: 'OPEN' }).waitFor();
+  await page.getByText('Enroll', { exact: true }).tap();
+  const finish = page.getByText('Finish Enrolling', { exact: true });
+  const schedule = page.getByText('See my schedule', { exact: true });
+  await finish.tap();
+  // The replay can send a single high-traffic response before processing.
+  await schedule.or(finish).waitFor();
+  if (await finish.isVisible()) await finish.tap();
+  await schedule.tap();
+  assert.match(await page.locator('.alb-next').innerText(), /Day 1 · Mon · 9:30 AM/);
+  assert.match(await page.locator('.alb-schedule').innerText(), /Intro to Computer Science/);
 });
 
 test('crowded captions yield to speech in both park views', async t => {
@@ -961,6 +972,57 @@ test('DUMBO keeps a framed memory across the return journey and reload', async t
   assert.equal(await page.evaluate(() => window.__game.scene.keys.world.saveData.money), 40);
 });
 
+test('first registration compares courses, catches conflicts and saves the actual next class once', async t => {
+  const page = await newPage(t, { viewport: { width: 320, height: 568 }, hasTouch: true });
+  await page.goto(url);
+  await ready(page, 'classic');
+  await enter(page, true);
+  const open = async () => {
+    await page.locator('.phone-btn').tap();
+    await page.locator('.app-albert').tap();
+  };
+  const tap = name => page.getByRole('button', { name, exact: true }).tap();
+  const course = id => page.locator('.alb-course[data-course="' + id + '"]');
+  const review = page.getByRole('button', { name: 'Review classes' });
+  const saved = () => page.evaluate(() => {
+    const { albert, money, spot } = JSON.parse(localStorage.getItem('nyusim.save.v1'));
+    return [albert.schedule, albert.runs, money, spot.clock];
+  });
+  const names = () => page.locator('.alb-schedule .alb-meeting b').allTextContents();
+  const chosen = ['Intro to Computer Science', 'Writing as Exploration'];
+  await open();
+  assert.ok(await review.isDisabled());
+  await course('cs101').tap();
+  assert.equal(await course('cs101').getAttribute('aria-pressed'), 'true');
+  await course('econ').tap();
+  assert.ok(await review.isDisabled());
+  assert.match(await page.locator('.alb-load .warn').innerText(), /Computer Science.*Macroeconomics/);
+  await course('econ').tap();
+  await course('expos').tap();
+  assert.match(await page.locator('.alb-load').innerText(), /8 credits · 300 min\/week/);
+  assert.ok(await page.locator('.alb-main').evaluate(node => node.scrollWidth <= node.clientWidth));
+  await review.tap();
+  assert.deepEqual(await names(), chosen);
+  await tap('Edit classes');
+  assert.equal(await course('expos').getAttribute('aria-pressed'), 'true');
+  await review.tap();
+  const before = await saved();
+  await tap('Finish Enrolling');
+  const confirmed = await saved();
+  assert.deepEqual(confirmed, [['cs101','expos'], before[1] + 1, before[2] + 4, before[3] + 30]);
+  await tap('See my schedule');
+  assert.deepEqual(await saved(), confirmed);
+  const nextClass = page.locator('.alb-next');
+  assert.match(await nextClass.innerText(), /Writing as Exploration/);
+  assert.match(await nextClass.innerText(), /Day 2 · Tue · 11:00 AM/);
+  await page.reload();
+  await ready(page, 'classic');
+  await open();
+  await tap('My Schedule');
+  assert.deepEqual(await names(), chosen);
+  assert.match(await nextClass.innerText(), /Writing as Exploration/);
+});
+
 test('the planner leads from the ID desk through enrollment and sunrise to the Brooklyn assignment', async t => {
   const page = await newPage(t, { viewport:{width:375,height:740}, hasTouch:true });
   await page.goto(url);
@@ -1021,25 +1083,27 @@ test('the planner leads from the ID desk through enrollment and sunrise to the B
   await next();
   await visit('Register', 'Bobst');
   await page.getByText(/Log into Albert/).tap();
-  await page.getByText('Add to cart').first().tap();
-  await page.locator('.alb-footer .primary').tap();
-  await page.locator('.alb-login button').tap();
-  await page.locator('.duo-approve').tap();
-  await page.locator('.alb-table input').check();
-  await page.locator('.alb-countdown').filter({hasText:'OPEN'}).waitFor();
-  await tap('Enroll');
+  await page.locator('.alb-purpose').filter({ hasText: 'Brooklyn' }).waitFor();
+  const cs = page.locator('.alb-course[data-course="cs101"]');
+  assert.match(await cs.innerText(), /loop.*student/);
+  await cs.tap();
+  await tap('Review classes');
+  assert.match(await page.locator('.alb-load').innerText(), /30 min to register · No fee/);
   await tap('Finish Enrolling');
-  // Albert can simulate one traffic error. Retry from its confirmation screen.
-  await page.getByText('See my schedule').or(page.getByText('Finish Enrolling', {exact:true})).waitFor();
-  if (await page.getByText('Finish Enrolling', {exact:true}).isVisible()) await tap('Finish Enrolling');
   await tap('See my schedule');
+  const upcoming = await page.locator('.alb-next').innerText();
+  assert.match(upcoming, /Computer Science/);
+  assert.match(upcoming, /Day 2 · Tue · 9:30 AM/);
+  assert.match(upcoming, /Silver 405/);
+  assert.match(await page.locator('.alb-schedule').innerText(), /WWH 102/);
   await tap('Log out of Albert');
   await page.locator('.phone-btn').tap();
   await page.locator('.app-calendar').tap();
   await page.locator('.cal-week button').nth(1).tap();
   const enrolled = await page.evaluate(() => window.__game.scene.keys.world.saveData.albert.schedule);
-  assert.equal(enrolled.length, 1);
+  assert.deepEqual(enrolled, ['cs101']);
   await page.locator('.cal-event').filter({ hasText: 'Silver' }).tap();
+  assert.match(await page.locator('.cal-detail').innerText(), /Intro to Computer Science/);
   assert.equal(await page.locator('.cal-primary').count(), 0);
   await page.locator('.phone-x').tap();
   await visit('Move into', 'Goddard Hall');
@@ -1093,9 +1157,10 @@ test('the planner leads from the ID desk through enrollment and sunrise to the B
   await visit('first class', 'Silver');
   await page.getByText(/Attend first class/).tap();
   await page.locator('.room-seat').first().tap();
+  assert.match(await page.locator('.room-heading').innerText(), /Silver 405/);
   await page.locator('.room-action').tap();
   await page.locator('.room-lesson').filter({hasText:'DUMBO'}).waitFor();
-  await playLecture(page);
+  await playLecture(page, false, 'Loop over the list');
   await tap('Head outside');
   await page.locator('.story-chip').filter({hasText:'Ride to Brooklyn'}).waitFor();
   assert.ok(await page.evaluate(() => window.__game.scene.keys.world.saveData.subway.unlocked));
@@ -2417,7 +2482,7 @@ test('Coursework restores a homework draft and a studied exam retry across reloa
   assert.equal(data.friendship['class-noor'], 1);
 });
 
-async function playLecture(page, distracted = false) {
+async function playLecture(page, distracted = false, answer) {
   const press = name => page.getByRole('button', { name, exact: true }).click();
   await press('Start lecture');
   await press('Take notes');
@@ -2429,7 +2494,8 @@ async function playLecture(page, distracted = false) {
     await page.getByText(/meet you by the fountain/).waitFor();
   } else {
     await press('Answer question');
-    await page.locator('.lecture-options button').last().click();
+    if (answer) await press(answer);
+    else await page.locator('.lecture-options button').last().click();
   }
   await press('Continue');
   await press('Fall asleep');

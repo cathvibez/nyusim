@@ -150,7 +150,7 @@ export const dialogue: Record<string, string> = {
   "Fifteen years on this corner. Students come, students go, white sauce is forever.": "在这个街角十五年了。学生来来去去，白酱永远都在。",
   "The chess guys in the corner? They eat here every day. The Professor never tips. Don't tell him I said.": "角落里下棋的那几位？天天来我这儿吃。教授从不给小费。别说是我说的。",
   "Finals week I sell out by 2. Midterms, 3. Albert registration day? People forget to eat. Bad for business.": "期末周两点卖完，期中周三点。Albert 选课日？大家连饭都忘了吃。生意惨淡啊。",
-  "Registration’s open. Try the computer at Bobst before the good classes fill up!": "选课开始了。趁好课还没满，快去 Bobst 用电脑选课吧！",
+  "Moving into Goddard? Pick a class first. There’s a computer at Bobst.": "要搬进 Goddard 宿舍？先选一门课吧。Bobst 有电脑。",
   "Here, take my number. I’ll text you when the line dies down.": "给你我的号码。等人少了我发短信告诉你。",
   "Five bucks to play, college. We can always play a practice game for free.": "大学生，五美元一局。也可以免费陪你练练。",
   "Five bucks, five minutes, no takebacks. I'm the friendly one. Allegedly.": "五美元，五分钟，落子无悔。听说我算脾气好的。",

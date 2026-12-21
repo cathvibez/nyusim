@@ -227,7 +227,7 @@ async function halalTalk(h: GameHooks) {
     ]));
   }
   if (daysOn() && c < MENU.length && nextGoal()?.id === 'albert') {
-    await say(s, 'Registration’s open. Try the computer at Bobst before the good classes fill up!');
+    await say(s, 'Moving into Goddard? Pick a class first. There’s a computer at Bobst.');
   }
   if ((save.friendship.halal ?? 0) >= 3) await offerNumber('halal', s, 'Here, take my number. I’ll text you when the line dies down.');
   endTalk();

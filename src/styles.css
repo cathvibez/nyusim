@@ -256,10 +256,6 @@ button.danger { background: var(--red); color: #fff; border: none; border-radius
 .alb-grades { margin: 10px 0; padding: 10px; background: #f5eefb; border-left: 4px solid #673589; }
 .alb-grades summary { cursor: pointer; font-weight: 600; color: #502075; }
 .alb-grades p { margin: 8px 0 0; }
-.alb-week { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 12px 0; }
-.alb-day { background: #fff; border-radius: 8px; padding: 6px; min-height: 120px; font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
-.alb-day > b { text-align: center; color: #666; }
-.alb-block { background: var(--violet-soft); border-left: 3px solid var(--violet); border-radius: 4px; padding: 4px; }
 .alb-notes { font-size: 14px; }
 
 /* Keep each course and its action together across search, cart and confirmation. */
@@ -292,8 +288,6 @@ button.danger { background: var(--red); color: #fff; border: none; border-radius
   .alb-table input[type=checkbox] { width: 28px; height: 28px; margin: 8px; }
   .alb-footer { position: sticky; bottom: -10px; padding: 10px 0; background: #f4f1ea; border-top: 1px solid #c8c0b0; }
   .alb-footer > div { max-height: 4.5em; overflow: auto; }
-  .alb-week { grid-template-columns: 1fr; }
-  .alb-day { min-height: auto; }
   .alb-login input { min-width: 0; }
 }
 @media (max-width: 540px) {
@@ -914,7 +908,7 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
 
   /* bigger small print */
   .fine, .pause-card .fine, .dash-notif .fine, .set-hint, .lr-keys, .lr-stat span, .jz-song small, .jz-blurb,
-  .bo-chunk span, .rem-widget small, .alb-day, .phone-status, .app-label { font-size: 14px; }
+  .bo-chunk span, .rem-widget small, .phone-status, .app-label { font-size: 14px; }
   .lr-lbl, .jz-best, .jz-lvl, .bo-parts span, .bo-banner small, .rem-widget-k, .class-code,
   .drill-tag, .drill-progress span, .alb-msg b, .pause-badge, .dash-zone.mid, .la-from, .alb-logo span { font-size: 13px; }
   .bo-key .bo-name { font-size: 14px; }
@@ -1353,9 +1347,7 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
  .chess .btn-row button { font-size:14px; padding:8px; }
 }
 
-.alb-planner { display:flex; gap:3px; width:100%; }
-.alb-planner span { flex:1; background:#efe4fa; color:#57068c; padding:4px 0; text-align:center; border-radius:4px; font-weight:600 }
-.alb-planner .conflict, .alb-table tr.clash { background:#ffe4d8; color:#90361a }
+.alb-table tr.clash { background:#ffe4d8; color:#90361a }
 .alb-main .alb-footer { position:sticky; bottom:-1px; background:#fffaf2; border-top:2px solid var(--violet); padding:8px; gap:6px; }
 .dash-guide { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:14px; font:600 16px var(--font) }
 .dash-touch { background:linear-gradient(transparent calc(100% - 50px),#fff7dfde calc(100% - 50px)); }
@@ -1498,11 +1490,7 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
 .mobile-albert .alb-login { margin: 8px auto; }
 .mobile-albert .duo-phone { width: 100%; border: none; border-radius: 16px; transform: none; }
 .mobile-albert .alb-result { flex-wrap: wrap; }
-.mobile-albert .alb-day { border-radius: 12px; padding: 10px; }
-.mobile-albert .alb-day > b { text-align: left; }
-.mobile-albert .alb-block { padding: 8px; }
 @media (max-height: 450px) {
   .mobile-albert .alb-top { padding-block: 0; }
   .mobile-albert .alb-footer { padding: 4px 8px; }
-  .mobile-albert .alb-planner { display: none; }
 }

@@ -70,6 +70,26 @@ const labels: Record<string, string> = {
   'Unlimited pass swiped ($0.00 deducted). GO!': '无限次卡刷卡成功，扣款 $0.00。请通行！',
   'Student Center › Enrollment › Shopping Cart': '学生中心 › 选课 › 购物车', 'Class Search · Spring 2027': '课程搜索 · 2027 年春季',
   'Class Search': '课程搜索', 'My Schedule': '我的课表', 'Spring 2027': '2027 年春季', '‹ Home': '‹ 主屏幕',
+  'Choose a class to move into Goddard Hall.': '先选一门课，再入住 Goddard 宿舍。',
+  'Your first class at Silver sends you to Brooklyn for a bridge photo.': '在 Silver 上完第一堂课，你就要去布鲁克林拍大桥了。',
+  'Build your week before the 9 AM rush.': '上午九点抢课前，先排好课表。',
+  'Aim for 16–18 credits. Seats start filling at 9 AM.': '建议选 16–18 学分。上午九点开始抢课。',
+  'Find the loop that greets every student.': '找出能向每位同学问好的循环。',
+  'Choose the line that brings a city street to life.': '选出让城市街景跃然纸上的句子。',
+  'Hunt for firsthand clues in a sailor’s story.': '从水手的故事中寻找第一手线索。',
+  'Read the slope at the top of a hill.': '看图判断山顶的斜率。',
+  'Connect changes in position to velocity.': '找出位置变化与速度的关系。',
+  'Follow one voice through a noisy café.': '从嘈杂的咖啡馆中辨认一个人的声音。',
+  'Weigh a paid shift against study time.': '在打工挣钱和学习时间之间做取舍。',
+  'Spot the detail that pulls your eye into a painting.': '找出画中吸引你视线的细节。',
+  'Introduce yourself to a classmate in French.': '用法语向同学介绍自己。',
+  'Learn how to check your partner’s gear.': '学习检查搭档的攀岩装备。',
+  'Seven classes selected. Remove one to make room.': '已选七门课。先移除一门再添加。',
+  'Review classes': '核对课程', 'Review your week': '核对一周课表', 'Edit classes': '修改选课', 'No fee': '免费',
+  'You’re enrolled!': '选课成功！', 'Saved to Calendar': '已保存到日历', 'Weekly schedule': '每周课表',
+  'Next exam': '下次考试', 'Next class': '下一堂课',
+  'One-time welcome class. Meet Reggie at Silver for your Brooklyn photo assignment.': '这是一次性的迎新课。去 Silver 找 Reggie 领取布鲁克林摄影作业。',
+  'Include every class you want to keep. A successful registration replaces your schedule.': '请选上所有想保留的课程。选课成功后，新课表将替换原课表。',
   'Course, code or professor': '课程、代码或教授', 'Search classes': '搜索课程', 'No matching classes.': '未找到匹配的课程。',
   'Close Albert': '关闭 Albert', '8:41 AM · appointment 9:00 AM': '上午8:41 · 选课时间为上午9:00',
   'Add classes to your': '请在上午 9 点选课前把课程加入', 'Shopping Cart': '购物车',
@@ -356,6 +376,13 @@ function compound(s: string): string | undefined {
   if (/^\d+:\d+ (AM|PM)$/.test(s)) return (s.endsWith('AM') ? '上午' : '下午') + s.slice(0, -3);
   if (/^\d+ (?:classes|class)$/.test(s)) return s.split(' ')[0] + '门课';
   if (/^\d+ credits$/.test(s)) return s.split(' ')[0] + '学分';
+  if (/^\d+ min\/week$/.test(s)) return '每周' + s.split(' ')[0] + '分钟';
+  if (/^\d+ min to register$/.test(s)) return '选课用时' + s.split(' ')[0] + '分钟';
+  if (/^(?:Mon|Tue|Wed|Thu|Fri)(?: \/ (?:Mon|Tue|Wed|Thu|Fri))+$/.test(s)) return s.split(' / ').map(phrase).join('、');
+  if (/^\d+:\d\d[ap]m(?:–\d+:\d\d[ap]m)?$/.test(s)) {
+    return s.replace(/(\d+:\d\d)(am|pm)/g, (_, time, period) => (period === 'am' ? '上午' : '下午') + time);
+  }
+  if (s.includes(' ↔ ')) return s.split(' ↔ ').map(phrase).join(' ↔ ');
   if (/^Play [A-G]$/.test(s)) return '弹奏 ' + s.slice(-1);
   if (/^(?:Checkmate!|Checkmated|You resigned|Your flag|Their flag)/.test(s) && / [−+]\$/.test(s)) {
     return s.replace(/^(.+)( [−+]\$[\d.,]+)$/, (_, result, money) => phrase(result) + money);

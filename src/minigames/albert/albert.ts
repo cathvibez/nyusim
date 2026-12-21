@@ -1,23 +1,51 @@
-import { units, score, kinds, due } from '../../game/coursework';
+import { units, score, kinds, due, examOn } from '../../game/coursework';
 import { average } from '../../game/lecture';
-// Mini-game 1: the Albert course registration rush.
-// Plan a cart → survive Duo → wait for 9:00:00 → check boxes, Enroll, Finish Enrolling
-// while seats evaporate, the wheel spins, and the group chat melts down.
+import { registrationNote } from '../../content/advising';
+import { instructor } from '../../content/classroom';
 import { localize } from '../../ui/language';
-import { enrolledCourses } from '../../game/schedule';
+import { classStatus, enrolledCourses, nextMeeting, weekdays } from '../../game/schedule';
 import { confirmAction } from '../../ui/speech';
 import { finishActivity, minutes } from '../../game/activities';
-import { CATALOG, Course, conflicts, fmtTime, GROUP_CHAT } from '../../content/courses';
-import { save, addMoney, persist } from '../../game/state';
+import { CATALOG, Course, conflicts, coursePreviews, fmtTime, GROUP_CHAT } from '../../content/courses';
+import { save, addMoney, fmtClock, fmtDayClock, persist } from '../../game/state';
 import { el, modal } from '../../ui/dom';
+import './albert.css';
 
 type Screen = 'schedule' | 'search' | 'login' | 'duo' | 'cart' | 'confirm' | 'processing' | 'results' | 'summary';
 
 interface Outcome { course: Course; status: 'enrolled' | 'full' | 'conflict' | 'waitlist'; detail: string }
 
 const WINDOW_SEC = 70; // how long the enrollment frenzy lasts after 9:00:00
+const cost = minutes.registration + ' min to register · No fee';
+const days = 'MTWRF';
+const creditCount = (courses: Course[]) => courses.reduce((sum, c) => sum + c.credits, 0);
+const meetingTime = (course: Course) => [...course.days].map(d => weekdays[days.indexOf(d)]).join(' / ') +
+  ' · ' + fmtTime(course.start) + '–' + fmtTime(course.end);
+
+function workload(courses: Course[]) {
+  const weekly = courses.reduce((sum, c) => sum + (c.end - c.start) * c.days.length, 0);
+  return creditCount(courses) + ' credits · ' + weekly + ' min/week';
+}
+
+function portrait(course: Course) {
+  return el('img', { className: 'alb-portrait', attrs: { src: './sprites/' + instructor(course).sprite + '.png', alt: '' } });
+}
+
+function courseList(courses: Course[]) {
+  return el('div', { className: 'alb-schedule' }, courses.map(course =>
+    el('div', { className: 'alb-meeting', attrs: { 'data-course': course.id } }, [
+      portrait(course),
+      el('div', {}, [
+        el('b', { text: course.title }),
+        el('span', { text: meetingTime(course) }),
+        el('small', { text: course.room + ' · ' + course.professor + ' · ' + course.credits + ' credits' }),
+      ]),
+    ])));
+}
 
 export function openAlbert(onDone: () => void, handset?: HTMLElement) {
+  // A first-year needs a course to move in. Leave the timed seat rush for replays.
+  const firstRegistration = !!save.flags.story && !save.albert.schedule?.length;
   const seats = new Map<string, number>(CATALOG.map((c) => [c.id, c.seats]));
   const drain = new Map<string, number>(CATALOG.map((c) => [c.id, c.seats / (3.5 + (1 - c.pop) * 85)]));
   const cart: Course[] = [];
@@ -25,6 +53,7 @@ export function openAlbert(onDone: () => void, handset?: HTMLElement) {
   const enrolled: Course[] = [];
   const waitlisted: { course: Course; pos: number }[] = [];
   let lastResults: Outcome[] = [];
+  let receipt: ReturnType<typeof saveRegistration> | undefined;
   let screen: Screen = 'search';
   let tRel = -Infinity; // seconds relative to 9:00:00 (−∞ = clock not started)
   let chatIdx = 0;
@@ -60,26 +89,26 @@ export function openAlbert(onDone: () => void, handset?: HTMLElement) {
     if (exit !== close) dispose();
     exit();
   }
-  const clockEl = el('div', { className: 'alb-clock' });
+  const clockEl = el('div', { className: 'alb-clock', text: fmtDayClock() });
   const main = el('div', { className: 'alb-main' });
+  const body = el('div', { className: 'alb-body' }, [main]);
   const chat = el('div', { className: 'alb-chat' }, [el('div', { className: 'alb-chat-head', text: '💬 class of 2030 🗽 (148)' })]);
   card.append(
     el('div', { className: 'alb-top' }, [
-      el('div', { className: 'alb-logo', html: handset ? '<b>ALBERT</b>' : '<b>ALBERT</b> <span>Student Center › Enrollment › Shopping Cart</span>' }),
+      el('div', { className: 'alb-logo', html: '<b>ALBERT</b>' }),
       clockEl,
       el('button', { className: 'alb-x', text: handset ? '‹ Home' : '✕', attrs: { 'aria-label': 'Close Albert' }, onClick: () => requestExit(close) }),
     ]),
-    el('div', { className: 'alb-body' }, handset ? [main] : [main, chat]),
+    body,
   );
 
   // ------------------------------------------------------------ clock & world simulation
   let last = performance.now();
-  const iv = setInterval(() => {
+  const iv = firstRegistration ? undefined : setInterval(() => {
     const now = performance.now();
     const dt = (now - last) / 1000;
     last = now;
-    if (deciding) return;
-    if (tRel === -Infinity) { clockEl.textContent = handset ? 'Spring 2027' : '8:41 AM · appointment 9:00 AM'; return; }
+    if (deciding || tRel === -Infinity || screen === 'summary') return;
     tRel += dt;
     const secs = Math.floor(tRel);
     const shown = 9 * 3600 + secs;
@@ -97,7 +126,7 @@ export function openAlbert(onDone: () => void, handset?: HTMLElement) {
       chat.append(el('div', { className: 'alb-msg' }, [el('b', { text: m.from }), el('span', { text: m.text })]));
       chat.scrollTop = chat.scrollHeight;
     }
-    if (tRel >= WINDOW_SEC && screen !== 'summary' && screen !== 'processing') { screen = 'summary'; render(); return; }
+    if (tRel >= WINDOW_SEC && screen !== 'processing') { screen = 'summary'; render(); return; }
     if (screen === 'cart' || screen === 'confirm') updateSeatCells();
   }, 100);
 
@@ -117,20 +146,19 @@ export function openAlbert(onDone: () => void, handset?: HTMLElement) {
 
   // ------------------------------------------------------------ screens
   function render() {
-    const scroll = screen === 'search' && main.querySelector('.alb-table') && !errorMsg ? main.scrollTop : 0;
     clearInterval(duoTimer);
-    main.innerHTML = '';
-    if (handset) {
-      card.querySelector('.alb-footer')?.remove();
-      card.querySelector('.alb-tabs')?.remove();
-      if (screen === 'search' || screen === 'schedule') {
-        const tabs = el('div', { className: 'alb-tabs' });
-        for (const id of ['search', 'schedule'] as const) {
-          tabs.append(el('button', { text: id === 'search' ? 'Class Search' : 'My Schedule',
-            attrs: { 'aria-pressed': String(screen === id) }, onClick: () => { screen = id; render(); } }));
-        }
-        main.parentElement!.before(tabs);
+    main.replaceChildren();
+    card.querySelector('.alb-footer')?.remove();
+    card.querySelector('.alb-tabs')?.remove();
+    if (!handset && inPlay()) body.append(chat);
+    else chat.remove();
+    if (screen === 'search' || screen === 'schedule') {
+      const tabs = el('div', { className: 'alb-tabs' });
+      for (const id of ['search', 'schedule'] as const) {
+        tabs.append(el('button', { text: id === 'search' ? 'Class Search' : 'My Schedule',
+          attrs: { 'aria-pressed': String(screen === id) }, onClick: () => { screen = id; render(); } }));
       }
+      body.before(tabs);
     }
     if (errorMsg) {
       main.append(el('div', { className: 'alb-error', text: `⚠️ ${errorMsg}` }));
@@ -138,8 +166,8 @@ export function openAlbert(onDone: () => void, handset?: HTMLElement) {
     }
     ({ schedule, search, login, duo, cart: cartScreen, confirm: confirmScreen, processing, results, summary } as Record<Screen, () => void>)[screen]();
     const footer = main.querySelector<HTMLElement>('.alb-footer');
-    if (handset && footer) card.append(footer);
-    main.scrollTop = scroll;
+    if (footer && (handset || screen === 'search' || firstRegistration)) card.append(footer);
+    main.scrollTop = 0;
   }
 
   function courseRow(c: Course, extra: HTMLElement) {
@@ -155,68 +183,94 @@ export function openAlbert(onDone: () => void, handset?: HTMLElement) {
 
   let query = '';
   function search() {
-    if (handset) {
-      const filter = el('input', { className: 'alb-filter', attrs: { type: 'search', placeholder: 'Course, code or professor', 'aria-label': 'Search classes' } });
-      filter.value = query;
-      filter.oninput = () => { query = filter.value; filterRows(); };
-      main.append(filter);
-    } else main.append(
-      el('h2', { text: 'Class Search · Spring 2027' }),
-      el('p', { className: 'alb-hint', html: 'Add classes to your <b>Shopping Cart</b> before your 9:00 AM appointment. Pro tip: the cart does <b>not</b> reserve a seat. Watch for time conflicts. Aim for 16–18 credits.' }),
-    );
-    const table = el('table', { className: 'alb-table' }, [
-      el('thead', { html: '<tr><th>Class</th><th>Days & Times</th><th>Room</th><th>Cr</th><th>Seats</th><th></th></tr>' }),
+    const purpose = el('div', { className: 'alb-purpose' }, [
+      el('img', { attrs: { src: './sprites/' + (firstRegistration ? 'item_camera' : 'item_books') + '.png', alt: '' } }),
+      el('div', {}, [
+        el('b', { text: firstRegistration ? 'Choose a class to move into Goddard Hall.' : 'Build your week before the 9 AM rush.' }),
+        el('span', { text: firstRegistration ? 'Your first class at Silver sends you to Brooklyn for a bridge photo.' :
+          'Aim for 16–18 credits. Seats start filling at 9 AM.' }),
+      ]),
     ]);
-    const tbody = el('tbody');
-    for (const c of CATALOG) {
-      const inCart = cart.includes(c);
-      const btn = el('button', {
-        className: inCart ? 'alb-btn ghost' : 'alb-btn',
-        text: inCart ? 'Remove' : 'Add to cart',
-        onClick: () => {
-          if (inCart) cart.splice(cart.indexOf(c), 1);
-          else if (cart.length >= 7) errorMsg = 'Your Shopping Cart is full. (Max 7.) Even Albert has limits.';
-          else cart.push(c);
-          render();
-        },
-      });
-      tbody.append(courseRow(c, btn));
-    }
-    table.append(tbody);
+    const filter = el('input', { className: 'alb-filter', attrs: { type: 'search', placeholder: 'Course, code or professor', 'aria-label': 'Search classes' } });
+    filter.value = query;
+    filter.oninput = () => { query = filter.value; filterRows(); };
     const empty = el('p', { text: 'No matching classes.' });
+    const grid = el('div', { className: 'alb-catalog' });
+    const status = el('div', { className: 'alb-load', attrs: { role: 'status' } });
+    const planner = el('div', { className: 'alb-planner' });
+    const proceed = el('button', {
+      className: 'alb-btn primary', text: firstRegistration ? 'Review classes' : '9 AM login →',
+      onClick: () => {
+        if (firstRegistration) {
+          checked.clear();
+          for (const course of cart) checked.add(course.id);
+          screen = 'confirm';
+        } else screen = 'login';
+        render();
+      },
+    });
+    const footer = el('div', { className: 'alb-footer alb-picks' }, [planner, status, proceed]);
+    const picks = CATALOG.map(course => {
+      const action = el('strong', { className: 'alb-pick' });
+      const choice = el('button', { className: 'alb-course', attrs: { 'data-course': course.id }, onClick: () => {
+        const index = cart.indexOf(course);
+        if (index >= 0) cart.splice(index, 1);
+        else if (cart.length < 7) cart.push(course);
+        else {
+          status.textContent = 'Seven classes selected. Remove one to make room.';
+          return;
+        }
+        updatePicks();
+      } }, [
+        el('span', { className: 'alb-faculty' }, [portrait(course), el('small', { text: course.professor })]),
+        el('span', { className: 'alb-subject' }, [
+          el('b', { text: course.title }),
+          el('span', { className: 'alb-preview', text: coursePreviews[course.id] }),
+          el('span', { className: 'alb-when', text: meetingTime(course) }),
+          el('small', { text: course.room + ' · ' + course.credits + ' credits' }),
+        ]),
+        el('span', { className: 'alb-catalog-code', text: firstRegistration ? course.code : course.code + ' · ' + seatText(course) }),
+        action,
+      ]);
+      grid.append(choice);
+      return { course, choice, action };
+    });
     function filterRows() {
       const term = query.trim().toLowerCase();
       let matches = 0;
-      CATALOG.forEach((c, i) => {
-        const match = [c.code, c.title, c.professor, localize(c.title), localize(c.professor)].some(value => value.toLowerCase().includes(term));
-        tbody.rows[i].hidden = !match;
+      for (const { course, choice } of picks) {
+        const match = [course.code, course.title, course.professor, localize(course.title), localize(course.professor)]
+          .some(value => value.toLowerCase().includes(term));
+        choice.hidden = !match;
         if (match) matches++;
-      });
+      }
       empty.hidden = matches > 0;
     }
-    if (handset) { filterRows(); main.append(empty); }
-    const cr = cart.reduce((s, c) => s + c.credits, 0);
-    const clashes = cart.flatMap((a, i) => cart.slice(i + 1).filter((b) => conflicts(a, b)).map((b) => `${a.title} ↔ ${b.title}`));
-    const calendar = el('div', { className: 'alb-planner' }, [...'MTWRF'].map((day, i) => {
-      const classes = cart.filter(c => c.days.includes(day));
-      const clash = classes.some(c => classes.some(other => other !== c && conflicts(c, other)));
-      return el('span', { className: clash ? 'conflict' : '', text: ['Mon','Tue','Wed','Thu','Fri'][i] + ' ' + (clash ? '!' : classes.length) });
-    }));
-    main.append(
-      table,
-      el('div', { className: 'alb-footer' }, [
-        calendar,
-        el('div', { html: `🛒 ${cart.length} ${cart.length === 1 ? 'class' : 'classes'} · ${cr} credits${clashes.length ? `<br><span class="warn">Time conflicts: ${clashes.join('; ')}</span>` : ''}` }),
-        el('button', {
-          className: 'alb-btn primary', text: '9 AM login →',
-          onClick: () => {
-            if (!cart.length) { errorMsg = 'Your cart is empty. Bold strategy.'; render(); return; }
-            screen = 'login';
-            render();
-          },
-        }),
-      ]),
-    );
+    function updatePicks() {
+      const clashes = cart.filter(a => cart.some(b => a !== b && conflicts(a, b)));
+      for (const { course, choice, action } of picks) {
+        const selected = cart.includes(course);
+        choice.setAttribute('aria-pressed', String(selected));
+        choice.classList.toggle('clash', clashes.includes(course));
+        action.textContent = selected ? 'Remove' : 'Add to cart';
+      }
+      planner.replaceChildren(...[...days].map((day, i) => {
+        const classes = cart.filter(c => c.days.includes(day)).sort((a, b) => a.start - b.start);
+        const conflict = classes.some(c => classes.some(other => other !== c && conflicts(c, other)));
+        return el('div', { className: conflict ? 'conflict' : '' }, [
+          el('b', { text: weekdays[i] }),
+          ...classes.map(c => el('i', { attrs: { 'data-course': c.id, title: c.title + ' · ' + fmtTime(c.start) } })),
+        ]);
+      }));
+      status.replaceChildren(el('b', { text: workload(cart) }), el('small', { text: cost }));
+      if (clashes.length) {
+        status.append(el('small', { className: 'warn', text: 'Time conflicts: ' + clashes.map(c => c.title).join(' ↔ ') }));
+      }
+      proceed.disabled = !cart.length || (firstRegistration && clashes.length > 0);
+    }
+    main.append(purpose, filter, empty, grid, footer);
+    updatePicks();
+    filterRows();
   }
 
   function login() {
@@ -304,7 +358,27 @@ export function openAlbert(onDone: () => void, handset?: HTMLElement) {
 
   function confirmScreen() {
     const sel = cart.filter((c) => checked.has(c.id));
-    main.append(el('h2', { text: '2. Confirm classes' }), el('p', { className: 'alb-hint', text: 'Click Finish Enrolling to process your request for the classes listed below.' }));
+    main.append(
+      el('h2', { text: 'Review your week' }),
+      el('div', { className: 'alb-load' }, [el('b', { text: workload(sel) }), el('small', { text: cost })]),
+    );
+    if (firstRegistration) {
+      main.append(
+        courseList(sel),
+        el('div', { className: 'alb-footer' }, [
+          el('button', { className: 'alb-btn ghost', text: 'Edit classes', onClick: () => { screen = 'search'; render(); } }),
+          el('button', { className: 'alb-btn primary', text: 'Finish Enrolling', onClick: () => {
+            processEnrollment();
+            // The guided round is final here, even if the player closes before viewing Calendar.
+            receipt = saveRegistration();
+            screen = 'results';
+            render();
+          } }),
+        ]),
+      );
+      return;
+    }
+    if (save.albert.schedule?.length) main.append(el('p', { className: 'alb-hint', text: registrationNote }));
     const table = el('table', { className: 'alb-table' }, [el('thead', { html: '<tr><th>Class</th><th>Days & Times</th><th>Room</th><th>Cr</th><th>Seats</th><th></th></tr>' })]);
     const tb = el('tbody');
     sel.forEach((c) => tb.append(courseRow(c, el('span'))));
@@ -352,6 +426,18 @@ export function openAlbert(onDone: () => void, handset?: HTMLElement) {
   }
 
   function results() {
+    if (firstRegistration) {
+      main.append(
+        el('div', { className: 'alb-enrolled' }, [
+          el('img', { attrs: { src: './sprites/item_books.png', alt: '' } }),
+          el('h2', { text: 'You’re enrolled!' }),
+          el('p', { text: 'Saved to Calendar' }),
+          ...enrolled.map(c => el('b', { text: c.title })),
+          el('button', { className: 'alb-btn primary', text: 'See my schedule', onClick: () => { screen = 'summary'; render(); } }),
+        ]),
+      );
+      return;
+    }
     main.append(el('h2', { text: '3. View results' }));
     const list = el('div', { className: 'alb-results' });
     for (const r of lastResults) {
@@ -383,7 +469,24 @@ export function openAlbert(onDone: () => void, handset?: HTMLElement) {
       main.append(el('p', { text: 'Register in Albert for a weekly schedule.' }));
       return;
     }
-    main.append(el('h2', { text: courses.reduce((total, c) => total + c.credits, 0) + ' credits' }), timetable(courses));
+    const next = nextMeeting();
+    if (next) {
+      const { course, day } = next;
+      const status = classStatus(course, day);
+      const welcome = save.flags.story && day === 2 && !save.flags.firstClass;
+      const time = status === 'Make-up at Silver' || status === 'In progress' ? status : fmtClock(course.start);
+      main.append(el('section', { className: 'alb-next' }, [
+        portrait(course),
+        el('div', {}, [
+          el('strong', { text: examOn(course, day) ? 'Next exam' : 'Next class' }),
+          el('b', { text: course.title }),
+          el('span', { text: 'Day ' + day + ' · ' + weekdays[(day - 1) % 7] + ' · ' + time }),
+          el('span', { text: course.room + ' · ' + course.professor }),
+          el('small', { text: welcome ? 'One-time welcome class. Meet Reggie at Silver for your Brooklyn photo assignment.' : coursePreviews[course.id] }),
+        ]),
+      ]));
+    }
+    main.append(el('h2', { text: 'Weekly schedule' }), el('p', { text: workload(courses) }), courseList(courses));
     for (const course of courses) {
       const grade = save.grades?.[course.id];
       if (!grade) continue;
@@ -402,19 +505,8 @@ export function openAlbert(onDone: () => void, handset?: HTMLElement) {
     }
   }
 
-  function timetable(courses: Course[]) {
-    const week = el('div', { className: 'alb-week' });
-    for (const d of ['M', 'T', 'W', 'R', 'F']) {
-      const col = el('div', { className: 'alb-day' }, [el('b', { text: { M: 'Mon', T: 'Tue', W: 'Wed', R: 'Thu', F: 'Fri' }[d]! })]);
-      courses.filter((c) => c.days.includes(d)).sort((a, b) => a.start - b.start)
-        .forEach((c) => col.append(el('div', { className: 'alb-block', html: `<b>${c.title}</b><br>${fmtTime(c.start)} · ${c.room}` })));
-      week.append(col);
-    }
-    return week;
-  }
-
-  function summary() {
-    const credits = enrolled.reduce((s, c) => s + c.credits, 0);
+  function saveRegistration() {
+    const credits = creditCount(enrolled);
     const has8am = enrolled.some((c) => c.start < 9 * 60);
     const hasFri = enrolled.some((c) => c.days.includes('F') && c.id !== 'climb');
     const climb = enrolled.some((c) => c.id === 'climb');
@@ -432,25 +524,32 @@ export function openAlbert(onDone: () => void, handset?: HTMLElement) {
       score >= 230 ? 'Albert Whisperer' : score >= 190 ? 'Registration Royalty' : score >= 150 ? 'Solidly Enrolled' : score >= 100 ? 'Waitlist Warrior' : score > 0 ? 'Advisor Appointment Needed' : 'Gap Semester?';
     const reward = Math.round(score / 20);
 
-    if (!(card as HTMLElement).dataset.scored) {
-      (card as HTMLElement).dataset.scored = '1';
-      finishActivity('registration');
-      save.albert.runs++;
-      if (enrolled.length) save.albert.schedule = enrolled.map(c => c.id);
-      if (score > save.albert.bestScore) {
-        save.albert.bestScore = score;
-        save.albert.bestSchedule = enrolled.map((c) => `${c.title} (${c.days} ${fmtTime(c.start)})`);
-      }
-      if (reward > 0) addMoney(reward);
-      persist();
+    finishActivity('registration');
+    save.albert.runs++;
+    if (enrolled.length) save.albert.schedule = enrolled.map(c => c.id);
+    if (score > save.albert.bestScore) {
+      save.albert.bestScore = score;
+      save.albert.bestSchedule = enrolled.map((c) => `${c.title} (${c.days} ${fmtTime(c.start)})`);
     }
+    if (reward > 0) addMoney(reward);
+    persist();
+    clockEl.classList.remove('live');
+    clockEl.textContent = fmtDayClock();
+    return { title, notes, reward, score, credits };
+  }
 
-    main.append(
-      el('h2', { text: `${title}` }),
+  function summary() {
+    // In a rush, enrollment can span several attempts before the player finishes.
+    receipt ??= saveRegistration();
+    const { title, notes, reward, score, credits } = receipt;
+    if (!enrolled.length) main.append(el('p', { text: 'Your previous schedule is unchanged.' }));
+    schedule();
+    if (!firstRegistration) main.append(
+      el('h2', { text: title }),
       el('p', { className: 'big', text: `Score ${score} · ${credits} credits` }),
-      timetable(enrolled),
-      el('p', { text: enrolled.length ? 'Saved to Calendar. Day 1 is Monday.' : 'Your previous schedule is unchanged.' }),
       el('ul', { className: 'alb-notes', html: notes.map((n) => `<li>${n}</li>`).join('') + waitlisted.map((w) => `<li>🕒 Waitlist #${w.pos}: ${w.course.title}${w.pos <= 5 ? ' (looking good)' : ' (pray)'}</li>`).join('') }),
+    );
+    main.append(
       el('p', { className: 'fine', text: reward > 0 ? `+$${reward}: your parents were so relieved they Venmo'd you.` : 'No reward. Albert wins this round.' }),
       el('div', { className: 'alb-footer' }, [el('button', { className: 'alb-btn primary', text: 'Log out of Albert', onClick: close })]),
     );
