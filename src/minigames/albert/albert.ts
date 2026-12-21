@@ -397,7 +397,7 @@ export function openAlbert(onDone: () => void, handset?: HTMLElement) {
           return el('p', { text: name + ' ' + (i+1) + ' · ' + (result === undefined ? 'Day ' + due(unit, kind) : result + '%') });
         })),
         ...grade.notes.map(text => el('p', { text: '✎ ' + text })),
-        el('p', { text: 'Study your notes at Goddard Hall or Bobst.' }),
+        ...(work.length ? [el('p', { text: 'Study your notes at Goddard Hall or Bobst.' })] : []),
       ]));
     }
   }

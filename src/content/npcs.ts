@@ -1,5 +1,4 @@
-import type { StudyPlace } from '../game/coursework';
-import { enrolledCourses } from '../game/schedule';
+import { studyCourses, type StudyPlace } from '../game/coursework';
 import { finishVisit, visitMinutes, visitStatus } from '../game/advising';
 import { currentDay } from '../game/state';
 import { parkOpen } from './park';
@@ -614,11 +613,12 @@ async function bobstTalk(h: GameHooks) {
   const visit = save.advising;
   const booked = visit && visit.day === currentDay() && visitStatus(visit) === 'Confirmed';
   const early = booked && session.clock < visit.start;
+  const canStudy = studyCourses().length > 0;
   const choices: Choice[] = [
     { text: 'I should get my classes sorted.', detail: 'Log into Albert' },
     'I’ll come back later.',
   ];
-  if (enrolledCourses().length) choices.splice(1, 0, { text: 'Study at Bobst', detail: 'Notes, homework & friends' });
+  if (canStudy) choices.splice(1, 0, { text: 'Study at Bobst', detail: 'Notes, homework & friends' });
   if (booked) choices.unshift({
     text: early ? 'Wait for Mr. Rivera' : 'Meet Mr. Rivera',
     detail: 'Study Room 2 · ' + fmtClock(visit.start) + ' – ' + fmtClock(visit.start + visitMinutes),
@@ -640,7 +640,7 @@ async function bobstTalk(h: GameHooks) {
   }
   endTalk();
   if (c === (booked ? 1 : 0)) h.openAlbert();
-  else if (c === (booked ? 2 : 1) && enrolledCourses().length) h.openStudy('Bobst');
+  else if (canStudy && c === (booked ? 2 : 1)) h.openStudy('Bobst');
 }
 
 // ---------------------------------------------------------------- definitions

@@ -1005,6 +1005,8 @@ test('the planner leads from the ID desk through enrollment and sunrise to the B
   await visit('Move into', 'Goddard Hall');
   await next();
   await action();
+  await page.getByRole('button', { name: 'My bed' }).waitFor();
+  assert.equal(await page.locator('.study-spot').count(), 0);
   await page.getByRole('button', { name: 'My bed' }).tap();
   await tap('Sleep until morning');
   await tap('Sleep until 8 AM · Day 2');
@@ -2140,6 +2142,63 @@ test('Advising can move to another day or cancel without changing the park save'
   await tap('Cancel appointment');
   await page.getByText('Schedule appointment').waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('nyusim.save.v1')), null);
+});
+
+test('Goddard and Bobst unlock study only for courses with a completed lecture', async t => {
+  const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' });
+  const tap = name => page.getByRole('button', { name, exact: true }).tap();
+  async function visit(place) {
+    await page.locator('.map-btn').tap();
+    await page.locator(`.wm-pin[aria-label="${place}"]`).tap();
+    await page.getByText('Citi Bike', { exact: true }).tap();
+    await page.locator('.world-map').waitFor({ state: 'detached' });
+    await page.locator('.action-btn').tap();
+  }
+  async function reenterAfterReload() {
+    await page.reload();
+    await ready(page, 'classic');
+    await page.locator('.hud-prompt').filter({ hasText: 'Enter Goddard Hall' }).tap();
+  }
+  async function checkNotebook() {
+    await tap('My desk');
+    await tap('Study alone');
+    assert.deepEqual(await page.locator('.desk-book b').allTextContents(), ['Intro to Computer Science']);
+  }
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page, true);
+  await page.evaluate(() => {
+    const save = window.__game.scene.keys.world.saveData;
+    save.albert.schedule = ['cs101', 'core'];
+    save.settings.textSpeed = 'instant';
+  });
+  await visit('Bobst');
+  await page.getByText('Log into Albert').waitFor();
+  assert.equal(await page.getByText('Study at Bobst').count(), 0);
+  await page.getByText('I’ll come back later.').tap();
+  await visit('Goddard Hall');
+  await page.getByRole('button', { name: 'My bed' }).waitFor();
+  assert.equal(await page.locator('.study-spot').count(), 0);
+  await reenterAfterReload();
+  await page.getByRole('button', { name: 'My bed' }).waitFor();
+  assert.equal(await page.locator('.study-spot').count(), 0);
+  await tap('Calendar');
+  await page.locator('.cal-event').filter({ hasText: 'Computer Science' }).tap();
+  assert.equal(await page.locator('.work-link').count(), 0);
+  await tap('Attend until 10:45 AM');
+  await page.locator('.room-seat').first().tap();
+  await tap('Wait for class');
+  await playLecture(page);
+  await tap('Head outside');
+  await visit('Goddard Hall');
+  await checkNotebook();
+  await reenterAfterReload();
+  await checkNotebook();
+  await tap('Leave');
+  await page.locator('.phone-btn').tap();
+  await tap('Calendar');
+  await page.locator('.work-link').tap();
+  assert.deepEqual(await page.locator('.work-entry.homework b').allTextContents(), ['Homework 1 · Intro to Computer Science']);
 });
 
 test('Coursework restores a homework draft and a studied exam retry across reloads', async t => {

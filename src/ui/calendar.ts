@@ -1,4 +1,4 @@
-import { examOn, type StudyPlace } from '../game/coursework';
+import { examOn, units, type StudyPlace } from '../game/coursework';
 import { coursework, schoolDate, workEvents } from './coursework';
 export { schoolDate } from './coursework';
 import { average } from '../game/lecture';
@@ -63,7 +63,7 @@ export function openCalendar(screen: HTMLElement, home: () => void, albert: () =
     if (status) body.append(el('strong', { text: status }));
     const grade = average(course);
     if (grade) body.append(el('p', { text: 'Course average · ' + grade }));
-    if (grade) body.append(button('Homework & exams', work.list, 'work-link'));
+    if (units(course).length) body.append(button('Homework & exams', work.list, 'work-link'));
     if (day !== today) return;
     if (!canAttend(course)) {
       if (!status || status === 'In progress') body.append(el('p', { text: 'Meet Reggie at Silver before attending other classes.' }));

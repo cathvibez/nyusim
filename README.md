@@ -12,7 +12,7 @@ It's orientation week. Free roam starts with $40 by the Washington Square Park f
 
 ## Room 4B
 
-[Wake up in Room 4B](./phone.html?screen=morning) or [try the dorm at night](./phone.html?screen=dorm) with a disposable save. Each new morning starts at home. Get up, open Calendar to check your schedule, and choose a class to attend or **Head outside** to explore. Closing Calendar keeps you in the dorm. After check-in, enter Goddard Hall to walk around at home. Tap the moon over the purple bed to sleep, the wardrobe to change outfits or the speech bubble to talk to Noor. Your first chat each day builds friendship. Once enrolled, pick a desk to study together.
+[Wake up in Room 4B](./phone.html?screen=morning) or [try the dorm at night](./phone.html?screen=dorm) with a disposable save. Each new morning starts at home. Get up, open Calendar to check your schedule, and choose a class to attend or **Head outside** to explore. Closing Calendar keeps you in the dorm. After check-in, enter Goddard Hall to walk around at home. Tap the moon over the purple bed to sleep, the wardrobe to change outfits or the speech bubble to talk to Noor. Your first chat each day builds friendship. Finish a lecture to unlock that course’s notebook at the desks in Room 4B and Bobst.
 
 ## Phone workshop
 
