@@ -2406,8 +2406,7 @@ test('skipping the first flight still starts the JFK arrival', async t => {
   assert.equal(await page.locator('#opening iframe, #skip-flight, #game canvas').count(), 0);
 });
 
-test('a hard trolley impact unloads the exposed bag, then a strap follows it into arrivals',async t=>{
-  const page=await newPage(t,{viewport:{width:390,height:844},hasTouch:true,reducedMotion:'reduce'});
+async function packedTrolley(page) {
   await page.clock.install();
   await page.goto(url+'?jfk=trolley');
   const tap=name=>page.getByRole('button',{name}).tap();
@@ -2416,6 +2415,71 @@ test('a hard trolley impact unloads the exposed bag, then a strap follows it int
   await tap('Hang handbag');
   await place(5);await place(1);
   await tap('Push trolley');await page.clock.runFor(500);
+  await page.locator('.push-floor').waitFor();
+}
+
+test('trolley steering follows held arrows, reversals and release, then clears on blur and repack', async t => {
+  const page = await newPage(t, { viewport: { width: 844, height: 390 }, hasTouch: true, reducedMotion: 'reduce' });
+  await packedTrolley(page);
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 500)));
+  const x = () => page.locator('.loaded-cart').evaluate(cart => parseFloat(cart.style.left));
+  const progress = () => page.locator('.push-sign progress').evaluate(el => el.value);
+  const brake = page.getByRole('button', { name: 'Brake' });
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'loaded-cart');
+  await page.keyboard.down('ArrowRight');
+  await page.clock.runFor(480);
+  const right = await x();
+  assert.ok(right > 68);
+  await page.keyboard.down('ArrowLeft');
+  await page.clock.runFor(160);
+  const reversed = await x();
+  assert.ok(reversed < right - 2, `reversing from ${right} reached ${reversed}`);
+  await page.keyboard.up('ArrowRight');
+  await page.clock.runFor(390);
+  await page.keyboard.up('ArrowLeft');
+  assert.ok(await x() < right - 18);
+  await page.clock.runFor(300);
+  const settled = await x();
+  await page.clock.runFor(250);
+  assert.ok(Math.abs(await x() - settled) < 1);
+  await page.keyboard.down('ArrowDown');
+  assert.equal(await brake.getAttribute('aria-pressed'), 'true');
+  await page.keyboard.down('ArrowLeft');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  const paused = await progress();
+  await page.clock.runFor(600);
+  assert.equal(await progress(), paused);
+  assert.equal(await brake.getAttribute('aria-pressed'), 'false');
+  await page.keyboard.up('ArrowLeft');
+  await page.keyboard.up('ArrowDown');
+  await page.keyboard.press('ArrowUp');
+  await page.clock.runFor(100);
+  assert.ok(await progress() > paused);
+  await page.getByRole('button', { name: 'Repack' }).tap();
+  await page.getByRole('button', { name: /Push trolley/ }).tap();
+  await page.clock.runFor(500);
+  assert.equal(await x(), 50);
+  assert.equal(await progress(), 0);
+  await page.getByRole('button', { name: 'Steer left' }).tap();
+  await page.clock.runFor(400);
+  assert.ok(await x() < 47 && await x() > 39);
+  const button = await page.getByRole('button', { name: 'Steer right' }).boundingBox();
+  await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2);
+  await page.mouse.down();
+  await page.clock.runFor(500);
+  await page.mouse.move(1, 1);
+  await page.mouse.up();
+  const released = await x();
+  assert.ok(released > 61);
+  await page.clock.runFor(400);
+  assert.ok(Math.abs(await x() - released) < 3);
+});
+
+test('a hard trolley impact unloads the exposed bag, then a strap follows it into arrivals',async t=>{
+  const page=await newPage(t,{viewport:{width:390,height:844},hasTouch:true,reducedMotion:'reduce'});
+  await packedTrolley(page);
+  const tap=name=>page.getByRole('button',{name}).tap();
+  const place=col=>page.getByRole('button',{name:'Column '+col}).press('Enter');
   await tap('Steer right');await page.clock.runFor(4100);
   assert.equal(await page.locator('.floor .piece').count(),1);
   await page.locator('.floor [aria-label="Fragile gift"]').waitFor();

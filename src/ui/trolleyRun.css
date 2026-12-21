@@ -25,9 +25,9 @@
 .push-rack .hanging {right:100%;width:26%;top:5%}
 .push-rack .fallen {transform:translate(110%,65%) rotate(24deg);transition:transform .5s}
 .push-controls {position:absolute;inset:auto 0 0;height:11%;display:flex;align-items:center;justify-content:center;gap:2%}
-.ride .push-controls button {background:#ffda85;box-shadow:0 3px #ba8048;border:2px solid var(--ink);border-radius:1.5em;padding:0 .65em;min-width:18%;height:min(80%,52px);font-weight:800}
+.ride .push-controls button {background:#ffda85;box-shadow:0 3px #ba8048;border:2px solid var(--ink);border-radius:1.5em;padding:0 .65em;min-width:18%;height:min(80%,52px);font-weight:800;touch-action:none;user-select:none;-webkit-touch-callout:none}
 .ride .push-controls button:last-child {color:#fff6db;background:#654e72;box-shadow:0 3px #28233b}
-.ride .push-controls button[aria-pressed=true]{background:#9ee1c3;box-shadow:0 3px #459478}
+.ride .push-controls button[aria-pressed=true],.ride .push-controls button.active {background:#9ee1c3;box-shadow:0 1px #459478;translate:0 2px}
 @media(max-height:520px){.push-sign{top:2%}.push-tip{font-size:11px;padding:.2em .7em}.push-controls{height:12%}.push-tip{bottom:13%}}
 .push-sides {position:absolute;inset:-100% 0 0;pointer-events:none;overflow:hidden}
 .push-sides img {position:absolute;height:8%;filter:drop-shadow(4px 5px #412d533b)}

@@ -5,7 +5,7 @@ Run `npm run dev`. Open the park at the printed URL to play with your usual save
 | Practice link suffix | Things to try |
 | --- | --- |
 | `?jfk=claim` | Check the boarding pass on your phone. Find the flight number on the board and tap the matching carousel. Each arrival shuffles the assignments. Compare the red bows with Mom’s photo, match the last three digits and time the last two lifts. Different owners have similar tags. Reduced motion keeps manual belt steps and removes the timed lift. |
-| `?jfk=trolley` | Pack seven things, hang the handbag and strap one case. Push through four openings by tapping the floor, dragging or steering with the arrows. Try braking over the seam and hitting a barrier with a high stack. Repack keeps the other cases. |
+| `?jfk=trolley` | Pack seven things, hang the handbag and strap one case. Tap an arrow to nudge, hold to steer and release to settle. Tap the floor or drag to aim. Hold Down or toggle Brake for the seam. Up resumes after a pause. Try a quick reversal and hit a barrier with a high stack. Repack keeps the other cases. |
 | `playtest.html?game=contest` | Pick a face, cancel a wager, then confirm one. Each reveal takes four minutes. Quitting keeps the calls already made. Get four right to unlock the Arch Invitational. |
 | `playtest.html?game=chess&free` | Play a move and resign. The result stays visible. Remove `&free` for Teddy's $5 table. Beat all three opponents in paid games to qualify for the park final. |
 | `playtest.html?game=albert` | Compare Computer Science and Macroeconomics, which conflict. Enroll in one and view the schedule. |

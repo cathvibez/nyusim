@@ -66,17 +66,19 @@ export function handling(stack:Placement[],hooked:boolean,strap?:number) {
   }
   const lean=moment/Math.max(1,mass);
   const sway=high/Math.max(1,mass);
-  return {lean,sway,mass,loose,exposure,drift:lean*22,response:1.9+mass*.048+sway*.85};
+  return {lean,sway,mass,loose,exposure,drift:lean*6,response:1.9+mass*.048+sway*.85};
 }
 
-// Corridor coordinates are percentages of the floor width. Integrate in
-// small steps so touch and keyboard use the same wheel inertia at any FPS.
+// Corridor coordinates are percentages of the floor width. The load pulls
+// an idle cart sideways, but a full turn has equal authority either way.
 export type Wheels = {x:number;velocity:number;tilt:number};
 export function rollCart(w:Wheels,load:ReturnType<typeof handling>,steer:number,brake:boolean,dt:number) {
-  const target=(steer*43+load.drift)*(brake ? .47 : 1);
-  const change=(target-w.velocity)*(1-Math.exp(-dt*(brake?8:12/load.response)));
+  const target=(steer*52+load.drift*(1-Math.abs(steer)))*(brake ? .55 : 1);
+  const rate=brake || target*w.velocity<0 ? 30 : 60/load.response;
+  // Integrate the easing curve over the frame, including the initial push.
+  const change=(target-w.velocity)*(1-Math.exp(-dt*rate));
+  w.x=Math.max(10,Math.min(90,w.x+target*dt-change/rate));
   w.velocity+=change;
-  w.x=Math.max(10,Math.min(90,w.x+w.velocity*dt));
   if(w.x===10 || w.x===90) w.velocity=0;
   const tilt=load.lean*5-(target-w.velocity)*(.055+load.sway*.12);
   w.tilt+=(tilt-w.tilt)*(1-Math.exp(-dt*6));

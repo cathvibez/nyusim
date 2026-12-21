@@ -497,3 +497,37 @@ test('packing changes wheel drift, high loads sway and a strap protects one bag'
   assert.ok(run(0).x<run(2).x && run(2).x<run(4).x);
   assert.equal(run(2).x,50);
 });
+
+test('trolley steering accelerates evenly, reverses promptly and slows under braking', async () => {
+  const { drop, handling, rollCart } = await server.ssrLoadModule('/src/game/trolley.ts');
+  const load = handling([drop([], 0, 1, false)], true);
+  const wheels = () => ({ x: 50, velocity: 0, tilt: 0 });
+  function hold(cart, direction, duration, brake = false, fps = 60) {
+    for (let i = 0; i < duration * fps; i++) rollCart(cart, load, direction, brake, 1 / fps);
+  }
+  for (const direction of [-1, 1]) {
+    const cart = wheels();
+    hold(cart, direction, .05);
+    const initialSpeed = cart.velocity * direction;
+    assert.ok(initialSpeed > 0);
+    hold(cart, direction, .45);
+    assert.ok(cart.velocity * direction > initialSpeed);
+    assert.ok((cart.x - 50) * direction > 20);
+    const slowFrames = wheels();
+    hold(slowFrames, direction, .5, false, 30);
+    assert.ok(Math.abs(slowFrames.x - cart.x) < 1e-8);
+
+    const braking = { ...cart };
+    hold(braking, direction, .1, true);
+    assert.ok(Math.abs(braking.velocity) < Math.abs(cart.velocity) * .65);
+    const beforeTurn = cart.x;
+    hold(cart, -direction, .1);
+    assert.ok(cart.velocity * direction < 0);
+    assert.ok((cart.x - beforeTurn) * direction < 0);
+    hold(cart, -direction, 2);
+    assert.equal(cart.x, direction === 1 ? 10 : 90);
+    assert.equal(cart.velocity, 0);
+    hold(cart, direction, .1);
+    assert.ok(cart.velocity * direction > 0);
+  }
+});
