@@ -150,5 +150,7 @@ export function claimBelt(canvas: HTMLCanvasElement, number: string, hall=false)
     c.restore();
     return bounds;
   }
-  return {resize, draw, curtain, place};
+  // The first case waits on the straight section, even after a resize.
+  const centerDistance=()=>(feed-width/2)/pitch+.28;
+  return {resize, draw, curtain, place, centerDistance};
 }

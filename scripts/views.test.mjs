@@ -1331,15 +1331,12 @@ async function findCase(page,name) {
 async function collectCase(page,name,code) {
   await findCase(page,name);
   await page.locator('.claim-tickets button').filter({hasText:code}).click();
-  if(await page.locator('.claim-lift').count()){
-    // The pointer may already be leaving the green zone on a busy frame.
-    // Lift on the inward crossing, with time left for a real button click.
-    await page.waitForFunction(()=>{
-      const grip=document.querySelector('.claim-lift .ready i');
-      return grip && Math.abs(parseFloat(grip.style.left)-50)<7;
-    });
-    await page.getByRole('button',{name:'Lift bag'}).click();
-  }
+  // The example and reduced-motion lifts wait at the center.
+  await page.waitForFunction(()=>{
+    const grip=document.querySelector('.claim-lift .ready i');
+    return grip && Math.abs(parseFloat(grip.style.left)-50)<7;
+  });
+  await page.getByRole('button',{name:'Lift bag'}).click();
   await page.locator('.claim-check').waitFor({state:'detached'});
 }
 
@@ -1417,9 +1414,9 @@ test('homepage plays the flight on each visit and resumes the airport checkpoint
   await tap('Carousel '+(number==='03'?'05':'03'));
   await page.getByText(/different flight/).waitFor();
   await tap('Carousel '+number);
+  await collectCase(page,/Silver suitcase/,'481');
   await findCase(page,'Green suitcase');
   await page.getByText(/Definitely not mine/).waitFor();
-  await collectCase(page,/Silver suitcase/,'481');
   assert.equal(await page.locator('#game canvas').count(), 0);
   await page.reload();
   await page.locator('.trolley canvas').waitFor();
@@ -1492,8 +1489,8 @@ test('JFK preview supports touch and preserves an existing day', async t => {
   await tap(/Baggage claim/);
   const number=await readBoardingPass(page);
   await tap('Carousel '+number);
-  await collectCase(page,/Cream trunk/,'726');
   await collectCase(page,/Silver suitcase/,'481');
+  await collectCase(page,/Cream trunk/,'726');
   await findCase(page,'Blue suitcase');
   await page.getByText(/Definitely not mine/).waitFor();
   await collectCase(page,/Pink suitcase/,'835');
@@ -1733,13 +1730,54 @@ test('JFK touch walks around the carousel decks and can return to claim', async 
   await page.locator('.belt').waitFor();
 });
 
+test('JFK teaches the first match at rest and lets a missed lift retry on the same case', async t => {
+  const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true });
+  await page.clock.install();
+  await page.goto(url + '?jfk=claim');
+  const number = await readBoardingPass(page);
+  await page.getByRole('button', { name: 'Carousel ' + number }).tap();
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 500)));
+  const cases = page.locator('.pickup button:visible');
+  assert.equal(await cases.count(), 1);
+  assert.equal(await cases.getAttribute('data-tag'), '481');
+  assert.equal(await cases.getAttribute('aria-description'), '4 8 1');
+  const box = await cases.boundingBox();
+  assert.ok(box.width >= 44 && box.height >= 44);
+  await page.clock.runFor(4000);
+  assert.deepEqual(await cases.boundingBox(), box);
+  await cases.tap();
+  const ticket = code => page.locator('.claim-tickets button').filter({ hasText: code });
+  await ticket('726').tap();
+  await page.locator('.claim-tickets button.mismatch').waitFor();
+  assert.equal(await page.locator('.trolley canvas').count(), 0);
+  await ticket('481').tap();
+  await page.clock.runFor(3000);
+  assert.ok(await page.locator('.claim-lift .ready').isVisible());
+  await page.keyboard.press('Space');
+  assert.equal(await page.locator('.trolley canvas').count(), 1);
+  const cream = page.getByRole('button', { name: /Cream trunk/ });
+  for (let lap = 0; lap < 10 && !await cream.isVisible(); lap++) {
+    await page.getByRole('button', { name: /Next bags/ }).tap();
+    await page.clock.runFor(420);
+  }
+  await cream.tap();
+  await ticket('726').tap();
+  await page.keyboard.press('Space');
+  await page.getByText('Try again when the handle hits green.').waitFor();
+  assert.equal(await page.locator('.trolley canvas').count(), 1);
+  await page.clock.runFor(820);
+  await page.getByRole('button', { name: 'Lift bag' }).tap();
+  assert.equal(await page.locator('.trolley canvas').count(), 2);
+});
+
 test('JFK cases travel together, pause for inspection and resume after release',async t=>{
   const page=await newPage(t,{viewport:{width:1000,height:600},hasTouch:true});
   await page.clock.install();
   await page.goto(url+'?jfk=claim');
   const number=await readBoardingPass(page);
   await page.getByRole('button',{name:'Carousel '+number}).tap();
-  await page.clock.pauseAt(new Date(Date.now()+1000));
+  await collectCase(page,/Silver suitcase/,'481');
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 500)));
   const positions=()=>page.locator('.pickup button:visible').evaluateAll(nodes=>
     nodes.map(node=>({name:node.ariaLabel,x:node.getBoundingClientRect().left})));
   const before=await positions();
@@ -1769,12 +1807,12 @@ test('baggage hall lets you leave, meet June and get help without changing your 
   const tap=name=>page.getByRole('button',{name}).tap();
   const number=await readBoardingPass(page);
   await tap('Carousel '+number);
-  await findCase(page,/Silver roller/);
-  assert.ok((await page.locator('.claim-closeup strong').innerText()).includes('JFK · '+number));
-  await page.locator('.claim-tickets button').filter({hasText:'481'}).tap();
-  await page.getByText('Same ribbon, different owner!').waitFor();
-  assert.equal(await page.locator('.trolley canvas').count(),0);
   await collectCase(page,/Silver suitcase/,'481');
+  await findCase(page,/Ivory trunk/);
+  assert.ok((await page.locator('.claim-closeup strong').innerText()).includes('JFK · '+number));
+  await page.locator('.claim-tickets button').filter({hasText:'726'}).tap();
+  await page.getByText('Same ribbon, different owner!').waitFor();
+  assert.equal(await page.locator('.trolley canvas').count(),1);
   await tap(/‹ Hall/);
   await tap(/NYU student/);
   await tap('Keep walking');
