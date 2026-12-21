@@ -903,9 +903,12 @@ test('narrow screens keep Albert actions visible and free chess preserves the wa
   await page.locator('.alb-x').tap();
   await page.locator('.albert.modal-backdrop').waitFor({ state: 'detached' });
   await page.evaluate(() => window.__game.scene.keys.world.hooks.openChess('teddy', 'practice'));
+  // The first clock tick fills both rows and moves Resign on narrow screens.
+  await page.locator('.chess .clock.mine.active').waitFor();
   await page.getByText('Resign', { exact: true }).tap();
   assert.match(await page.locator('.chess-status').innerText(), /resigned/);
   await page.getByText('Leave table').tap();
+  await page.locator('.chess.modal-backdrop').waitFor({ state: 'detached' });
   assert.equal(await page.evaluate(() => window.__game.scene.keys.world.saveData.money), 40);
   await page.evaluate(() => window.__game.scene.keys.world.hooks.openSquirrelWhisperer());
   await page.getByText(/Grab the peanuts/).tap();
