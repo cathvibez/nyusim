@@ -9,6 +9,7 @@ const bottom = height * .97;
 
 export function baggageHall(room: HTMLElement, direction: () => readonly [number, number], reduced: boolean) {
   const hero = room.querySelector<HTMLElement>('.traveler')!;
+  const student = room.querySelector<HTMLElement>('.student')!;
   const belts = Array.from(room.querySelectorAll<HTMLButtonElement>('.carousels button'));
   let width = 1;
   let x = .43, y = .86 * height;
@@ -16,6 +17,7 @@ export function baggageHall(room: HTMLElement, direction: () => readonly [number
   let frame = 0, last = 0;
   let path: Pt[] = [];
   let decks: ReturnType<typeof footprint>[] = [];
+  let juneX = 0, juneY = 0, juneSize = 0;
 
   function footprint(button: HTMLButtonElement, floor: DOMRect) {
     const rect = button.getBoundingClientRect();
@@ -30,8 +32,14 @@ export function baggageHall(room: HTMLElement, direction: () => readonly [number
     };
   }
 
+  // Leave space for June and the coffees without blocking the aisle behind her.
+  function overlapsJune(px: number, py: number) {
+    return Math.abs(px - juneX) < juneSize * .45 && Math.abs(py - juneY) < juneSize * .3;
+  }
+
   function free(px: number, py: number) {
     return px >= width * .04 && px <= width * .96 && py >= top && py <= bottom &&
+      !overlapsJune(px, py) &&
       !decks.some(d => px > d.left && px < d.right && py > d.top && py < d.bottom);
   }
 
@@ -40,7 +48,7 @@ export function baggageHall(room: HTMLElement, direction: () => readonly [number
     hero.style.top = y / height * 100 + '%';
     const column = reduced ? 0 : Math.floor(stride * 10) % 8;
     hero.style.backgroundPosition = column * 100 / 7 + '% ' + row * 100 / 3 + '%';
-    // Sort the student behind any carousel that stands closer to the camera.
+    // Sort travelers and decks by their feet on the floor.
     hero.style.zIndex = String(Math.round(y * 100));
   }
 
@@ -55,9 +63,16 @@ export function baggageHall(room: HTMLElement, direction: () => readonly [number
   function resize() {
     const floor = room.getBoundingClientRect();
     if (!floor.width || !floor.height) return;
-    const nextWidth = height * floor.width / floor.height;
+    const scale = height / floor.height;
+    const nextWidth = floor.width * scale;
     x *= nextWidth / width;
     width = nextWidth;
+    const rect = student.getBoundingClientRect();
+    juneSize = rect.width * scale;
+    juneX = (rect.left + rect.width / 2 - floor.left) * scale;
+    juneY = (rect.bottom - floor.top) * scale;
+    student.style.zIndex = String(Math.round(juneY * 100));
+    if (overlapsJune(x, y)) x = juneX - juneSize * .46;
     decks = belts.map(button => footprint(button, floor));
     for (const deck of decks) {
       deck.button.style.zIndex = String(Math.round(deck.bottom * 100));

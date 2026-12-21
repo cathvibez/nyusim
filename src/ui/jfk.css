@@ -113,8 +113,8 @@
 .jfk .concourse { position:absolute;inset:0;image-rendering:pixelated }
 .jfk .concourse :is(.kiosks,.carousels) { pointer-events:none }
 .jfk .concourse :is(.kiosks,.carousels) button { pointer-events:auto }
-/* Keep dialogue and June above the depth-sorted hall. */
-.jfk .concourse :is(.responses,.student), .jfk .actions:has(.concourse) + .arrival-note { z-index:2100 }
+/* Keep dialogue above the depth-sorted hall. */
+.jfk .concourse .responses, .jfk .actions:has(.concourse) + .arrival-note { z-index:2100 }
 .jfk .kiosks { position:absolute;top:29%;left:4%;right:4%;display:flex;justify-content:space-around }
 .jfk .kiosks button { position:relative; width:min(30%,32vh);height:16vh;padding:0; display:flex;justify-content:center;align-items:start;background:linear-gradient(#443650 24%,#30263e 24% 28%,#bd8374 28% 63%,#ffe1ac 63% 69%,#30263e 69% 73%,#a45d54 73%); color:#fff5d9; font:800 min(3vw,2.4vh)/3.4vh system-ui;border:3px solid #30263e; box-shadow:0 5px #40324b;cursor:pointer }
 .jfk .kiosks button::after {content:'';position:absolute;inset:73% 4% 4%;background:repeating-linear-gradient(90deg,#db9173 0 12%,#994f51 12% 14%)}

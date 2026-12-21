@@ -1685,6 +1685,24 @@ test('JFK hall supports held keys, stops at the belt and releases input on the p
   assert.ok((await position())[1] > returned[1] + 50);
 });
 
+test('JFK keeps the traveler visible next to June in portrait', async t => {
+  const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true });
+  await page.clock.install();
+  await page.goto(url + '?jfk=claim');
+  await readBoardingPass(page);
+  await page.keyboard.down('ArrowRight');
+  await page.clock.runFor(550);
+  await page.keyboard.up('ArrowRight');
+  const traveler = await page.locator('.traveler').boundingBox();
+  const june = await page.locator('.student').boundingBox();
+  const gap = june.x + june.width / 2 - (traveler.x + traveler.width / 2);
+  assert.ok(gap > 50 && gap < 70, 'stop beside the coffees');
+  await page.locator('.student').tap();
+  await page.getByRole('button', { name: 'Keep walking' }).tap();
+  await page.clock.runFor(800);
+  assert.ok((await page.locator('.traveler').boundingBox()).x < traveler.x - 60);
+});
+
 test('JFK touch walks around the carousel decks and can return to claim', async t => {
   const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true });
   await page.goto(url + '?jfk=claim');
