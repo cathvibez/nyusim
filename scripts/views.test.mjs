@@ -1598,6 +1598,81 @@ test('JFK board keeps its assignment when checking the phone again and reloading
   await page.locator('.belt').waitFor();
 });
 
+test('JFK hall supports held keys, stops at the belt and releases input on the phone and claim screen', async t => {
+  const page = await newPage(t, { viewport: { width: 1280, height: 720 } });
+  await page.clock.install();
+  await page.goto(url + '?jfk=claim');
+  const number = await readBoardingPass(page);
+  const player = page.locator('.traveler');
+  const position = () => player.evaluate(hero => {
+    const rect = hero.getBoundingClientRect();
+    return [rect.x + rect.width / 2, rect.bottom];
+  });
+  const [start] = await position();
+  await page.keyboard.down('ArrowRight');
+  await page.clock.runFor(350);
+  const [x] = await position();
+  assert.ok(x > start + 70, 'one keydown keeps moving without OS key repeat');
+  await page.keyboard.up('ArrowRight');
+  await page.keyboard.down('w');
+  await page.clock.runFor(800);
+  const belt = await page.locator('.carousels button').nth(1).boundingBox();
+  const [, y] = await position();
+  assert.ok(y >= belt.y + belt.height && y < belt.y + belt.height + 15);
+  await page.keyboard.up('w');
+  await page.keyboard.down('a');
+  await page.clock.runFor(260);
+  assert.ok((await position())[0] < x - 45);
+  await page.keyboard.press('p');
+  const paused = await position();
+  assert.equal(await readBoardingPass(page), number);
+  await page.clock.runFor(350);
+  assert.deepEqual(await position(), paused);
+  await page.keyboard.up('a');
+  await page.keyboard.down('s');
+  await page.getByRole('button', { name: 'Carousel ' + number }).click();
+  await page.getByRole('button', { name: '‹ Hall' }).click();
+  const returned = await position();
+  await page.clock.runFor(350);
+  assert.deepEqual(await position(), returned);
+  assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'Carousel ' + number);
+  await page.keyboard.up('s');
+  await page.keyboard.down('ArrowDown');
+  await page.clock.runFor(300);
+  await page.keyboard.up('ArrowDown');
+  assert.ok((await position())[1] > returned[1] + 50);
+});
+
+test('JFK touch walks around the carousel decks and can return to claim', async t => {
+  const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true });
+  await page.goto(url + '?jfk=claim');
+  const number = await readBoardingPass(page);
+  await page.evaluate(() => {
+    const hero = document.querySelector('.traveler');
+    window.usedSideAisle = false;
+    function observe() {
+      const x = parseFloat(hero.style.left);
+      const y = parseFloat(hero.style.top);
+      if (y < 51) return;
+      if (y < 60 && (x < 10 || x > 90)) window.usedSideAisle = true;
+      requestAnimationFrame(observe);
+    }
+    observe();
+  });
+  await page.locator('.shop').tap();
+  await page.waitForFunction(() => parseFloat(document.querySelector('.traveler').style.top) < 51);
+  assert.ok(await page.evaluate(() => window.usedSideAisle));
+  await page.touchscreen.tap(164, 750);
+  await page.waitForFunction(() => {
+    const hero = document.querySelector('.traveler').getBoundingClientRect();
+    return Math.abs(hero.x + hero.width / 2 - 164) < 2 && Math.abs(hero.bottom - 750) < 2;
+  });
+  await page.getByRole('button', { name: 'Carousel ' + number }).tap();
+  await page.getByRole('button', { name: '‹ Hall' }).tap();
+  await page.keyboard.press('e');
+  await page.locator('.belt').waitFor();
+});
+
 test('JFK cases travel together, pause for inspection and resume after release',async t=>{
   const page=await newPage(t,{viewport:{width:1000,height:600},hasTouch:true});
   await page.clock.install();

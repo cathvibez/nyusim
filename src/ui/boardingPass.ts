@@ -4,7 +4,7 @@ import type { baggageBoard } from '../game/arrivals';
 import { openHandset } from './handset';
 import './boardingPass.css';
 
-export function mountFlightBoard(room:HTMLElement, rows:ReturnType<typeof baggageBoard>, onRead:()=>void) {
+export function mountFlightBoard(room:HTMLElement, rows:ReturnType<typeof baggageBoard>, onRead:()=>void, onOpen:()=>void) {
   const board=document.createElement('section');
   board.className='flight-board';
   board.setAttribute('aria-label','Baggage claim board');
@@ -19,6 +19,7 @@ export function mountFlightBoard(room:HTMLElement, rows:ReturnType<typeof baggag
   function show() {
     const root=room.closest<HTMLElement>('.jfk')!;
     if(root.inert)return;
+    onOpen();
     root.inert=true;
     const {screen,close}=openHandset('Boarding pass',()=>{
       root.inert=false;

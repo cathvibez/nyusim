@@ -1,5 +1,6 @@
 import { baggageBoard } from '../game/arrivals';
 import { mountFlightBoard } from './boardingPass';
+import { baggageHall } from './baggageHall';
 import { languageButton } from './language';
 import { journey, livingExpenses, type Journey } from './journey';
 import { claimBelt } from '../flight/claimBelt';
@@ -20,6 +21,10 @@ export async function arrive(root: HTMLElement, leave: () => void) {
   const events = new AbortController();
   const options = { signal: events.signal };
   const keys = new Set<string>();
+  const walkKeys = ['arrowleft', 'arrowright', 'arrowdown', 'arrowup', 'w', 'a', 's', 'd'];
+  const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b));
+  const direction = () => [held('d', 'arrowright') - held('a', 'arrowleft'), held('s', 'arrowdown') - held('w', 'arrowup')] as const;
+  let hallMotion: ReturnType<typeof baggageHall> | undefined;
   const preview = new URLSearchParams(location.search).has('jfk');
   const scene = new URLSearchParams(location.search).get('jfk');
   const wallet=preview?40:(await import('../game/state')).save.money;
@@ -114,6 +119,7 @@ export async function arrive(root: HTMLElement, leave: () => void) {
   function resize() {
     if (phase==='claim' || phase==='car' || phase==='belts' || phase==='packing') {
       terminal(canvas,false,Math.max(180,Math.round(360*root.clientWidth/root.clientHeight)));
+      hallMotion?.resize();
       return;
     }
     const scale=phase==='landing'?2:1;
@@ -196,16 +202,20 @@ export async function arrive(root: HTMLElement, leave: () => void) {
       actions.querySelector<HTMLButtonElement>('.pass-shortcut')?.click();return;
     }
     if(phase==='belts' && !e.repeat && k==='e') {
-      actions.querySelector<HTMLButtonElement>('.student')?.click(); return;
+      (hallMotion?.nearby() ?? actions.querySelector<HTMLButtonElement>('.student'))?.click();
+      return;
     }
-    if(phase==='belts' && ['arrowleft','arrowright','arrowdown','arrowup','w','a','s','d'].includes(k)) {
+    if(phase==='belts' && walkKeys.includes(k)) {
       e.preventDefault();
-      walkHall(hallX+(['a','arrowleft'].includes(k)?-4:['d','arrowright'].includes(k)?4:0),
-        hallY+(['w','arrowup'].includes(k)?-4:['s','arrowdown'].includes(k)?4:0));
+      if (e.repeat || keys.has(k)) return;
+      keys.add(k);
+      actions.querySelector('.responses')?.replaceChildren();
+      message();
+      hallMotion?.steer();
       return;
     }
     if(phase!=='walk') return;
-    if(['arrowleft','arrowright','arrowdown','arrowup','w','a','s','d'].includes(k)) {
+    if(walkKeys.includes(k)) {
       e.preventDefault(); keys.add(k); target=undefined; interact=''; message();
     } else if (k==='e' && !e.repeat) {
       if(Math.abs(x-335)<48) talk('traveler');
@@ -214,7 +224,12 @@ export async function arrive(root: HTMLElement, leave: () => void) {
     }
   },options);
   window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()),options);
-  window.addEventListener('blur',()=>keys.clear(),options);
+  function stopHall() {
+    keys.clear();
+    hallMotion?.stop();
+  }
+  window.addEventListener('blur',stopHall,options);
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden) stopHall(); },options);
   function tick(now:number) {
     const dt=last ? Math.min(.1,(now-last)/1000) : 0;
     last=now;
@@ -230,9 +245,7 @@ export async function arrive(root: HTMLElement, leave: () => void) {
       }
       if(t>=11) hall();
     } else if(phase==='walk' || phase==='stairs' || phase==='chat') {
-      const down=(a:string,b:string)=>Number(keys.has(a)||keys.has(b));
-      let dx=down('d','arrowright')-down('a','arrowleft');
-      let dy=down('s','arrowdown')-down('w','arrowup');
+      let [dx,dy]=direction();
       if(target) { dx=target[0]-x; dy=target[1]-y; }
       const dist=Math.hypot(dx,dy);
       if(phase==='stairs') {
@@ -257,16 +270,12 @@ export async function arrive(root: HTMLElement, leave: () => void) {
     frame=requestAnimationFrame(tick);
   }
 
-  let hallX=43, hallY=86;
-  function walkHall(px:number,py:number) {
-    const hero=actions.querySelector<HTMLElement>('.traveler')!;
-    hallX=clamp(px,6,94); hallY=clamp(py,48,97);
-    hero.style.left=hallX+'%';hero.style.top=hallY+'%';
-  }
   function chooseBelt() {
     clearInterval(interval);
     cancelAnimationFrame(frame);
-    keys.clear();
+    stopHall();
+    hallMotion = undefined;
+    const returning = phase === 'claim';
     canvas.style.imageRendering='pixelated';
     phase='belts';
     resize();
@@ -291,14 +300,19 @@ export async function arrive(root: HTMLElement, leave: () => void) {
     const room=actions.querySelector<HTMLElement>('.concourse')!;
     const showPass=mountFlightBoard(room,board,()=>{
       passRead=true;checkpoint();
-    });
+    },stopHall);
     const responses=room.querySelector<HTMLElement>('.responses')!;
     const student=room.querySelector<HTMLButtonElement>('.student')!;
-    walkHall(hallX,hallY);
+    function walkHall(x: number, y: number) {
+      keys.clear();
+      motion.walkTo(x, y);
+    }
     function dismiss() { responses.replaceChildren();message(); }
     room.onclick=e=>{
-      if(e.target!==room) return;
-      dismiss();walkHall(e.offsetX/room.clientWidth*100,e.offsetY/room.clientHeight*100);
+      if(e.target!==room || student.inert) return;
+      const floor=room.getBoundingClientRect();
+      dismiss();
+      walkHall((e.clientX - floor.left) / floor.width, (e.clientY - floor.top) / floor.height);
     };
     function found() {
       room.classList.add('found');
@@ -307,13 +321,13 @@ export async function arrive(root: HTMLElement, leave: () => void) {
     }
     if(state.met) found();
     student.onclick=()=>{
-      dismiss();walkHall(67,89);
+      dismiss();walkHall(.65, .89);
       if(state.met) { message('June','I’ll wait here while you find your bags.');return; }
       message('NYU student','Could you hold one of these? They’re asking for the number on the back.');
       button(responses,'Take a coffee',()=>{
         dismiss();room.classList.add('holding');
-        room.querySelectorAll<HTMLElement>('.kiosks,.carousels,.student').forEach(b=>b.inert=true);
-        room.onclick=null;
+        const locked = room.querySelectorAll<HTMLElement>('.kiosks,.carousels,.student');
+        locked.forEach(b=>b.inert=true);
         message('Student','“Seven, four, one…” The clerk points behind the counter. A cello case, lying flat.');
         button(responses,'There it is!',()=>{
           dismiss();found();
@@ -321,30 +335,47 @@ export async function arrive(root: HTMLElement, leave: () => void) {
           button(responses,'You go to NYU?',()=>{
             dismiss();message('June','Starting today. You too?');
             button(responses,'Exchange numbers',()=>{
-              state.met=true;chooseBelt();
+              state.met=true;
+              checkpoint();
+              locked.forEach(b=>b.inert=false);
+              room.classList.remove('holding');
+              responses.replaceChildren();
+              student.focus({ preventScroll: true });
               message('You','June · NYU saved. I hand her coffee back.');
             });
           });
         });
       });
-      button(responses,'Keep walking',()=>{dismiss();walkHall(45,83);});
+      button(responses,'Keep walking',()=>{dismiss();walkHall(.45, .83);});
     };
     const hints=['The barista slides two iced coffees across the counter.','Mom would have bought another suitcase here.','Oversized luggage? Check behind the counter.'];
     room.querySelectorAll<HTMLButtonElement>('.kiosks button').forEach((b,i)=>{
-      b.onclick=()=>{ dismiss();walkHall(18+i*32,51);message(b.textContent!,hints[i]); };
+      b.onclick=()=>{ dismiss();walkHall(.18+i*.32, .5);message(b.textContent!,hints[i]); };
     });
     const tracks:ReturnType<typeof carousel>[]=[];
     const belts=actions.querySelector<HTMLElement>('.carousels')!;
-    for(const number of carousels) {
+    const choices = carousels.map(number => {
       const choice=button(belts,'',()=>{
-        dismiss(); walkHall(50+(Number(number)-4)*29,76);
+        dismiss();
+        keys.clear();
         if(number===assigned) claim();
-        else message('You','That’s a different flight. Let me check the number again.');
+        else {
+          motion.approach(choice);
+          message('You','That’s a different flight. Let me check the number again.');
+        }
       });
       choice.setAttribute('aria-label','Carousel '+number);
       const track=carousel(number);
       tracks.push(track);
       choice.append(track.canvas);
+      return choice;
+    });
+    const motion = baggageHall(room, direction, reduced);
+    hallMotion = motion;
+    if (returning) {
+      const previous = choices[carousels.indexOf(assigned)];
+      motion.approach(previous, true);
+      previous.focus({ preventScroll: true });
     }
     const start=performance.now();
     if(!reduced) interval=window.setInterval(()=>{
@@ -357,7 +388,8 @@ export async function arrive(root: HTMLElement, leave: () => void) {
   function claim() {
     clearInterval(interval);
     phase='claim'; checkpoint();
-    keys.clear();
+    stopHall();
+    hallMotion = undefined;
     resize();
     canvas.setAttribute('aria-label','Baggage hall');
     sign.hidden=false;

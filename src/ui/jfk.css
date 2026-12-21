@@ -96,7 +96,7 @@
   padding:7px 10px; font:600 12px system-ui; cursor:pointer;
 }
 .jfk .carousels {
-  position:absolute; inset:auto 1% 30%; display:flex; justify-content:center; gap:1%;
+  position:absolute; inset:auto 9% 30%; display:flex; justify-content:center; gap:1%;
 }
 .jfk .carousels button {
   width:min(32%,44vh); aspect-ratio:2; border:0; padding:0; background:transparent; cursor:pointer;
@@ -111,6 +111,10 @@
 }
 
 .jfk .concourse { position:absolute;inset:0;image-rendering:pixelated }
+.jfk .concourse :is(.kiosks,.carousels) { pointer-events:none }
+.jfk .concourse :is(.kiosks,.carousels) button { pointer-events:auto }
+/* Keep dialogue and June above the depth-sorted hall. */
+.jfk .concourse :is(.responses,.student), .jfk .actions:has(.concourse) + .arrival-note { z-index:2100 }
 .jfk .kiosks { position:absolute;top:29%;left:4%;right:4%;display:flex;justify-content:space-around }
 .jfk .kiosks button { position:relative; width:min(30%,32vh);height:16vh;padding:0; display:flex;justify-content:center;align-items:start;background:linear-gradient(#443650 24%,#30263e 24% 28%,#bd8374 28% 63%,#ffe1ac 63% 69%,#30263e 69% 73%,#a45d54 73%); color:#fff5d9; font:800 min(3vw,2.4vh)/3.4vh system-ui;border:3px solid #30263e; box-shadow:0 5px #40324b;cursor:pointer }
 .jfk .kiosks button::after {content:'';position:absolute;inset:73% 4% 4%;background:repeating-linear-gradient(90deg,#db9173 0 12%,#994f51 12% 14%)}
@@ -122,7 +126,7 @@
 .jfk .shop i {position:absolute;bottom:38%;width:78%;height:26%;background:repeating-linear-gradient(90deg,#443650 0 7%,#ffd57e 7% 12%,#e58e98 12% 18%,#794872 18% 28%);border-bottom:3px solid #30263e}
 .jfk .found .service i,.jfk .holding .service i {position:absolute;right:3%;bottom:38%;width:38%;height:22%;border-radius:45%;background:#342d41;box-shadow:-1.5em 0 #342d41;transform:scale(.76)}
 .jfk .found .service i::after,.jfk .holding .service i::after {content:'';position:absolute;right:100%;top:27%;height:46%;width:120%;background:#342d41}
-.jfk .traveler,.jfk .student {position:absolute; height:min(20vh,33vw); aspect-ratio:1; transform:translate(-50%,-100%); background:url('/sprites/player_walk_2x.png') 0 0/800% 400%; pointer-events:none;transition:left .32s,top .32s}
+.jfk .traveler,.jfk .student {position:absolute; height:min(20vh,33vw); aspect-ratio:1; transform:translate(-50%,-100%); background:url('/sprites/player_walk_2x.png') 0 0/800% 400%; pointer-events:none}
 .jfk .student {top:90%;left:79%;background:none;border:0;padding:0;cursor:pointer;pointer-events:auto}
 .jfk .student img {height:92%}
 .jfk .student i,.jfk .holding .traveler::after {content:'';position:absolute;width:25%;height:29%;left:21%;top:39%;background:url('/sprites/item_iced_coffee.png') center/contain no-repeat}
@@ -138,7 +142,6 @@
 .jfk .extras canvas {width:25%;height:auto;max-height:100%;object-fit:contain;object-position:bottom}
 .jfk .actions:has(.extras) .trolley {bottom:11%;background:none;border:none;box-shadow:none}
 .jfk .actions:has(.extras) .trolley::before,.jfk .actions:has(.extras) .trolley::after {display:none}
-@media(prefers-reduced-motion:reduce){.jfk .traveler{transition:none}}
 .jfk:not(.curb) .actions:has(.concourse) + .arrival-note {left:5%;transform:none;width:min(51%,26em);bottom:10%}
 .jfk .student {top:92%}
 .jfk .student::before {content:'';position:absolute;width:10%;height:16%;background:repeating-linear-gradient(#fff8df 0 3px,#b09d95 3px 4px);border:1px solid #30263e;top:51%;left:14%;transform:rotate(-15deg)}
@@ -152,11 +155,10 @@
   .jfk:not(.curb) .actions:has(.concourse) + .arrival-note {left:2%;bottom:12%;font-size:clamp(12px,3.5vw,16px)}
 }
 @media(max-aspect-ratio:3/4) {
-  .jfk .carousels {inset:50% 0 auto;justify-content:space-between;pointer-events:none}
-  .jfk .carousels button {width:48%;pointer-events:auto}
+  .jfk .carousels {inset:50% 9% auto;justify-content:space-between}
+  .jfk .carousels button {width:48%}
   .jfk .carousels button:nth-child(2) {position:absolute;top:62%;width:58%;left:21%}
   .jfk .student {left:85%;top:88%}
-  .jfk .traveler {margin-top:4vh}
 }
 
 /* Keep the required arrival notification clear of the airport controls. */
