@@ -448,6 +448,31 @@ test('Classic repaints its ground after Phaser restores the WebGL context', asyn
   assert.deepEqual(await sample(), before);
 });
 
+test('the Arch keeps the passage open and fades only behind the masonry', async t => {
+  const page = await newPage(t);
+  await page.goto(url + '?free&view=2d');
+  await ready(page, 'classic');
+  await enter(page);
+  const position = offset => page.evaluate(dy => {
+    const world = window.__game.scene.keys.world;
+    const [x, y] = world.anchors().arch;
+    world.teleportPlayer([x, y + dy]);
+  }, offset);
+  await position(0);
+  await page.waitForFunction(() => window.__game.scene.keys.world.map.arch.image.alpha > 0.95);
+  await position(-9);
+  await page.waitForFunction(() => window.__game.scene.keys.world.map.arch.image.alpha < 0.4);
+  await position(6);
+  await page.waitForFunction(() => window.__game.scene.keys.world.map.arch.image.alpha > 0.95);
+  await page.locator('[data-view=perspective]').click();
+  await ready(page, 'perspective');
+  await page.locator('[data-view=classic]').click();
+  await ready(page, 'classic');
+  const keys = await page.evaluate(() => window.__game.scene.keys.world.children.list
+    .map(child => child.texture?.key).filter(key => ['classic-arch', 'classic-fountain'].includes(key)));
+  assert.deepEqual(keys.sort(), ['classic-arch', 'classic-fountain']);
+});
+
 test('Classic draws characters at device resolution while keeping CSS tap coordinates', async t => {
   const page = await newPage(t, {
     viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true,

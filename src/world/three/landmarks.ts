@@ -1,56 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { arch, archPiers, fountainBasin } from '../mapData';
-import { boundsOf } from '../geometry';
+import { arch, fountainBasin } from '../mapData';
+import { archElevation, half, height, northTablet, radius, spring, unit, width } from '../archArt';
+import { carveFigure } from './archFigures';
 import { pierRadius, piers, plume, poolRadius, splashRadius, spoutHeight, steps, streams, waterLevel } from '../fountainDesign';
 
 const TAU = Math.PI * 2;
-
-// Bright Tuckahoe white marble tones for the Arch. Slight diffuse gain (>1) keeps
-// the north-backlit south façade crisp ivory-white against the beige towers and sky
-// while scaling down naturally into moonlight and uplighting at dusk and night.
-// Keep the south face ivory, but leave enough headroom for the relief to read
-// at gameplay distance instead of collapsing into a single white silhouette.
-const archBright = 0xf7f0e4, archMarble = 0xeee5d8, archStone = 0xd8cabc;
-const archCarve = 0xb4a397, archShadow = 0x91817a, archDeep = 0x786b64;
-
-/** Crisp white Tuckahoe marble ashlar courses with subtle sunlit course edges. */
-function archMarbleTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#fcfaf6';
-  ctx.fillRect(0, 0, 256, 256);
-  const rows = 8, rh = 256 / rows;
-  const blocks = ['#ffffff', '#faf7f1', '#f5f0e7', '#fdfbf7'];
-  for (let r = 0; r < rows; r++) {
-    const off = r % 2 ? 32 : 0;
-    for (let col = -1; col < 5; col++) {
-      const x = col * 64 + off, y = r * rh;
-      ctx.fillStyle = blocks[(r * 3 + col + 4) % blocks.length];
-      ctx.fillRect(x, y, 63, rh - 1);
-      // Fine sunlit upper arris and subtle mortar seam on each ashlar block.
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-      ctx.fillRect(x + 1, y + 1, 61, 1.5);
-      ctx.fillStyle = 'rgba(116, 106, 98, 0.24)';
-      ctx.fillRect(x + 63, y, 1, rh);
-    }
-    ctx.fillStyle = 'rgba(102, 92, 85, 0.3)';
-    ctx.fillRect(0, r * rh, 256, 1.5);
-  }
-  // Delicate crystalline marble grain so large piers read as dressed stone.
-  let seed = 19;
-  const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  for (let i = 0; i < 420; i++) {
-    ctx.fillStyle = rand() < 0.55 ? 'rgba(255,255,255,0.22)' : 'rgba(128,118,110,0.08)';
-    ctx.fillRect(rand() * 256, rand() * 256, 2 + rand() * 5, 1.5);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(2, 2);
-  return tex;
-}
 
 /** Bake the many small architectural details into a single colored mesh per material. */
 class Parts {
@@ -83,367 +38,111 @@ class Parts {
   }
 }
 
+/** The south elevation doubles as the texture for the stepped stonework.
+ * Units match the drawing until the whole group is placed on the map. */
+function archMarbleTexture() {
+  const texture = new THREE.CanvasTexture(archElevation(false));
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
 function addArch(scene: THREE.Scene, material: THREE.Material) {
   const { minX, maxX, minY, maxY } = arch.b;
-  const osmW = maxX - minX, osmD = maxY - minY;
-  // Keep the inner archway opening aligned with archPiers(arch) collision while giving
-  // the monument heroic height and bold projecting cornices so it commands the skyline.
-  const collisionPier = boundsOf(archPiers(arch)[0]).maxX - minX;
-  const radius = osmW / 2 - collisionPier;
-  const pier = collisionPier + 0.58;
-  const width = 2 * (radius + pier);
-  const depth = osmD + 0.56;
-  const front = depth / 2;
-  const spring = 11.15;
-  const archTop = 17.55;
+  const depth = (maxY - minY) / unit, front = depth / 2;
   const group = new THREE.Group();
-  group.position.set(minX + osmW / 2, 0, minY + osmD / 2);
+  group.scale.setScalar(unit);
+  group.position.set((minX + maxX) / 2, 0, (minY + maxY) / 2);
   scene.add(group);
-
   const facade = new Parts();
-  const gainFor = (c: number) =>
-    c === archBright ? 1.22 : c === archMarble ? 1.16 : c === archStone ? 1.08 : c === archCarve ? 0.98 : c === archShadow ? 0.86 : 0.72;
-  // Slightly cool-ivory balance counters the warm peach bounce light so the south
-  // façade reads as bright white Tuckahoe marble rather than dusty tan sandstone.
-  const add = (g: THREE.BufferGeometry, color: number) => {
-    const gain = gainFor(color);
-    const cool = color === archBright || color === archMarble ? 1.03 : 1;
-    const tinted = new THREE.Color(color);
-    tinted.setRGB(tinted.r * gain * 0.99, tinted.g * gain * 1.01, tinted.b * gain * cool);
-    facade.addColor(g, tinted);
-  };
-  const box = (x: number, y: number, z: number, w: number, h: number, d: number, color: number) =>
-    add(new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z), color);
-
-  const rosette = (x: number, y: number, z: number, r: number, dir = 1, petals = 10) => {
-    const faceZ = z + dir * 0.14;
-    const disc = new THREE.CircleGeometry(r * 1.05, 18);
-    if (dir < 0) disc.rotateY(Math.PI);
-    add(disc.translate(x, y, faceZ), archDeep);
-    add(new THREE.TorusGeometry(r, 0.14 * r, 5, 18).translate(x, y, z + dir * 0.2), archBright);
-    for (let i = 0; i < petals; i++) {
-      add(new THREE.OctahedronGeometry(r).scale(0.42, 0.18, 0.18)
-        .translate(r * 0.48, 0, 0).rotateZ(i * TAU / petals).translate(x, y, z + dir * 0.22), archBright);
-    }
-    add(new THREE.OctahedronGeometry(r * 0.26).scale(1, 1, 0.7).translate(x, y, z + dir * 0.26), archStone);
-  };
-
-  // Sculpted Washington statue on a stepped classical pedestal inside a framed niche.
-  const addStatue = (x: number, side: number) => {
-    const f = front;
-    // Deep shadowed niche recess & inner framed marble surround.
-    box(x, 1.9, f + 0.02, 3.65, 8.35, 0.16, archDeep);
-    box(x, 2.05, f + 0.08, 3.25, 7.95, 0.14, archCarve);
-    // Arched pedimented canopy above the statue head.
-    box(x, 9.85, f + 0.16, 3.7, 0.28, 0.44, archShadow);
-    box(x, 10.1, f + 0.22, 3.92, 0.28, 0.56, archBright);
-    // Stepped molded pedestal with carved front inscription tablet.
-    box(x, 1.85, f + 0.46, 2.95, 0.34, 1.32, archStone);
-    box(x, 2.19, f + 0.44, 2.68, 1.38, 1.18, archMarble);
-    box(x, 2.42, f + 0.99, 2.05, 0.92, 0.14, archCarve);
-    box(x, 2.52, f + 1.05, 1.72, 0.72, 0.12, archBright);
-    box(x, 3.57, f + 0.48, 2.86, 0.16, 1.36, archShadow);
-    box(x, 3.73, f + 0.52, 3.12, 0.3, 1.54, archBright);
-
-    // Allegorical carved wing/foliage backing relief behind Washington (as on the real Arch).
-    for (const s of [-1, 1]) {
-      add(new THREE.BoxGeometry(0.74, 2.55, 0.3).rotateZ(s * 0.22)
-        .translate(x + s * 0.88, 6.45, f + 0.34), archCarve);
-      add(new THREE.BoxGeometry(0.54, 1.95, 0.24).rotateZ(s * 0.14)
-        .translate(x + s * 0.64, 7.05, f + 0.42), archStone);
-    }
-    // Statue figure: stepped classical cloak, boots/legs, belted coat, draped mantle & sculpted head.
-    add(new THREE.CylinderGeometry(0.54, 0.94, 2.55, 10).translate(x, 5.3, f + 0.62), archStone);
-    for (const s of [-1, 1]) {
-      add(new THREE.CylinderGeometry(0.24, 0.28, 2.25, 8).translate(x + s * 0.28, 5.15, f + 0.88), archBright);
-    }
-    // Waist sash shadow crease & sculpted frock coat torso.
-    add(new THREE.CylinderGeometry(0.58, 0.56, 0.18, 10).translate(x, 6.45, f + 0.8), archCarve);
-    add(new THREE.CylinderGeometry(0.64, 0.5, 1.58, 10).translate(x, 7.28, f + 0.82), archBright);
-    // Draped shoulder mantle & lapels.
-    add(new THREE.CylinderGeometry(0.74, 0.58, 0.46, 10).scale(1.12, 1, 0.72).translate(x, 7.82, f + 0.82), archBright);
-    // Arms: east statue holds a ceremonial sword, west rests in a statesman pose.
-    add(new THREE.CylinderGeometry(0.2, 0.17, 1.72, 7).rotateZ(-0.18)
-      .translate(x - 0.76, 7.08, f + 0.86), archBright);
-    add(new THREE.CylinderGeometry(0.2, 0.17, 1.68, 7).rotateZ(side > 0 ? 0.28 : 0.14)
-      .translate(x + 0.76, 7.12, f + 0.9), archBright);
-    if (side > 0) {
-      add(new THREE.CylinderGeometry(0.05, 0.07, 2.45, 6).rotateZ(0.14)
-        .translate(x + 0.98, 6.1, f + 1.12), archStone);
-    }
-    // Sculpted neck shadow & classical head/hair silhouette.
-    add(new THREE.CylinderGeometry(0.24, 0.3, 0.32, 8).translate(x, 8.22, f + 0.82), archCarve);
-    add(new THREE.SphereGeometry(0.46, 10, 8).scale(0.92, 1.14, 0.96).translate(x, 8.76, f + 0.84), archBright);
-  };
-
+  const ivory = 0xfffefa, shade = 0xe8dbce, recess = 0xab988b;
+  // Cool the diffuse bounce slightly to keep the stone ivory in warm sun.
+  const add = (geometry: THREE.BufferGeometry, tint = ivory) =>
+    facade.addColor(geometry, new THREE.Color(tint).multiply(new THREE.Color(1.43, 1.57, 1.76)));
+  // The drawing measures down from the cap. Three measures up from the plaza.
+  const block = (x: number, top: number, w: number, h: number, d: number, z = 0, tint = ivory) =>
+    add(new THREE.BoxGeometry(w, h, d).translate(x, height - top - h / 2, z), tint);
+  const base = height - spring;
+  const pier = half - radius;
   for (const side of [-1, 1]) {
     const x = side * (radius + pier / 2);
-    // Main pier core shaft.
-    box(x, 0, 0, pier, archTop, depth, archMarble);
-
-    // Heavy stepped base plinths & impost moldings wrapping all four sides of each pier.
-    for (const [y, h, lip, color] of [
-      [0, 0.42, 0.56, archShadow],
-      [0.42, 0.72, 0.42, archStone],
-      [1.14, 0.24, 0.52, archBright],
-      [1.38, 0.32, 0.26, archMarble],
-      [1.7, 0.2, 0.36, archShadow],
-      [10.22, 0.18, 0.22, archBright],
-      [10.4, 0.22, 0.14, archShadow],
-      [10.62, 0.42, 0.62, archBright],
-      [11.04, 0.28, 0.88, archMarble],
-      [11.32, 0.14, 0.42, archStone],
-    ]) {
-      box(x, y, 0, pier + lip, h, depth + lip, color);
+    block(x, 94, pier, height - 94, depth);
+    for (const [top, h, lip] of [[162, 5, 4], [167, 3, 2], [170, 6, 0.7], [176, 2.5, 2],
+      [273, 3.5, 1], [276.5, 5.5, 2], [282, 8, 3]]) {
+      block(x, top, pier + 2 * lip, h, depth + 2 * lip);
     }
-
-    // Paired fluted classical pilasters flanking the front and rear of each pier.
-    for (const dir of [1, -1]) {
-      const faceZ = dir * front;
-      for (const dx of [-pier * 0.41, pier * 0.41]) {
-        const px = x + dx;
-        // Pilaster base, shaft, flutes, and Corinthian-style stepped capital.
-        box(px, 1.9, faceZ + dir * 0.24, 0.96, 0.42, 0.58, archBright);
-        box(px, 2.32, faceZ + dir * 0.18, 0.78, 7.26, 0.44, archMarble);
-        for (const fOff of [-0.21, 0, 0.21]) {
-          box(px + fOff, 2.55, faceZ + dir * 0.39, 0.08, 6.76, 0.08, archShadow);
-        }
-        box(px, 9.58, faceZ + dir * 0.22, 0.92, 0.28, 0.52, archStone);
-        box(px, 9.86, faceZ + dir * 0.28, 1.06, 0.36, 0.64, archBright);
-      }
-      // Subtle recessed inner panel on the back (north) face too.
-      if (dir < 0) {
-        box(x, 2.1, faceZ - 0.04, 3.2, 7.8, 0.1, archCarve);
-        box(x, 2.35, faceZ - 0.1, 2.75, 7.3, 0.08, archMarble);
-      }
+    // Projecting panels and raised shield rims catch the changing sunlight.
+    for (const face of [-1, 1]) {
+      block(side * 90, 100, 38, 60, 2.6, face * front);
+      add(new THREE.TorusGeometry(13, 1.15, 6, 40).translate(side * 90, height - 130.5, face * (front + 1.55)));
     }
-
-    // Recessed classical panels on the outer side walls and inner passage walls.
-    const outerX = x + side * (pier / 2);
-    box(outerX + side * 0.04, 2.3, 0, 0.14, 7.5, depth * 0.68, archCarve);
-    box(outerX + side * 0.08, 2.6, 0, 0.12, 6.9, depth * 0.56, archMarble);
-    box(outerX + side * 0.04, 12.1, 0, 0.14, 4.6, depth * 0.68, archCarve);
-    box(outerX + side * 0.08, 12.4, 0, 0.12, 4.0, depth * 0.56, archMarble);
-    const innerX = side * radius;
-    box(innerX - side * 0.03, 2.2, 0, 0.1, 7.7, depth * 0.68, archShadow);
-    box(innerX - side * 0.06, 2.55, 0, 0.08, 7.0, depth * 0.56, archStone);
-
-    // Sculpted Washington statue on the south front of each pier.
-    addStatue(x, side);
-
-    // Upper pier carved panels, wreaths, rosettes & laurel garlands (both faces).
-    for (const dir of [1, -1]) {
-      const fz = dir * front;
-      // Molded rectangular surround framing the upper pier panel.
-      box(x, 11.72, fz + dir * 0.06, 4.46, 5.42, 0.14, archShadow);
-      box(x, 11.96, fz + dir * 0.12, 4.02, 4.94, 0.14, archStone);
-      for (const dx of [-2.22, 2.22]) box(x + dx, 11.62, fz + dir * 0.22, 0.28, 5.62, 0.44, archBright);
-      for (const y of [11.62, 17.02]) box(x, y, fz + dir * 0.22, 4.72, 0.26, 0.44, archBright);
-      // Diamond carved plaque + double molded wreath + oversized multi-petal rosette.
-      add(new THREE.BoxGeometry(2.8, 2.8, 0.22).rotateZ(Math.PI / 4)
-        .translate(x, 14.42, fz + dir * 0.18), archMarble);
-      rosette(x, 14.42, fz + dir * 0.2, 1.08, dir, 12);
-      for (const [r, tube, c] of [[1.32, 0.13, archBright], [1.58, 0.11, archStone]] as const) {
-        add(new THREE.TorusGeometry(r, tube, 5, 24).translate(x, 14.42, fz + dir * 0.26), c);
-      }
-      // Draped carved laurel garlands above each medallion.
-      for (const s of [-1, 1]) {
-        add(new THREE.BoxGeometry(2.15, 0.36, 0.36).rotateZ(s * 0.42)
-          .translate(x + s * 0.86, 16.4, fz + dir * 0.22), archBright);
-      }
+    // Facing Fifth Avenue, the sword is on the east pier and the scroll on the west.
+    for (const [y, h, w, d] of [[0, 0.6, 3.65, 1.75], [0.6, 2.85, 3, 1.46], [3.45, 0.26, 3.22, 1.6], [3.71, 0.38, 3.53, 1.83]]) {
+      block(x, height - (y + h) / unit, w / unit, h / unit, d / unit, -front - d / (2 * unit), shade);
     }
+    carveFigure((g, tint) => add(g.rotateY(Math.PI).scale(1 / unit, 1 / unit, 1 / unit), tint),
+      -x * unit, front * unit, side);
   }
 
-  // Semicircular spandrel wall above the walkable opening.
+  // A true barrel vault, open from either end. Five rows of inset coffers
+  // sit behind the concentric stone beads of the archivolt.
   const vault = new THREE.Shape();
   vault.absarc(0, 0, radius, Math.PI, 0, true);
-  vault.lineTo(radius, archTop - spring);
-  vault.lineTo(-radius, archTop - spring);
-  add(new THREE.ExtrudeGeometry(vault, { depth, bevelEnabled: false }).translate(0, spring, -front), archMarble);
-
-  // Deeply coffered Roman barrel vault along the underside of the semicircular arch.
-  const zBays = 3;
-  const bayDepth = (depth - 0.9) / zBays;
-  for (let b = 0; b <= zBays; b++) {
-    const ribZ = -front + 0.45 + b * bayDepth;
-    add(new THREE.TorusGeometry(radius, 0.16, 5, 32, Math.PI).translate(0, spring, ribZ), archBright);
+  vault.lineTo(radius, spring - 94);
+  vault.lineTo(-radius, spring - 94);
+  add(new THREE.ExtrudeGeometry(vault, { depth, bevelEnabled: false, curveSegments: 28 }).translate(0, base, -front));
+  for (const side of [-1, 1]) {
+    for (const [r, tube] of [[radius + 1.6, 1.45], [radius + 5, 1], [radius + 10.5, 2], [radius + 13, 0.6]]) {
+      add(new THREE.TorusGeometry(r, tube, 8, 56, Math.PI).translate(0, base, side * front));
+    }
+    block(0, 82, 13, 24, 7, side * front);
+    block(0, 84, 16, 4, 9, side * front);
   }
-  const radialBays = 9;
-  for (let i = 0; i < radialBays; i++) {
-    const a0 = (i + 0.5) * Math.PI / radialBays;
-    const ca = Math.cos(a0), sa = Math.sin(a0);
-    const sx = ca * (radius + 0.04), sy = spring + sa * (radius + 0.04);
-    const tang = a0 - Math.PI / 2;
-    for (let b = 0; b < zBays; b++) {
-      const cz = -front + 0.45 + (b + 0.5) * bayDepth;
-      // Dark recessed coffer box + bright molded coffer rim + raised central boss.
-      add(new THREE.BoxGeometry(1.16, 0.18, bayDepth * 0.72)
-        .rotateZ(tang).translate(sx, sy, cz), archDeep);
-      add(new THREE.BoxGeometry(0.84, 0.24, bayDepth * 0.48)
-        .rotateZ(tang).translate(sx - ca * 0.03, sy - sa * 0.03, cz), archCarve);
-      add(new THREE.OctahedronGeometry(0.24).scale(1, 0.55, 1)
-        .rotateZ(tang).translate(sx - ca * 0.08, sy - sa * 0.08, cz), archBright);
+  for (let i = 0; i < 19; i++) {
+    const angle = (i + 0.5) * Math.PI / 19;
+    for (let j = 0; j < 5; j++) {
+      const z = (j - 2) * (depth - 6) / 5;
+      const coffer = (w: number, d: number, r: number, tint: number) =>
+        add(new THREE.BoxGeometry(1.6, w, d).translate(r, 0, z).rotateZ(angle).translate(0, base, 0), tint);
+      coffer(6.8, 12, radius - 0.25, recess);
+      coffer(4.8, 9, radius - 0.65, shade);
     }
   }
 
-  // Stepped molded archivolt, radial voussoirs, spandrel Victory reliefs & eagle keystone.
-  for (const dir of [1, -1]) {
-    const fz = dir * front;
-    const mkRing = (inner: number, outer: number, segs: number, aStart = 0, aLen = Math.PI) => {
-      const g = new THREE.RingGeometry(inner, outer, segs, 1, aStart, aLen);
-      if (dir < 0) g.rotateY(Math.PI);
-      return g;
-    };
-    // Crisp dark inner shadow groove + outer shadow surround.
-    add(mkRing(radius, radius + 1.38, 36).translate(0, spring, fz + dir * 0.07), archDeep);
-    for (let i = 0; i < 19; i++) {
-      const a = i * Math.PI / 19;
-      add(mkRing(radius + 0.14, radius + 1.24, 3, a, Math.PI / 19 - 0.014)
-        .translate(0, spring, fz + dir * 0.14), i % 2 ? archBright : archStone);
-    }
-    add(new THREE.TorusGeometry(radius + 0.12, 0.12, 5, 36, Math.PI).translate(0, spring, fz + dir * 0.15), archBright);
-    add(new THREE.TorusGeometry(radius + 1.34, 0.16, 5, 36, Math.PI).translate(0, spring, fz + dir * 0.18), archBright);
-
-    // Carved triangular spandrel Victory reliefs tucked into the corners above the arch curve.
-    for (const s of [-1, 1]) {
-      const sx = s * (radius - 0.35), sy = spring + radius - 0.38;
-      add(new THREE.BoxGeometry(2.05, 0.42, 0.32).rotateZ(-s * 0.52)
-        .translate(sx, sy + 0.45, fz + dir * 0.2), archBright);
-      add(new THREE.BoxGeometry(1.45, 0.34, 0.26).rotateZ(-s * 0.28)
-        .translate(sx + s * 0.45, sy + 0.92, fz + dir * 0.22), archStone);
-      add(new THREE.OctahedronGeometry(0.42).scale(1.1, 0.75, 0.55)
-        .translate(sx - s * 0.32, sy + 0.72, fz + dir * 0.24), archBright);
-    }
-
-    // Prominent sculptural keystone console + spread-winged American Eagle at the crown.
-    box(0, spring + radius - 0.25, fz + dir * 0.42, 1.48, 1.58, 0.94, archStone);
-    box(0, spring + radius - 0.1, fz + dir * 0.86, 1.12, 1.28, 0.22, archShadow);
-    for (const k of [-0.32, 0, 0.32]) {
-      box(k, spring + radius + 0.02, fz + dir * 0.93, 0.17, 1.1, 0.18, archBright);
-    }
-    if (dir > 0) {
-      const ey = spring + radius + 1.48;
-      // Subtle recessed backing pocket framed cleanly below the architrave.
-      box(0, ey - 0.3, fz + 0.14, 3.4, 0.62, 0.14, archShadow);
-      // Eagle body, sculpted shield breast & crest head perched cleanly atop the keystone.
-      add(new THREE.SphereGeometry(0.42, 10, 8).scale(0.86, 1.15, 0.72).translate(0, ey - 0.02, fz + 0.92), archBright);
-      add(new THREE.SphereGeometry(0.22, 8, 6).translate(0, ey + 0.44, fz + 0.98), archBright);
-      // Swept, tapered layered feather wings arching cleanly below the architrave.
-      for (const s of [-1, 1]) {
-        for (const [ox, oy, w, h, rot, col] of [
-          [0.68, 0.14, 0.98, 0.38, 0.2, archBright],
-          [1.36, 0.22, 0.92, 0.28, 0.06, archBright],
-          [1.88, 0.16, 0.56, 0.18, -0.14, archStone],
-          [0.88, -0.12, 1.04, 0.22, 0.04, archStone],
-        ] as const) {
-          add(new THREE.BoxGeometry(w, h, 0.32).rotateZ(s * rot)
-            .translate(s * ox, ey + oy, fz + 0.78), col);
-        }
-      }
-    }
-  }
-
-  // Entablature: architrave, carved medallion frieze, modillion cornice, attic & stepped parapet.
-  const band = (y: number, h: number, lip: number, color: number) =>
-    box(0, y, 0, width + lip, h, depth + lip, color);
-
-  // Architrave & dark shadow reveal.
-  band(archTop, 0.24, 0.22, archShadow);
-  band(archTop + 0.24, 0.34, 0.48, archBright);
-
-  // Carved medallion & wreath frieze running the full width (both faces).
-  const friezeY = archTop + 0.58;
-  band(friezeY, 0.98, 0.18, archCarve);
-  for (const dir of [1, -1]) {
-    const fz = dir * (front + 0.1);
-    for (let i = -6; i <= 6; i++) {
-      const mx = i * 1.48;
-      rosette(mx, friezeY + 0.49, fz, 0.34, dir, 8);
-      if (i < 6) box(mx + 0.74, friezeY + 0.12, fz + dir * 0.12, 0.14, 0.74, 0.18, archStone);
-    }
-  }
-
-  // Deep shadow soffit + bold row of carved modillion brackets / dentils under the main cornice.
-  const dentilY = friezeY + 0.98;
-  band(dentilY, 0.56, 0.34, archDeep);
-  for (const dir of [1, -1]) {
-    for (let i = -14; i <= 14; i++) {
-      box(i * 0.69, dentilY + 0.04, dir * (front + 0.36), 0.38, 0.52, 0.58, archBright);
-    }
+  // Entablature, dentils, projecting cornice and the three attic panels.
+  block(0, 0, 2 * half, 94, depth);
+  for (const [top, h, lip] of [[0, 5, 5], [5, 4, 2], [35, 5, 3], [40, 4, 6], [44, 6, 12],
+    [50, 4, 8], [54, 8, 1], [62, 3, 2], [81, 6, 2], [87, 4, 1]]) {
+    block(0, top, 2 * (half + lip), h, depth + 2 * lip);
   }
   for (const side of [-1, 1]) {
-    for (let i = -4; i <= 4; i++) {
-      box(side * (width / 2 + 0.36), dentilY + 0.04, i * 0.84, 0.58, 0.52, 0.38, archBright);
+    block(0, 9, 138, 26, 4, side * front);
+    for (let x = -115; x < 115; x += 5) block(x + 1.7, 54, 3.4, 8, 9, side * front);
+    for (let z = -front + 3; z < front; z += 5) block(side * (half + 2), 54, 5.5, 8, 3.4, z);
+  }
+  // Project the eagles above the keystones on both faces.
+  const eagle = new THREE.Shape();
+  eagle.moveTo(-22, 0);
+  for (const [x, y] of [[-6, -4], [0, 0], [6, -4], [22, 0], [17, -10],
+    [5, -18], [0, -21], [-5, -18], [-17, -10]]) eagle.lineTo(x, y);
+  const carving = new THREE.ExtrudeGeometry(eagle, { depth: 3, bevelThickness: 0.65, bevelSize: 0.6, bevelSegments: 1 });
+  add(carving.translate(0, height - 59, front + 0.1));
+  add(carving.clone().rotateY(Math.PI));
+  const mesh = facade.stonework(material);
+  const { position, normal, uv } = mesh.geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+    const north = z < 0;
+    if (north && Math.abs(z + front + 2) < 0.01 && y >= height - 35 && Math.abs(x) <= 69) {
+      uv.setXY(i, 0.5 - x * northTablet.scale / width, (y - northTablet.offset) / height);
+    } else if (Math.abs(z) >= front - 0.1 && Math.abs(z) <= front + 12.1 && normal.getZ(i) * Math.sign(z) > 0.01) {
+      uv.setXY(i, 0.5 + (north ? -x : x) / width, y / height);
+    } else {
+      // Reuse the plain ashlar courses of a pier for the returns and vault.
+      uv.setXY(i, (width / 2 - 84 + z * 0.33) / width, (18 + y * 0.3) / height);
     }
   }
-
-  // Grand overhanging main cornice (catches bright top sunlight + casts bold horizontal shadow).
-  const corniceY = dentilY + 0.56;
-  band(corniceY, 0.18, 1.32, archShadow);
-  band(corniceY + 0.18, 0.54, 2.05, archBright);
-  band(corniceY + 0.72, 0.16, 1.38, archStone);
-  band(corniceY + 0.88, 0.24, 0.92, archMarble);
-
-  // Monumental Attic story (3 deeply framed bays with inscribed center tablet & outer swags).
-  const atticY = corniceY + 1.12;
-  const atticH = 3.25;
-  band(atticY, atticH, 0.08, archMarble);
-  band(atticY, 0.22, 0.52, archBright);
-  for (const dir of [1, -1]) {
-    const fz = dir * (front + 0.06);
-    // Dividing attic pilasters.
-    for (const px of [-width / 2 + 0.52, -4.75, 4.75, width / 2 - 0.52]) {
-      box(px, atticY + 0.22, fz + dir * 0.18, 0.82, atticH - 0.34, 0.42, archBright);
-      box(px, atticY + 0.44, fz + dir * 0.38, 0.12, atticH - 0.78, 0.08, archShadow);
-    }
-    // Framed panels: central inscribed Washington tablet + outer garlanded swag panels.
-    for (const x of [-7.35, 0, 7.35]) {
-      const w = x ? 4.25 : 8.55;
-      box(x, atticY + 0.38, fz + dir * 0.08, w, 2.52, 0.16, archDeep);
-      box(x, atticY + 0.54, fz + dir * 0.14, w - 0.36, 2.2, 0.16, archBright);
-      box(x, atticY + 0.72, fz + dir * 0.2, w - 0.74, 1.84, 0.12, archStone);
-      if (x) {
-        // Deeply sculpted catenary laurel swag with center rosette knot & hanging tails.
-        for (let i = -5; i <= 5; i++) {
-          const droop = 0.044 * i * i;
-          add(new THREE.OctahedronGeometry(0.28).scale(1.12, 0.82, 0.78)
-            .translate(x + i * 0.29, atticY + 1.24 + droop, fz + dir * 0.34), archBright);
-        }
-        rosette(x, atticY + 1.26, fz + dir * 0.24, 0.32, dir, 8);
-        for (const s of [-1, 1]) {
-          box(x + s * 1.48, atticY + 1.05, fz + dir * 0.29, 0.2, 1.05, 0.16, archMarble);
-        }
-      } else {
-        // Horizontal carved inscription grooves + lower frieze of 7 classical rosettes.
-        for (const row of [2.14, 1.78, 1.44]) {
-          box(0, atticY + row, fz + dir * 0.28, w - 1.65, 0.09, 0.08, archShadow);
-        }
-        for (let i = -3; i <= 3; i++) {
-          rosette(i * 1.08, atticY + 1.04, fz + dir * 0.2, 0.28, dir, 8);
-        }
-      }
-    }
-  }
-
-  // Upper attic cornice & stepped classical parapet crown (sharp silhouette against the sky).
-  const crownY = atticY + atticH;
-  band(crownY, 0.24, 0.52, archDeep);
-  band(crownY + 0.24, 0.54, 1.56, archBright);
-  band(crownY + 0.78, 0.18, 1.08, archStone);
-  const parapetY = crownY + 0.96;
-  for (const sign of [-1, 1]) {
-    box(0, parapetY, sign * front, width + 0.72, 0.62, 0.68, archMarble);
-    box(0, parapetY + 0.62, sign * front, width + 0.92, 0.2, 0.82, archBright);
-    box(sign * width / 2, parapetY, 0, 0.68, 0.62, depth - 0.68, archMarble);
-    box(sign * width / 2, parapetY + 0.62, 0, 0.82, 0.2, depth - 0.68, archBright);
-  }
-  // Raised corner acroteria / parapet blocks to anchor the skyline silhouette.
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      box(sx * (width / 2 - 0.35), parapetY, sz * (front - 0.1), 1.45, 0.96, 1.25, archBright);
-    }
-  }
-  group.add(facade.stonework(material));
+  group.add(mesh);
   return group;
 }
 

@@ -886,6 +886,7 @@ export class WorldScene extends Phaser.Scene {
   private updateOcclusion() {
     const px = this.player.x * S, py = this.player.y * S;
     const headY = py - this.player.height;
+    this.map.updateArchOcclusion(px, py, headY);
     for (const s of this.map.buildingSprites) {
       const behind = py < s.depth && px > s.rect.x - 6 && px < s.rect.right + 6 && headY < s.rect.bottom && py > s.rect.y;
       const target = behind ? 0.28 : 1;

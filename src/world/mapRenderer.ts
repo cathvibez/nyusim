@@ -4,6 +4,7 @@
 import { classicCourt, classicShop } from './classicStreet';
 import { shopRow, marquee } from './village';
 import { paving, handball } from './paving';
+import { placeArch } from './classicArch';
 import { placeFountain } from './classicFountain';
 import Phaser from 'phaser';
 import { S, HEIGHT_K, COLORS } from '../config';
@@ -191,6 +192,7 @@ export class MapRenderer {
   treeSprites: TreeSprite[] = [];
   benchSpots: BenchSpot[] = [];
   private groundReady = false;
+  private arch?: ReturnType<typeof placeArch>;
   /** The painted ground, one image per tile; a WebGL reset repaints them in place. */
   readonly groundImages: Phaser.GameObjects.Image[] = [];
   readonly props: Phaser.GameObjects.Image[] = [];
@@ -233,7 +235,10 @@ export class MapRenderer {
     if (this.groundReady) return;
     const renderer = this.scene.game.renderer;
     if ('contextLost' in renderer && renderer.contextLost) return;
-    if (!this.groundImages.length) placeFountain(this.scene);
+    if (!this.arch) {
+      this.arch = placeArch(this.scene);
+      placeFountain(this.scene);
+    }
     this.groundReady = true;
     this.stopPainting?.();
     this.bakeGround();
@@ -501,7 +506,7 @@ export class MapRenderer {
   // ---------------------------------------------------------------- buildings
   private drawBuildings() {
     for (const b of buildings) {
-      if (b.kind === 'arch') { this.placeArch(b); continue; }
+      if (b.kind === 'arch') continue;
       const g = this.scene.add.graphics();
       const base = buildingColor(b);
       const fullHeight = lift(b.id === marquee ? 5 : visualHeight(b.h));
@@ -663,15 +668,15 @@ export class MapRenderer {
   }
 
   // ---------------------------------------------------------------- pixel-art props
-  /** The arch sprite comes in two layers: piers (depth-sorted) and the canopy (always over walkers). */
-  private placeArch(b: Building) {
-    const { minX, maxX, maxY } = b.b;
-    const w = (maxX - minX) * S;
-    const cx = ((minX + maxX) / 2) * S, front = maxY * S;
-    const k = w / this.scene.textures.get('landmark_arch_lower_piers').getSourceImage().width;
-    const piers = this.scene.add.image(cx, front, 'landmark_arch_lower_piers').setOrigin(0.5, 1).setScale(k).setDepth(front);
-    this.scene.add.image(cx, piers.y - piers.displayHeight + 1, 'landmark_arch_upper_canopy').setOrigin(0.5, 1).setScale(k).setDepth(1e6);
-    this.scene.add.ellipse(cx + 20, front - 4, w * 1.05, 26, 0x000000, 0.12).setDepth(-50000);
+  /** Fade when the student's head actually crosses the recessed vault. */
+  updateArchOcclusion(px: number, py: number, headY: number) {
+    if (!this.arch) return;
+    const { image, radius, clearance } = this.arch;
+    const dx = Math.abs(px - image.x) + 8;
+    const opening = dx < radius ? clearance + Math.sqrt(radius ** 2 - dx ** 2) : 0;
+    const behind = dx < image.displayWidth / 2 && py < image.y
+      && py > image.y - image.displayHeight && headY < image.y - opening;
+    image.alpha += ((behind ? 0.32 : 1) - image.alpha) * 0.2;
   }
 
   private placeTrees() {
