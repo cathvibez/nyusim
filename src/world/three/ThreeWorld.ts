@@ -18,10 +18,11 @@ import { arch, findBuilding, fountainBasin } from '../mapData';
 import { addLandmarks } from './landmarks';
 import { Overlay } from './overlay';
 import { addPlantings } from './plantings';
+import { addParkSky } from './parkSky';
 import { addTrees } from './trees';
 
 const goddard = findBuilding('Paulette Goddard Hall');
-const PITCH = THREE.MathUtils.degToRad(23);
+const PITCH = THREE.MathUtils.degToRad(26.5);
 const SETUP_SLICE_MS = 14;
 
 /** Game (x,y) meters map to Three (x,0,z). The north-facing camera translates
@@ -37,7 +38,10 @@ export class ThreeWorld implements ParkRenderer {
   private camera = new THREE.PerspectiveCamera(42, 1, 0.5, 315);
   private fog = new THREE.Fog(0xc4e2f7, 80, 200);
   private lighting = new DayNightController(this.scene);
+  private sky = addParkSky(this.scene);
+  private coolSky = new THREE.Color(0xb9dcff);
   private bounce = new THREE.DirectionalLight(0xffe6c8);
+  private archLight = new THREE.PointLight(0xffce8c, 0, 36);
   private poolLight = new THREE.PointLight(0x67e8f5, 0, 21);
   private lightMinute = -1;
   private night = 0;
@@ -73,12 +77,10 @@ export class ThreeWorld implements ParkRenderer {
     shadow.normalBias = 0.07;
     shadow.radius = 2.3;
     if (world.scale.width < 1024) shadow.mapSize.set(1024, 1024);
-    const light = new THREE.PointLight(0xffc781, 0, 26);
-    light.position.set((arch.b.minX + arch.b.maxX) / 2, 6, arch.b.maxY + 4);
-    this.lighting.registerArchLight(light);
-    this.bounce.position.set(0.52, 0.07, 1);
+    this.archLight.position.set((arch.b.minX + arch.b.maxX) / 2 - 1.5, 8, arch.b.maxY + 8);
+    this.bounce.position.set(-0.42, 0.16, 1);
     this.poolLight.position.set(fountainBasin.x, 5, fountainBasin.z);
-    this.scene.add(light, this.bounce, this.poolLight);
+    this.scene.add(this.archLight, this.bounce, this.poolLight);
     this.camera.rotation.x = -PITCH;
     this.entrance = addSubwayEntrance(this.scene, world.npcs.find(n => n.def.prop === 'subway')!.home);
     this.actors = new Actors(this.scene, world);
@@ -190,8 +192,8 @@ export class ThreeWorld implements ParkRenderer {
     // Frame the Arch and both towers below the controls on narrow screens.
     // setViewOffset also refreshes the projection after the FOV change.
     const portrait = width < height;
-    this.camera.fov = portrait ? 47 : 42;
-    this.camera.setViewOffset(width, height, 0, -height * (portrait ? 0.235 : 0.26), width, height);
+    this.camera.fov = portrait ? 48 : 44.5;
+    this.camera.setViewOffset(width, height, 0, -height * (portrait ? 0.235 : 0.272), width, height);
   }
 
   /** Move the shadow frustum only by whole shadow-map texels across the light's view.
@@ -225,23 +227,28 @@ export class ThreeWorld implements ParkRenderer {
       // from the plaza keeps the stone faces and brickwork legible in shade.
       const sun = sunLight.position;
       sun.z = -23;
-      sun.y *= 0.82;
+      sun.y *= 0.82 + 0.28 * day;
       sun.setLength(92);
+      // Bound the direct light falling on horizontal surfaces. At noon
+      // the overhead sun otherwise washes out the paving joints and spray.
+      sunLight.intensity = Math.min(sunLight.intensity * (1.65 + 0.47 * day), 1.7 * 92 / sun.y);
       sunLight.target.position.set(x, 0, z - 18);
       this.snapToShadowTexels(sunLight.target.position, sun, sunLight.shadow);
       sun.add(sunLight.target.position);
-      sunLight.intensity *= 1.65;
-      sunLight.color.g *= 1 - 0.09 * day;
-      sunLight.color.b *= 1 - 0.23 * day;
-      hemiLight.intensity *= 3.25 - day * 1.83;
-      this.bounce.color.setHex(0xffe6c8).lerp(sunLight.color, this.night);
-      this.bounce.intensity = 0.42 + 0.65 * day;
+      sunLight.color.g *= 1 - 0.04 * day;
+      sunLight.color.b *= 1 - 0.11 * day;
+      hemiLight.color.lerp(this.coolSky, day * 0.68);
+      hemiLight.intensity *= 3.25 - day * 1.44;
+      this.bounce.color.setHex(0xffefd8).lerp(sunLight.color, this.night);
+      this.bounce.intensity = 0.42 + 1.05 * day;
+      this.archLight.intensity = 245 * this.night ** 2;
       this.poolLight.intensity = 75 * this.night;
       stars.position.set(x, 0, z);
       // Warm the distant haze a little, but leave the sky the time-of-day blue
       // that setTimeOfDay painted. Lerping the sky toward the sun turned it beige.
-      this.fog.color.lerp(sunLight.color, 0.2 * day);
-      this.element.style.setProperty('--sunlight', String(day));
+      this.fog.color.lerp(sunLight.color, 0.1 * day);
+      this.sky(this.scene.background as THREE.Color, this.fog.color, sunLight.color, this.night);
+      this.element.style.setProperty('--sunlight', String(day * 0.7));
       this.element.style.setProperty('--sun-x', (50 + (sun.x - x) * 0.35) + '%');
       this.lamps(this.night);
       this.entrance.illuminate(this.night);
@@ -268,7 +275,7 @@ export class ThreeWorld implements ParkRenderer {
     // The classic camera is alpha-zero. Advance its existing follow smoothing
     // here so the camera can be switched back mid-walk without a jump.
     if (!preparing) cam.preRender();
-    const distance = (this.width < this.height ? 58 : 43) * w.defaultZoom() / cam.zoom;
+    const distance = (this.width < this.height ? 58 : 44.5) * w.defaultZoom() / cam.zoom;
     const followX = THREE.MathUtils.clamp(cam.midPoint.x / S, x - 3, x + 3);
     const followZ = THREE.MathUtils.clamp((cam.midPoint.y + 20) / S, z - 3, z + 3);
     // Looking at a façade is opt-in. Movement always returns to the fixed
@@ -314,7 +321,7 @@ export class ThreeWorld implements ParkRenderer {
     this.landmarks(w.time.now / 1000, x, z);
     if (this.atWindow) this.trees(fountainBasin.x, fountainBasin.z, 'window');
     else if (looking && site) this.trees(site.door[0], site.door[1], true);
-    else this.trees(x, z);
+    else this.trees(x, z, false, w.saveData.settings.reduceFlashing ? 0 : w.time.now / 1000);
     this.actors.update(this.lighting.sunLight, this.night);
     this.renderer.render(this.scene, this.camera);
     if (!preparing) this.overlay.draw(direction, looking || this.atWindow);

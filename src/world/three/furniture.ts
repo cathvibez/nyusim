@@ -6,14 +6,14 @@ import type { BenchSpot } from '../mapRenderer';
 /** Copy the green slats and ironwork from the game's bench sprites. The map
  * has already filtered out spots that aren't usable, including the chess ring. */
 export function addBenches(scene: THREE.Scene, seats: BenchSpot[]) {
-  const pieces = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshLambertMaterial(), seats.length * 12);
+  const pieces = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshLambertMaterial(), seats.length * 20);
   const shape = new THREE.Object3D(), color = new THREE.Color();
   pieces.count = 0;
   const iron = 0x322f3e;
   for (const { x, y: z, facing } of seats) {
     const angle = facing === 'south' ? 0 : facing === 'east' ? Math.PI / 2 : -Math.PI / 2;
-    shape.rotation.y = angle;
-    function box(dx: number, y: number, dz: number, w: number, h: number, depth: number, tint: number) {
+    function box(dx: number, y: number, dz: number, w: number, h: number, depth: number, tint: number, tilt = 0) {
+      shape.rotation.set(tilt, angle, 0, 'YXZ');
       shape.position.set(x + dx * Math.cos(angle) + dz * Math.sin(angle), y, z + dz * Math.cos(angle) - dx * Math.sin(angle));
       shape.scale.set(w, h, depth);
       shape.updateMatrix();
@@ -21,13 +21,20 @@ export function addBenches(scene: THREE.Scene, seats: BenchSpot[]) {
       pieces.setColorAt(pieces.count++, color.setHex(tint));
     }
     for (const side of [-1, 1]) {
-      box(1.22 * side, 0.84, -0.45, 0.14, 1.68, 0.14, iron);
-      box(1.22 * side, 0.55, 0.35, 0.14, 1.1, 0.15, iron);
-      box(1.22 * side, 1.1, -0.05, 0.17, 0.14, 1.05, iron);
+      const u = side * 1.22;
+      // Splayed cast-iron legs, foot plates and a turned-down arm rest.
+      box(u, 0.83, -0.5, 0.14, 1.68, 0.14, iron, -0.09);
+      box(u, 0.58, 0.37, 0.14, 1.16, 0.14, iron, -0.12);
+      box(u, 0.06, 0.43, 0.22, 0.12, 0.26, iron);
+      box(u, 1.22, -0.06, 0.16, 0.12, 0.96, iron);
+      box(u, 1.14, 0.43, 0.16, 0.12, 0.23, iron, 0.84);
+      box(u, 0.6, 0, 0.15, 0.16, 1.05, iron);
+      box(u, 1.56, -0.4, 0.085, 0.085, 0.05, 0xd1ad79);
     }
     for (let i = 0; i < 3; i++) {
-      box(0, 0.71, i * 0.35 - 0.34, 2.92, 0.14, 0.31, 0x4b8c64);
-      box(0, 0.99 + i * 0.3, -0.33, 2.92, 0.24, 0.14, i === 2 ? 0x4b8c64 : 0x376e4e);
+      box(0, 0.71, i * 0.35 - 0.34, 2.96, 0.14, 0.31, i === 2 ? 0x539774 : 0x437f5a);
+      box(0, 0.98 + i * 0.3, -0.38 - i * 0.05, 2.96, 0.236, 0.13,
+        [0x2d654b, 0x387a58, 0x4e9465][i], -0.16);
     }
   }
   pieces.castShadow = pieces.receiveShadow = true;

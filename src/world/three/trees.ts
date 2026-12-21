@@ -215,6 +215,16 @@ export function addTrees(scene: THREE.Scene, npcHomes: readonly Pt[], camera: TH
     return { wood, crowns };
   }
   const near = batch(false), far = batch(true);
+  // A single instanced draw for windblown leaves. Each tree has a fixed
+  // phase so crossing the edge of the camera never restarts its animation.
+  const fallen = new THREE.InstancedMesh(
+    new THREE.OctahedronGeometry(1).scale(0.21, 0.045, 0.115),
+    new THREE.MeshLambertMaterial(), sites.length,
+  );
+  fallen.frustumCulled = false;
+  const spin = new THREE.Euler();
+  const amber = new THREE.Color(0xffad44), honey = new THREE.Color(0xffd273);
+  scene.add(fallen);
   const grove = sites.map(([x, z]) => {
     const kind = hash(`kind:${z}:${x}`), seed = hash(`${x},${z}`);
     const maple = seed > 0.5 ? 0xffa655 : 0xf68949;
@@ -225,14 +235,14 @@ export function addTrees(scene: THREE.Scene, npcHomes: readonly Pt[], camera: TH
     // Face either side of the fork toward the camera with a little rotation.
     const yaw = (seed - 0.5) * 1.15;
     return {
-      x, z, color, yaw, nearby, height: 8 + (seed * 7 % 1) * 3, radius: (kind < 0.58 ? 2.8 : kind < 0.76 ? 3.4 : 2.95) + seed * 0.68,
+      x, z, color, yaw, nearby, seed, height: 8 + (seed * 7 % 1) * 3, radius: (kind < 0.58 ? 2.8 : kind < 0.76 ? 3.4 : 2.95) + seed * 0.68,
       range: 65 + seed * 12, distant: false,
     };
   });
 
   const frustum = new THREE.Frustum(), bounds = new THREE.Sphere(new THREE.Vector3(), 19);
   const matrix = new THREE.Matrix4(), size = new THREE.Vector3();
-  return (playerX: number, playerZ: number, exterior: boolean | 'window' = false) => {
+  return (playerX: number, playerZ: number, exterior: boolean | 'window' = false, seconds = 0) => {
     const eye = camera.position;
     const viewX = Math.sin(camera.rotation.y), viewZ = Math.cos(camera.rotation.y);
     const dx = eye.x - playerX, dz = eye.z - playerZ;
@@ -240,7 +250,7 @@ export function addTrees(scene: THREE.Scene, npcHomes: readonly Pt[], camera: TH
     const slope = eye.y / Math.max(1, eye.z - playerZ);
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    near.wood.count = far.wood.count = 0;
+    near.wood.count = far.wood.count = fallen.count = 0;
     for (const tree of grove) {
       const { x, z, height, radius, yaw, nearby } = tree;
       bounds.center.set(x, 5, z);
@@ -273,7 +283,22 @@ export function addTrees(scene: THREE.Scene, npcHomes: readonly Pt[], camera: TH
       matrix.makeRotationY(yaw + (exterior ? camera.rotation.y : 0)).scale(size).setPosition(x, 0, z);
       wood.setMatrixAt(index, matrix);
       crowns.setMatrixAt(index, matrix);
+      if (!seconds || tree.distant || scale < 0.52) continue;
+      const { seed } = tree;
+      const t = (seconds + seed * 71) % (13 + seed * 12);
+      if (t > 6) continue;
+      const flutter = t * 3.8 + seed * 14;
+      const y = height * scale * 0.76 * (1 - t / 6) + 0.1 * Math.sin(flutter);
+      const east = (seed - 0.5) * 4 + t * 0.53 + Math.cos(flutter) * 0.47;
+      const south = 0.7 + t * 0.28 + Math.sin(t * 1.8) * 0.64;
+      const shrink = 1 - THREE.MathUtils.smoothstep(t, 5.45, 6);
+      spin.set(0.44 + Math.cos(flutter), t * 2.6, Math.sin(flutter) * 0.77);
+      matrix.makeRotationFromEuler(spin).scale(size.setScalar(shrink)).setPosition(x + east, y + 0.16, z + south);
+      fallen.setMatrixAt(fallen.count, matrix);
+      fallen.setColorAt(fallen.count++, seed > 0.5 ? amber : honey);
     }
+    fallen.visible = fallen.count > 0;
+    if (fallen.visible) fallen.instanceMatrix.needsUpdate = fallen.instanceColor!.needsUpdate = true;
     for (const { wood, crowns } of [near, far]) {
       crowns.count = wood.count;
       if (!wood.count) continue;

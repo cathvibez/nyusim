@@ -1,11 +1,12 @@
 // Bake the ground in meters. Perspective filtering handles the distant
 // streets without needing a mesh or a draw call for every strip of paint.
+import { parkPavers } from '../parkPavers';
 import { cage, paintCourt } from '../village';
 import { addCage } from './street';
 import { paving, handball } from '../paving';
 import type { Pt } from '../geometry';
 import * as THREE from 'three';
-import { MAP_W, MAP_H, areas, roads, paths, lamps, trees, chessTables, buildings, archPiers, fountainBasin } from '../mapData';
+import { MAP_W, MAP_H, areas, roads, paths, lamps, trees, chessTables, buildings, arch, archPiers, fountainBasin, park } from '../mapData';
 import { boundsOf, type Bounds, type Poly } from '../geometry';
 import { hash } from '../mapRenderer';
 
@@ -13,8 +14,11 @@ import { hash } from '../mapRenderer';
 // small high-resolution inset instead of increasing resolution citywide.
 export async function addGround(scene: THREE.Scene, stairs: Bounds, checkpoint: () => Promise<void>) {
   addCage(scene);
-  await addSurface(scene, checkpoint, MAP_W / 2, MAP_H / 2, MAP_W, MAP_H, 3072, { stairs });
-  await addSurface(scene, checkpoint, fountainBasin.x, fountainBasin.z, 80, 80, 1536, { inset: true });
+  const stone = parkPavers();
+  await addSurface(scene, checkpoint, stone, MAP_W / 2, MAP_H / 2, MAP_W, MAP_H, 3072, { stairs });
+  // Cover the full promenade, including the paving under the Arch.
+  const north = arch.b.minY - 5, south = fountainBasin.z + 40;
+  await addSurface(scene, checkpoint, stone, fountainBasin.x, (north + south) / 2, 88, south - north, 1536, { inset: true });
 }
 
 // Cut the stairwell out of the pavement in UV space. The existing baked street
@@ -28,7 +32,7 @@ function streetGeometry(stairs: Bounds) {
 }
 
 async function addSurface(scene: THREE.Scene, checkpoint: () => Promise<void>,
-  cx: number, cz: number, width: number, height: number, resolution: number,
+  stone: HTMLCanvasElement, cx: number, cz: number, width: number, height: number, resolution: number,
   { inset = false, stairs }: { inset?: boolean; stairs?: Bounds }) {
   await checkpoint();
   const canvas = document.createElement('canvas');
@@ -93,31 +97,11 @@ async function addSurface(scene: THREE.Scene, checkpoint: () => Promise<void>,
   }
   g.setLineDash([]);
 
-  // Sandstone with offset joints, chipped edges and a fine grain.
-  const tile = document.createElement('canvas');
-  tile.width = tile.height = 384;
-  const t = tile.getContext('2d')!;
-  t.fillStyle = '#908678';
-  t.fillRect(0, 0, 384, 384);
-  const tones = ['#d4c9b8', '#d8cebe', '#cdc3b8', '#e0d2bc', '#d4c6b6', '#c9b9aa'];
-  for (let y = 0; y < 384; y += 32) {
-    for (let x = (y % 64 ? -24 : 0); x < 384; x += 48) {
-      t.fillStyle = '#f5ead5';
-      t.fillRect(x + 1, y + 1, 47, 31);
-      t.fillStyle = tones[Math.floor(rand() * tones.length)];
-      t.fillRect(x + 2, y + 2, 46, 30);
-      t.fillStyle = '#80695055';
-      t.fillRect(x + 2, y + 31, 46, 1);
-    }
-  }
-  for (let i = 0; i < 24000; i++) {
-    t.fillStyle = i % 3 ? '#75605518' : '#fff6eb3d';
-    t.fillRect(rand() * 384, rand() * 384, rand() * 4, 1 + rand());
-  }
-  const pattern = g.createPattern(tile, 'repeat')!;
-  pattern.setTransform(new DOMMatrix().scale(1 / 28));
+  const pattern = g.createPattern(stone, 'repeat')!;
+  pattern.setTransform(new DOMMatrix().scale(1 / 13, 1 / 12));
+  const tones = ['#e8d9c2', '#d9c8b3', '#dfcdb9', '#ecdec5', '#d7c7b6', '#e7d5c2'];
   const colors: Record<string, string> = {
-    park: '#efdfc5', grass: '#93a551', shrub: '#6ca35a', flowerbed: '#82b761',
+    park: '#efdfc5', grass: '#9ab85d', shrub: '#6ca35a', flowerbed: '#82b761',
     playground: '#e5ab80', dogrun: '#d6b489', pitch: '#80ae91', sand: '#edcd8e',
   };
   for (const a of areas) {
@@ -128,8 +112,9 @@ async function addSurface(scene: THREE.Scene, checkpoint: () => Promise<void>,
     g.save();
     trace(a.poly);
     g.closePath();
-    stroke('#fff1d5', 0.86);
-    stroke(a.kind === 'grass' ? '#78a557' : '#c9b99f', 0.46);
+    stroke('#80635159', 1.06);
+    stroke('#fff0ca', 0.84);
+    stroke('#c2ae92', 0.54);
     g.fillStyle = colors[a.kind] ?? colors.grass;
     g.fill();
     g.clip();
@@ -141,8 +126,31 @@ async function addSurface(scene: THREE.Scene, checkpoint: () => Promise<void>,
     if (a.kind === 'park') {
       g.fillStyle = pattern;
       g.fillRect(minX, minY, maxX - minX, maxY - minY);
+      if (a !== park) { g.restore(); continue; }
       g.save();
       const { x, z, rx, rz } = fountainBasin;
+      // Sandstone runners lead up the Fifth Avenue axis and meet the ring.
+      const axis = (arch.b.maxX + arch.b.minX) / 2, north = arch.b.minY - 2;
+      for (const sign of [-1, 1]) {
+        const left = axis + sign * 10.5 - 0.54;
+        g.fillStyle = '#876e60';
+        g.fillRect(left, north, 1.08, z - north - rz);
+        for (let j = 0; j < z - north - rz; j += 1.42) {
+          g.fillStyle = '#fff0cf';
+          g.fillRect(left + 0.09, north + j, 0.9, 1.35);
+          g.fillStyle = tones[Math.floor(rand() * tones.length)];
+          g.fillRect(left + 0.17, north + j + 0.09, 0.82, 1.26);
+        }
+      }
+      for (let i = 0; i < 12; i++) for (let j = 0; j < 9; j++) {
+        const left = axis - 10 + i * 5 / 3, top = north + j * 1.28;
+        g.fillStyle = '#ac907d';
+        g.fillRect(left, top, 5 / 3, 1.28);
+        g.fillStyle = '#fff2d6';
+        g.fillRect(left, top, 1.6, 1.21);
+        g.fillStyle = j === 8 ? '#cbb395' : tones[Math.floor(rand() * tones.length)];
+        g.fillRect(left + 0.07, top + 0.1, 1.53, 1.11);
+      }
       g.translate(x, z);
       g.scale(1, rz / rx);
       // Stagger individual stones in concentric courses around the pool.
@@ -154,10 +162,32 @@ async function addSurface(scene: THREE.Scene, checkpoint: () => Promise<void>,
           g.arc(0, 0, r, start, end);
           g.arc(0, 0, r + 1.12, end, start, true);
           g.closePath();
-          g.fillStyle = row === 12 || row === 2 ? '#bca893' : tones[Math.floor(rand() * tones.length)];
+          g.fillStyle = row === 12 || row === 2 ? '#b8987d' : tones[Math.floor(rand() * tones.length)];
           g.fill();
           stroke('#fbebd3', 0.14);
-          stroke('#8d7c70', 0.056);
+          stroke('#8d7c70', 0.076);
+        }
+      }
+      // Inlaid bronze and limestone border, centered on the eight spouts.
+      for (const row of [2, 12]) {
+        const r = rx + 0.06 + row * 1.12;
+        for (const offset of [-0.59, 0.59]) {
+          g.beginPath();
+          g.arc(0, 0, r + offset, 0, Math.PI * 2);
+          stroke('#95745c', 0.23);
+          stroke('#f8dfac', 0.095);
+        }
+        for (let i = 0; i < 32; i++) {
+          g.save();
+          g.rotate(i * Math.PI / 16);
+          g.translate(r, 0);
+          g.scale(1, i % 4 === 0 ? 1.6 : 1);
+          g.rotate(Math.PI / 4);
+          g.fillStyle = '#916e54';
+          g.fillRect(-0.37, -0.37, 0.74, 0.74);
+          g.fillStyle = '#ffe6ad';
+          g.fillRect(-0.24, -0.24, 0.48, 0.48);
+          g.restore();
         }
       }
       const shade = g.createRadialGradient(0, 0, rx - 0.6, 0, 0, rx + 1.3);
@@ -171,10 +201,19 @@ async function addSurface(scene: THREE.Scene, checkpoint: () => Promise<void>,
       stroke('#52402747', 0.7);
       let seed = hash(a.id);
       const random = () => seed = (seed * 9301 + 0.49297) % 1;
+      // Overlapping patches break up flat stretches of green. Scatter
+      // short blades over them without changing the terrain or walkability.
+      for (let i = 0; i < Math.min(370, (maxX - minX) * (maxY - minY) / 5); i++) {
+        const x = minX + random() * (maxX - minX), z = minY + random() * (maxY - minY);
+        const shade = i % 2 ? '#588f4140' : '#e2db713a';
+        for (let j = 0; j < 6; j++) dot(x + random() * 3, z + random() * 1.6, 0.4 + random(), 0.5, shade);
+      }
       const n = Math.min(5000, (maxX - minX) * (maxY - minY) * 3);
       for (let i = 0; i < n; i++) {
         const x = minX + random() * (maxX - minX), z = minY + random() * (maxY - minY);
-        dot(x, z, 0.13 + random() * 0.3, 0.14, random() > 0.5 ? '#cbe47d' : '#78ad58');
+        g.fillStyle = random() > 0.5 ? '#cbe47d' : '#78a04b';
+        g.fillRect(x, z, 0.18 + random() * 0.38, 0.12);
+        if (i % 4 === 0) g.fillRect(x + 0.1, z - 0.15, 0.14, 0.19);
         if (a.kind === 'flowerbed' || random() < 0.08) {
           dot(x, z, 0.15, 0.15, random() < 0.5 ? '#fff4bc' : '#ffc562');
         }
@@ -210,7 +249,10 @@ async function addSurface(scene: THREE.Scene, checkpoint: () => Promise<void>,
     dot(x, z, 1.15, 0.92, '#41324838');
     for (let i = 0; i < 12; i++) {
       const a = i * 2.4 + x, r = 0.8 + hash(`${z}-${i}`) * 3;
-      dot(x + Math.cos(a) * r, z + Math.sin(a) * r, 0.19, 0.12, i % 3 ? '#dfa044' : '#c06c30');
+      const lx = x + Math.cos(a) * r, lz = z + Math.sin(a) * r;
+      dot(lx + 0.07, lz + 0.1, 0.23, 0.14, '#5735293a');
+      dot(lx, lz, 0.21, 0.12, i % 3 ? '#dfa044' : '#c06c30');
+      dot(lx - 0.08, lz - 0.06, 0.11, 0.06, '#ffdf82');
     }
   }
   for (const [x, z] of chessTables) dot(x, z, 1.27, 0.66, '#45323938');

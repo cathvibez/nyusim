@@ -62,6 +62,9 @@ export class Cutouts {
       map.source = source;
       map.colorSpace = THREE.SRGBColorSpace;
       map.magFilter = THREE.NearestFilter;
+      // Pick a crisp texel within each mip while blending between levels
+      // as a walking character recedes toward the Arch.
+      map.minFilter = THREE.NearestMipmapLinearFilter;
       map.repeat.set((frame.u1 - frame.u0) * (image.flipX ? -1 : 1), frame.v1 - frame.v0);
       map.offset.set(image.flipX ? frame.u1 : frame.u0, 1 - frame.v1);
       map.needsUpdate = true;

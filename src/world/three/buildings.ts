@@ -16,7 +16,6 @@ type Point = [number, number, number];
 
 function buildingGeometry(b: Building, fullHeight: number) {
   const mesh = new Masonry();
-  const { face } = mesh;
   const ring = b.poly;
   const wing = b.id === TWO_FIFTH;
   const height = wing ? WING_HEIGHT : fullHeight;
@@ -96,12 +95,7 @@ function buildingGeometry(b: Building, fullHeight: number) {
   const [edgeX, edgeZ] = closestOnPoly(cx, cz, ring);
   if (!b.isNYU && b.kind !== 'church' && height > 8 && hash(b.id + 'roof') > 0.45 &&
       pointInPoly(cx, cz, ring) && Math.hypot(edgeX - cx, edgeZ - cz) > 1.8) {
-    const point = (n: number, radius: number, h: number): Point =>
-      [cx + Math.cos(n * Math.PI / 5) * radius, height + h, cz + Math.sin(n * Math.PI / 5) * radius];
-    for (let i = 0; i < 10; i++) {
-      face(0x895843, point(i, 1.55, 0), point(i, 1.55, 3), point(i + 1, 1.55, 3), point(i + 1, 1.55, 0));
-      face(0x524450, point(i, 1.8, 3), [cx, height + 4.2, cz], point(i + 1, 1.8, 3));
-    }
+    waterTower(mesh, cx, cz, height, 1.5);
   }
 
   return mesh.geometry();
@@ -130,6 +124,26 @@ function campusSign(b: Building) {
   return sign;
 }
 
+/** Staved cedar tank on an open iron stand. Reuse the building batch so
+ * even the hoops and roof cap can be drawn without extra materials. */
+function waterTower(mesh: Masonry, x: number, z: number, height: number, radius: number) {
+  const point = (n: number, r: number, h: number): Point =>
+    [x + Math.cos(n * Math.PI / 6) * r * radius, height + h * radius, z + Math.sin(n * Math.PI / 6) * r * radius];
+  const wood = [0x875038, 0x985a39, 0xad7448, 0x8b573c];
+  const iron = 0x433d49;
+  for (const sign of [-1, 1]) for (const end of [-1, 1]) {
+    const a = x + radius * sign * 0.62, b = z + radius * end * 0.62;
+    mesh.box(a - 0.1, a + 0.1, height, height + radius, b - 0.1, b + 0.1, iron);
+  }
+  for (let i = 0; i < 12; i++) {
+    const band = (r: number, y: number, h: number, color: number) =>
+      mesh.face(color, point(i, r, y), point(i, r, y + h), point(i + 1, r, y + h), point(i + 1, r, y));
+    band(1, 0.95, 2.05, wood[i % 4]);
+    for (const y of [0.95, 1.45, 2.29, 2.94]) band(1.025, y, 0.078, iron);
+    mesh.face(0x505362, point(i, 1.14, 3), [x, height + 3.76 * radius, z], point(i + 1, 1.14, 3));
+  }
+}
+
 /** Scenery beyond the playable edge. Leave a corridor for Fifth Avenue
  * between the lower Village blocks instead of closing the street with towers. */
 function skyline(scene: THREE.Scene, material: THREE.Material) {
@@ -150,7 +164,10 @@ function skyline(scene: THREE.Scene, material: THREE.Material) {
     if (x + 22 <= 308 || x >= 418) {
       // Keep the first cross street and the mouths of MacDougal and University open.
       if (x <= 206 && x + 22 >= 205 || x <= 513 && x + 22 >= 512) continue;
-      villageBlock(mesh, x, -22 - hash('setback' + i) * 13, 22, 10 + hash('loft' + i) * 11);
+      const z = -22 - hash('setback' + i) * 13;
+      const h = 13 + hash('loft' + i) * 14;
+      villageBlock(mesh, x, z, 22, h);
+      if (i % 3 === 1 || i === 12) waterTower(mesh, x + (i === 12 ? 18 : 8), z - 8, h, 2.05);
     }
   }
   for (const z of [-66, -96, -136, -166, -206]) {
