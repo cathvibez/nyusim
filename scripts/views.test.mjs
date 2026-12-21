@@ -695,6 +695,8 @@ test('midnight waits for the player and carries a legacy wallet and pass into mo
   await page.getByRole('button', { name:'Get up' }).click();
   await page.getByRole('button', { name:'Head outside' }).click();
   await page.locator('.hud-clock').filter({ hasText: /Day 5 · 8:0\d AM/ }).waitFor();
+  // The HUD can show the morning clock before the first active world frame checks reminders.
+  await page.locator('.toast').filter({ hasText: 'Reminder: Call home' }).waitFor();
   const save = await page.evaluate(() => window.__game.scene.keys.world.saveData);
   assert.equal(save.dayStart.money, 17.25);
   assert.equal(save.dayStart.card.unlimitedEndDay, 7);
