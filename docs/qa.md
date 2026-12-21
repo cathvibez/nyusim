@@ -6,6 +6,12 @@ Each run serves its own temporary production build so concurrent builds cannot r
 
 [Game QA](../.github/workflows/qa.yml) runs on pull requests and manual dispatch. Download the **game-qa** artifact within 14 days. The deployment workflow is separate. CI uses macOS and Chrome to match the reference screenshots and support H.264 playback in the morning scene.
 
+## Identify the build under test
+
+Open **Pause** and expand the build line to see the host and copy the full commit. The summary shows the short SHA, build environment and UTC build time. Compare them to `version.json` next to the game on that host. The JSON fields are `sha`, `environment`, `built` and the full `commit`. Local development uses the commit and time from server startup. Restart the server after switching commits and record any uncommitted edits separately.
+
+For GitHub Pages, follow the run link in [deployment history](https://github.com/cathvibez/nyusim/deployments/github-pages). The [deployment workflow](../.github/workflows/deploy.yml) records the target URL, commit, build time and UTC deployment completion time in the run summary. Its verification job checks that the live metadata matches the uploaded artifact. If the game and host differ, reload and compare the full commit and build time again before starting the playtest.
+
 ## Coverage
 
 | Area | Automated checks | Still needs playtesting |

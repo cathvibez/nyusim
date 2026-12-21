@@ -17,16 +17,30 @@ const preloadSprites = (): Plugin => ({
 /** Which commit this is: from the host's environment, or git when building locally. */
 function commit() {
   const env = process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA;
-  if (env) return env.slice(0, 7);
-  try { return execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); }
+  if (env) return env;
+  try { return execSync('git rev-parse HEAD', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); }
   catch { return 'dev'; }
 }
-const build = { sha: commit(), built: new Date().toISOString() };
+
+function buildEnvironment() {
+  if (process.env.GITHUB_PAGES === 'true') return 'GitHub Pages';
+  if (process.env.VERCEL_ENV) return `Vercel ${process.env.VERCEL_ENV}`;
+  return process.env.GITHUB_ACTIONS ? 'GitHub Actions' : 'Local';
+}
+
+const revision = commit();
+// Keep the short SHA for older tabs polling the same endpoint.
+const build = { sha: revision.slice(0, 7), commit: revision, built: new Date().toISOString(), environment: buildEnvironment() };
 
 /** version.json beside index.html: open games fetch it to notice a newer deploy. */
 const versionFile = (): Plugin => ({
   name: 'version-file',
-  apply: 'build',
+  configureServer(server) {
+    server.middlewares.use('/version.json', (_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(build));
+    });
+  },
   generateBundle() {
     this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify(build) });
   },

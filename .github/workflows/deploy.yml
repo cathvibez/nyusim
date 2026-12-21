@@ -17,6 +17,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      built: ${{ steps.version.outputs.built }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,6 +27,15 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          GITHUB_PAGES: 'true'
+      - name: Check the artifact against the requested commit
+        id: version
+        run: |
+          built=$(jq -er --arg sha "$GITHUB_SHA" '
+            select(.commit == $sha and .sha == $sha[:7] and .environment == "GitHub Pages")
+            | .built' dist/version.json)
+          echo "built=$built" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
@@ -38,3 +49,40 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Record the Pages deployment
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          BUILT: ${{ needs.build.outputs.built }}
+        run: |
+          {
+            echo "## GitHub Pages deployment"
+            echo
+            echo "- Commit \`$GITHUB_SHA\`"
+            echo "- Built $BUILT"
+            echo "- Deployed $(date -u +%FT%TZ)"
+            echo "- [Published site]($PAGE_URL) · [Workflow run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+          } >> "$GITHUB_STEP_SUMMARY"
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+
+  verify:
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the served build after Pages propagation
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+          BUILT: ${{ needs.build.outputs.built }}
+        run: |
+          for attempt in {1..6}; do
+            url="${PAGE_URL%/}/version.json?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$attempt"
+            if curl --fail --silent --show-error --location --max-time 10 "$url" |
+              jq -e --arg sha "$GITHUB_SHA" --arg built "$BUILT" '
+                .commit == $sha and .sha == $sha[:7] and .built == $built and .environment == "GitHub Pages"'
+            then
+              exit 0
+            fi
+            if [ "$attempt" -lt 6 ]; then sleep 10; fi
+          done
+          echo "::error::The published version.json does not match the uploaded Pages build."
+          exit 1

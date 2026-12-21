@@ -121,7 +121,7 @@ export function openPause(cb: PauseCallbacks) {
         el('button', { html: '<span>⚙️</span>Settings', onClick: () => show('settings') }),
       ]),
       el('p', { className: 'fine', text: isTouch() ? 'Tap outside to resume.' : 'Press Esc to resume.' }),
-      el('p', { className: 'fine build-label', text: buildLabel() }),
+      buildLabel(),
     ];
   };
 

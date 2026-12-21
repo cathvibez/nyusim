@@ -363,6 +363,46 @@ test('a save from before the view switch keeps its wallet and other preferences'
   assert.equal(save.settings.hints, false);
 });
 
+test('Pause identifies the loaded build and a newer build reloads the same save', async t => {
+  const page = await newPage(t, { viewport: { width: 320, height: 568 }, hasTouch: true });
+  const metadata = await (await page.request.get(url + 'version.json')).json();
+  assert.match(metadata.commit, /^[a-f0-9]{40}$/);
+  assert.equal(metadata.sha, metadata.commit.slice(0, 7));
+  assert.equal(new Date(metadata.built).toISOString(), metadata.built);
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page, true);
+  await page.keyboard.press('Escape');
+  const identity = page.locator('.build-label');
+  const utc = metadata.built.slice(0, 19).replace('T', ' ');
+  assert.equal(await identity.locator('summary').innerText(), `Build ${metadata.sha} · ${metadata.environment} · ${utc} UTC`);
+  await identity.locator('summary').tap();
+  assert.equal(await identity.locator('code').innerText(), metadata.commit);
+  assert.ok((await identity.innerText()).includes(new URL(url).host));
+  assert.ok(await identity.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  await page.getByRole('button', { name: /Resume/ }).tap();
+  await page.evaluate(() => {
+    const s = window.__game.scene.keys.world.saveData;
+    s.money = 21.75;
+    s.subway = { card: { from: 'machine', balance: 4, unlimitedStartDay: 1, unlimitedEndDay: 7 } };
+    s.flags.goddardCheckin = true;
+    s.albert.schedule = ['cs101'];
+  });
+  // A new build of the same commit has a different UTC build time.
+  const built = new Date(Date.parse(metadata.built) + 1000).toISOString();
+  await page.route('**/version.json', route => route.fulfill({ json: { ...metadata, built } }), { times: 1 });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await Promise.all([page.waitForEvent('load'), page.locator('.update-chip').tap()]);
+  await ready(page, 'classic');
+  assert.ok(new URL(page.url()).searchParams.has('free'));
+  assert.ok(!new URL(page.url()).searchParams.has('build'));
+  const save = await page.evaluate(() => window.__game.scene.keys.world.saveData);
+  assert.equal(save.money, 21.75);
+  assert.equal(save.flags.goddardCheckin, true);
+  assert.equal(save.subway.card.unlimitedEndDay, 7);
+  assert.deepEqual(save.albert.schedule, ['cs101']);
+});
+
 test('Day 1 stays in Classic with the view switch hidden until the player sleeps', async t => {
   const page = await newPage(t);
   // An older save that picked 2.5D on Day 1, from before the switch was locked.
