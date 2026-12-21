@@ -4,6 +4,7 @@
 import { classicCourt, classicShop } from './classicStreet';
 import { shopRow, marquee } from './village';
 import { paving, handball } from './paving';
+import { placeFountain } from './classicFountain';
 import Phaser from 'phaser';
 import { S, HEIGHT_K, COLORS } from '../config';
 import { Pt, Poly, centroid } from './geometry';
@@ -11,7 +12,7 @@ import { classicFacade, classicRoof, classicRoofRise } from './classicBuildings'
 import { campusName, facesWest } from './campusArt';
 import { northBrick, TWO_FIFTH, WING_BRICK, WING_HEIGHT } from './northSide';
 import {
-  collision, MAP_W, MAP_H, areas, roads, paths, buildings, trees, benches, lamps, chessTables, Building, fountain, fountainArt,
+  collision, MAP_W, MAP_H, areas, roads, paths, buildings, trees, benches, lamps, chessTables, Building, fountain,
 } from './mapData';
 import { ensureBenchTextures, BENCH_TEX_H, BENCH_TEX_E, BENCH_TEX_W } from './benchArt';
 
@@ -204,17 +205,11 @@ export class MapRenderer {
     classicCourt(this.scene);
     this.placeTrees();
     this.placeProps();
-    this.placeFountain();
   }
 
   // ---------------------------------------------------------------- textures
   private makePropTextures() {
     const g = this.scene.make.graphics({ x: 0, y: 0 }, false);
-    // fountain spray droplet
-    g.clear();
-    g.fillStyle(0xffffff, 0.85);
-    g.fillCircle(6, 6, 6);
-    g.generateTexture('drop', 12, 12);
     // generic pin marker
     g.clear();
     g.fillStyle(COLORS.violet, 1);
@@ -238,6 +233,7 @@ export class MapRenderer {
     if (this.groundReady) return;
     const renderer = this.scene.game.renderer;
     if ('contextLost' in renderer && renderer.contextLost) return;
+    if (!this.groundImages.length) placeFountain(this.scene);
     this.groundReady = true;
     this.stopPainting?.();
     this.bakeGround();
@@ -724,17 +720,6 @@ export class MapRenderer {
     }
   }
 
-  private placeFountain() {
-    const width = fountainArt.width * S;
-    const bottom = fountainArt.bottom * S;
-    const img = this.scene.add.image(fountain[0] * S, bottom, 'landmark_fountain').setOrigin(0.5, 1).setDepth(bottom);
-    img.setScale(width / img.width);
-    const jet = this.scene.add.particles(fountain[0] * S, bottom - img.displayHeight * 0.55, 'drop', {
-      speedY: { min: -170, max: -110 }, speedX: { min: -40, max: 40 }, gravityY: 380, lifespan: 700,
-      scale: { start: 0.7, end: 0.2 }, alpha: { start: 0.8, end: 0 }, frequency: 40, tint: [0xffffff, 0xd9f1fb],
-    });
-    jet.setDepth(bottom + 1);
-  }
 }
 
 export function shortName(name: string): string {
