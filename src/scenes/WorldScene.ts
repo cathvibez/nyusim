@@ -585,6 +585,7 @@ export class WorldScene extends Phaser.Scene {
       const npc: Npc = { def, ch, home: [x, y], wait: Math.random() * 3, barkCd: 2 + Math.random() * 6, chaseCd: 8 };
       if (def.game) {
         npc.badge = this.add.text(0, 0, def.game, {
+          resolution: Math.min(3, Math.ceil(window.devicePixelRatio)),
           fontFamily: 'Fredoka Variable, sans-serif', fontSize: '13px', fontStyle: '700', color: '#2e2a3a',
           backgroundColor: '#ffd166', padding: { x: 6, y: 3 },
         }).setOrigin(0.5, 1).setDepth(1e6 + 5);
@@ -663,7 +664,8 @@ export class WorldScene extends Phaser.Scene {
   // ---------------------------------------------------------------- loop
   update(_t: number, dms: number) {
     // The player's sheet texel → screen pixel ratio decides whether people are drawn pixel-crisp.
-    setPeopleCrisp(this, this.player.sprite.scaleY * this.cameras.main.zoom >= 0.9);
+    const density = this.game.canvas.width / this.scale.width;
+    setPeopleCrisp(this, this.player.sprite.scaleY * this.cameras.main.zoom * density >= 0.9);
     const dt = Math.min(dms / 1000, 0.05);
     // Wait for the first park frame and any sunrise sequence before taking
     // ownership of input. Do this before the clock or story can advance.

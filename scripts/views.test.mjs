@@ -448,6 +448,31 @@ test('Classic repaints its ground after Phaser restores the WebGL context', asyn
   assert.deepEqual(await sample(), before);
 });
 
+test('Classic draws characters at device resolution while keeping CSS tap coordinates', async t => {
+  const page = await newPage(t, {
+    viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
+  });
+  await page.goto(url + '?free&view=2d');
+  await ready(page, 'classic');
+  await enter(page, true);
+  for (const [width, height] of [[390, 844], [844, 390], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(([w, h]) => {
+      const { canvas, scale, renderer, scene } = window.__game;
+      const { gl } = renderer;
+      const area = gl.getParameter(gl.VIEWPORT);
+      return canvas.clientWidth === w && canvas.clientHeight === h && scale.width === w && scale.height === h
+        && canvas.width === 3 * w && canvas.height === 3 * h && area[2] === 3 * w && area[3] === 3 * h
+        && scene.keys.world.cameras.main.width === w;
+    }, [width, height]);
+  }
+  await page.locator('[data-view=perspective]').tap();
+  await ready(page, 'perspective');
+  await page.locator('[data-view=classic]').tap();
+  await ready(page, 'classic');
+  await page.waitForFunction(() => window.__game.canvas.width === 3 * innerWidth);
+});
+
 test('HiDPI touch targets track the character through rotation', async t => {
   const page = await newPage(t, {
     viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true,

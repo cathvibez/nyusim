@@ -164,6 +164,7 @@ export class Character {
     if (name) {
       this.tag = scene.add
         .text(0, 0, name, {
+          resolution: Math.min(3, Math.ceil(window.devicePixelRatio)),
           fontFamily: 'Fredoka Variable, system-ui, sans-serif', fontSize: '13px', color: '#2e2a3a', fontStyle: '600',
           backgroundColor: '#ffffffd9', padding: { x: 5, y: 2 },
         })
@@ -223,6 +224,7 @@ export class Character {
     this.bubbleTimer?.remove();
     this.bubble = this.scene.add
       .text(0, 0, text, {
+        resolution: Math.min(3, Math.ceil(window.devicePixelRatio)),
         fontFamily: 'Fredoka Variable, system-ui, sans-serif', fontSize: '15px', color: '#2e2a3a',
         backgroundColor: '#ffffff', padding: { x: 8, y: 5 }, wordWrap: { width: 220 }, align: 'center',
       })

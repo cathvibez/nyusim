@@ -6,6 +6,28 @@ import { S } from '../../config';
 
 type Image = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
 
+/** Scale2x corner rule for magnified pixel art. Pick an existing palette
+ * color where two matching neighbors meet diagonally. Work on the current
+ * frame in the shader so outfits and walk cycles need no duplicate sheets. */
+const characterMap = /* glsl */ `
+  #ifdef USE_MAP
+    vec4 pixel = texture2D(map, vMapUv);
+    vec2 size = vec2(textureSize(map, 0));
+    vec2 p = vMapUv * size;
+    vec2 footprint = fwidth(p);
+    if (max(footprint.x, footprint.y) < 0.67) {
+      vec2 stepUV = (step(vec2(0.5), fract(p)) * 2.0 - 1.0) / size;
+      vec2 dx = vec2(stepUV.x, 0.0), dy = vec2(0.0, stepUV.y);
+      vec4 a = textureLod(map, vMapUv + dx, 0.0);
+      vec4 b = textureLod(map, vMapUv + dy, 0.0);
+      if (a == b && a != textureLod(map, vMapUv - dx, 0.0) && b != textureLod(map, vMapUv - dy, 0.0)) {
+        pixel = a;
+      }
+    }
+    diffuseColor *= pixel;
+  #endif
+`;
+
 /** Render the current Phaser animation frames as upright cutouts. Reuse the
  * loaded art (including procedurally recolored sheets) and the game's clock. */
 export class Cutouts {
@@ -55,6 +77,11 @@ export class Cutouts {
       sprite = new THREE.Sprite(new THREE.SpriteMaterial({
         depthWrite: false, depthTest: !player, alphaTest: 0.06, transparent: true,
       }));
+      if (image.type === 'Sprite') {
+        sprite.material.onBeforeCompile = shader => {
+          shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', characterMap);
+        };
+      }
       // Keep the player readable even when they pass under the Arch.
       sprite.renderOrder = player ? 3 : 1;
       sprite.center.set(image.originX, 1 - image.originY);

@@ -1,3 +1,4 @@
+import { parkPixelRatio } from '../resolution';
 import * as THREE from 'three';
 import { S } from '../../config';
 import { session } from '../../game/state';
@@ -21,7 +22,6 @@ import { addTrees } from './trees';
 
 const goddard = findBuilding('Paulette Goddard Hall');
 const PITCH = THREE.MathUtils.degToRad(23);
-const MAX_BUFFER_PIXELS = 6_000_000;
 const SETUP_SLICE_MS = 14;
 
 /** Game (x,y) meters map to Three (x,0,z). The north-facing camera translates
@@ -159,7 +159,7 @@ export class ThreeWorld implements ParkRenderer {
 
   private resize() {
     const { width, height } = this.world.scale;
-    const ratio = Math.min(window.devicePixelRatio, 3, Math.sqrt(MAX_BUFFER_PIXELS / (width * height)));
+    const ratio = parkPixelRatio(width, height);
     const framingChanged = this.atWindow !== this.world.windowView;
     this.atWindow = this.world.windowView;
     if (width === this.width && height === this.height && ratio === this.ratio) {

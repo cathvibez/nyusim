@@ -1,4 +1,5 @@
 import { languageButton } from './ui/language';
+import { fitClassicDisplay } from './world/resolution';
 import Phaser from 'phaser';
 import '@fontsource-variable/fredoka';
 import './styles.css';
@@ -32,6 +33,7 @@ if (import.meta.hot) {
 session.busy = true;
 const game = new Phaser.Game({
   type: Phaser.AUTO,
+  callbacks: { postBoot: fitClassicDisplay },
   parent: 'game',
   backgroundColor: '#d9d2c3',
   scale: { mode: Phaser.Scale.RESIZE, width: window.innerWidth, height: window.innerHeight },
