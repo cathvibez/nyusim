@@ -1304,6 +1304,9 @@ test('speaker cards stay consistent across conversations and mini-games on touch
 test('opening flight plays independently in portrait and landscape without changing progress', async t => {
   const page = await newPage(t, { viewport: {width: 390, height: 844}, hasTouch: true });
   await page.clock.install();
+  // Freeze before navigation so loading, tapping and resizing cannot advance
+  // the film between the explicit frame and caption checks below.
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
   await page.goto(url + 'flight.html');
   const movie = page.locator('canvas');
   await page.getByRole('button', { name: 'Flight sound' }).tap();
