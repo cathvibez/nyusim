@@ -1,7 +1,7 @@
 import { localize } from '../ui/language';
 import { camera, ease } from './suite';
 import { layer, atmosphere } from './sky';
-import { shapes, ivory, ink } from './pixels';
+import { shapes, ivory } from './pixels';
 
 export function arrival(window:HTMLCanvasElement,city:HTMLCanvasElement,plane:HTMLCanvasElement) {
   // The upright pane spans x=695…1220, y=61…814 on the cabin artwork.
@@ -59,14 +59,6 @@ export function arrival(window:HTMLCanvasElement,city:HTMLCanvasElement,plane:HT
     camera(c,320,180,narrow?470:640,360);
     c.drawImage(city,-u*6,-9,686,386);
     const x=78+u*39,y=56+u*14;
-    if(u>2) {
-      const {rect,round}=shapes(c);
-      const drop=15*ease((u-2)/1.25);
-      for(const dx of [50,96]) {
-        rect(ink,x+dx,y+32,2,drop);
-        if(drop>3) round(ink,x+dx-2,y+30+drop,7,6,3);
-      }
-    }
     c.imageSmoothingEnabled=true;
     c.imageSmoothingQuality='high';
     c.drawImage(plane,x,y,126,59);
