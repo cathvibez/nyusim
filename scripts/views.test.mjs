@@ -1437,6 +1437,26 @@ test('touch and Escape skip only the flight and preserve an existing save', asyn
   assert.deepEqual(await progress(), [3, 23]);
 });
 
+test('JFK keeps the language switch and arrival button separate in both languages', async t => {
+  const page = await newPage(t, { hasTouch: true });
+  await page.goto(url + '?jfk');
+  const language = page.locator('.jfk > .language-toggle');
+  const advance = page.locator('.jfk .advance');
+  await advance.waitFor();
+  for (const [width, height] of [[1280, 720], [390, 844], [844, 390], [568, 320]]) {
+    await page.setViewportSize({ width, height });
+    for (const label of ['Continue to arrivals', '前往到达大厅']) {
+      assert.equal(await advance.innerText(), label);
+      const toggle = await language.boundingBox();
+      const button = await advance.boundingBox();
+      assert.ok(toggle.y + toggle.height <= button.y, `${width}×${height} · ${label}`);
+      await language.tap();
+    }
+  }
+  await advance.tap();
+  await page.getByRole('button', { name: /Have you landed/ }).waitFor();
+});
+
 test('JFK preview supports touch and preserves an existing day', async t => {
   const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' });
   await page.addInitScript(() => localStorage.setItem('nyusim.save.v1',
