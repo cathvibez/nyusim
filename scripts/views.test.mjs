@@ -363,6 +363,46 @@ test('a save from before the view switch keeps its wallet and other preferences'
   assert.equal(save.settings.hints, false);
 });
 
+test('Pause identifies the loaded build and a newer build reloads the same save', async t => {
+  const page = await newPage(t, { viewport: { width: 320, height: 568 }, hasTouch: true });
+  const metadata = await (await page.request.get(url + 'version.json')).json();
+  assert.match(metadata.commit, /^[a-f0-9]{40}$/);
+  assert.equal(metadata.sha, metadata.commit.slice(0, 7));
+  assert.equal(new Date(metadata.built).toISOString(), metadata.built);
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page, true);
+  await page.keyboard.press('Escape');
+  const identity = page.locator('.build-label');
+  const utc = metadata.built.slice(0, 19).replace('T', ' ');
+  assert.equal(await identity.locator('summary').innerText(), `Build ${metadata.sha} · ${metadata.environment} · ${utc} UTC`);
+  await identity.locator('summary').tap();
+  assert.equal(await identity.locator('code').innerText(), metadata.commit);
+  assert.ok((await identity.innerText()).includes(new URL(url).host));
+  assert.ok(await identity.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  await page.getByRole('button', { name: /Resume/ }).tap();
+  await page.evaluate(() => {
+    const s = window.__game.scene.keys.world.saveData;
+    s.money = 21.75;
+    s.subway = { card: { from: 'machine', balance: 4, unlimitedStartDay: 1, unlimitedEndDay: 7 } };
+    s.flags.goddardCheckin = true;
+    s.albert.schedule = ['cs101'];
+  });
+  // A new build of the same commit has a different UTC build time.
+  const built = new Date(Date.parse(metadata.built) + 1000).toISOString();
+  await page.route('**/version.json', route => route.fulfill({ json: { ...metadata, built } }), { times: 1 });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await Promise.all([page.waitForEvent('load'), page.locator('.update-chip').tap()]);
+  await ready(page, 'classic');
+  assert.ok(new URL(page.url()).searchParams.has('free'));
+  assert.ok(!new URL(page.url()).searchParams.has('build'));
+  const save = await page.evaluate(() => window.__game.scene.keys.world.saveData);
+  assert.equal(save.money, 21.75);
+  assert.equal(save.flags.goddardCheckin, true);
+  assert.equal(save.subway.card.unlimitedEndDay, 7);
+  assert.deepEqual(save.albert.schedule, ['cs101']);
+});
+
 test('Day 1 stays in Classic with the view switch hidden until the player sleeps', async t => {
   const page = await newPage(t);
   // An older save that picked 2.5D on Day 1, from before the switch was locked.
@@ -655,6 +695,8 @@ test('midnight waits for the player and carries a legacy wallet and pass into mo
   await page.getByRole('button', { name:'Get up' }).click();
   await page.getByRole('button', { name:'Head outside' }).click();
   await page.locator('.hud-clock').filter({ hasText: /Day 5 · 8:0\d AM/ }).waitFor();
+  // The HUD can show the morning clock before the first active world frame checks reminders.
+  await page.locator('.toast').filter({ hasText: 'Reminder: Call home' }).waitFor();
   const save = await page.evaluate(() => window.__game.scene.keys.world.saveData);
   assert.equal(save.dayStart.money, 17.25);
   assert.equal(save.dayStart.card.unlimitedEndDay, 7);
@@ -730,7 +772,8 @@ test('a meal charges once at confirmation and Redo Day restores the morning', as
 
 test('phone, Albert and map controls fit narrow touch screens', async t => {
   const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  await page.goto(url);
+  // Free roam retains the timed registration rush and the Duo screen.
+  await page.goto(url + '?free');
   await ready(page, 'classic');
   await enter(page);
   await page.locator('.map-btn').tap();
@@ -766,7 +809,17 @@ test('phone, Albert and map controls fit narrow touch screens', async t => {
   await page.locator('.duo-approve').tap();
   await page.locator('.alb-table input').check();
   assert.ok(await fits());
-  await page.getByText('Enroll', { exact: true }).waitFor();
+  await page.locator('.alb-countdown').filter({ hasText: 'OPEN' }).waitFor();
+  await page.getByText('Enroll', { exact: true }).tap();
+  const finish = page.getByText('Finish Enrolling', { exact: true });
+  const schedule = page.getByText('See my schedule', { exact: true });
+  await finish.tap();
+  // The replay can send a single high-traffic response before processing.
+  await schedule.or(finish).waitFor();
+  if (await finish.isVisible()) await finish.tap();
+  await schedule.tap();
+  assert.match(await page.locator('.alb-next').innerText(), /Day 1 · Mon · 9:30 AM/);
+  assert.match(await page.locator('.alb-schedule').innerText(), /Intro to Computer Science/);
 });
 
 test('crowded captions yield to speech in both park views', async t => {
@@ -850,9 +903,12 @@ test('narrow screens keep Albert actions visible and free chess preserves the wa
   await page.locator('.alb-x').tap();
   await page.locator('.albert.modal-backdrop').waitFor({ state: 'detached' });
   await page.evaluate(() => window.__game.scene.keys.world.hooks.openChess('teddy', 'practice'));
+  // The first clock tick fills both rows and moves Resign on narrow screens.
+  await page.locator('.chess .clock.mine.active').waitFor();
   await page.getByText('Resign', { exact: true }).tap();
   assert.match(await page.locator('.chess-status').innerText(), /resigned/);
   await page.getByText('Leave table').tap();
+  await page.locator('.chess.modal-backdrop').waitFor({ state: 'detached' });
   assert.equal(await page.evaluate(() => window.__game.scene.keys.world.saveData.money), 40);
   await page.evaluate(() => window.__game.scene.keys.world.hooks.openSquirrelWhisperer());
   await page.getByText(/Grab the peanuts/).tap();
@@ -921,6 +977,57 @@ test('DUMBO keeps a framed memory across the return journey and reload', async t
   assert.equal(await page.evaluate(() => window.__game.scene.keys.world.saveData.money), 40);
 });
 
+test('first registration compares courses, catches conflicts and saves the actual next class once', async t => {
+  const page = await newPage(t, { viewport: { width: 320, height: 568 }, hasTouch: true });
+  await page.goto(url);
+  await ready(page, 'classic');
+  await enter(page, true);
+  const open = async () => {
+    await page.locator('.phone-btn').tap();
+    await page.locator('.app-albert').tap();
+  };
+  const tap = name => page.getByRole('button', { name, exact: true }).tap();
+  const course = id => page.locator('.alb-course[data-course="' + id + '"]');
+  const review = page.getByRole('button', { name: 'Review classes' });
+  const saved = () => page.evaluate(() => {
+    const { albert, money, spot } = JSON.parse(localStorage.getItem('nyusim.save.v1'));
+    return [albert.schedule, albert.runs, money, spot.clock];
+  });
+  const names = () => page.locator('.alb-schedule .alb-meeting b').allTextContents();
+  const chosen = ['Intro to Computer Science', 'Writing as Exploration'];
+  await open();
+  assert.ok(await review.isDisabled());
+  await course('cs101').tap();
+  assert.equal(await course('cs101').getAttribute('aria-pressed'), 'true');
+  await course('econ').tap();
+  assert.ok(await review.isDisabled());
+  assert.match(await page.locator('.alb-load .warn').innerText(), /Computer Science.*Macroeconomics/);
+  await course('econ').tap();
+  await course('expos').tap();
+  assert.match(await page.locator('.alb-load').innerText(), /8 credits · 300 min\/week/);
+  assert.ok(await page.locator('.alb-main').evaluate(node => node.scrollWidth <= node.clientWidth));
+  await review.tap();
+  assert.deepEqual(await names(), chosen);
+  await tap('Edit classes');
+  assert.equal(await course('expos').getAttribute('aria-pressed'), 'true');
+  await review.tap();
+  const before = await saved();
+  await tap('Finish Enrolling');
+  const confirmed = await saved();
+  assert.deepEqual(confirmed, [['cs101','expos'], before[1] + 1, before[2] + 4, before[3] + 30]);
+  await tap('See my schedule');
+  assert.deepEqual(await saved(), confirmed);
+  const nextClass = page.locator('.alb-next');
+  assert.match(await nextClass.innerText(), /Writing as Exploration/);
+  assert.match(await nextClass.innerText(), /Day 2 · Tue · 11:00 AM/);
+  await page.reload();
+  await ready(page, 'classic');
+  await open();
+  await tap('My Schedule');
+  assert.deepEqual(await names(), chosen);
+  assert.match(await nextClass.innerText(), /Writing as Exploration/);
+});
+
 test('the planner leads from the ID desk through enrollment and sunrise to the Brooklyn assignment', async t => {
   const page = await newPage(t, { viewport:{width:375,height:740}, hasTouch:true });
   await page.goto(url);
@@ -981,30 +1088,34 @@ test('the planner leads from the ID desk through enrollment and sunrise to the B
   await next();
   await visit('Register', 'Bobst');
   await page.getByText(/Log into Albert/).tap();
-  await page.getByText('Add to cart').first().tap();
-  await page.locator('.alb-footer .primary').tap();
-  await page.locator('.alb-login button').tap();
-  await page.locator('.duo-approve').tap();
-  await page.locator('.alb-table input').check();
-  await page.locator('.alb-countdown').filter({hasText:'OPEN'}).waitFor();
-  await tap('Enroll');
+  await page.locator('.alb-purpose').filter({ hasText: 'Brooklyn' }).waitFor();
+  const cs = page.locator('.alb-course[data-course="cs101"]');
+  assert.match(await cs.innerText(), /loop.*student/);
+  await cs.tap();
+  await tap('Review classes');
+  assert.match(await page.locator('.alb-load').innerText(), /30 min to register · No fee/);
   await tap('Finish Enrolling');
-  // Albert can simulate one traffic error. Retry from its confirmation screen.
-  await page.getByText('See my schedule').or(page.getByText('Finish Enrolling', {exact:true})).waitFor();
-  if (await page.getByText('Finish Enrolling', {exact:true}).isVisible()) await tap('Finish Enrolling');
   await tap('See my schedule');
+  const upcoming = await page.locator('.alb-next').innerText();
+  assert.match(upcoming, /Computer Science/);
+  assert.match(upcoming, /Day 2 · Tue · 9:30 AM/);
+  assert.match(upcoming, /Silver 405/);
+  assert.match(await page.locator('.alb-schedule').innerText(), /WWH 102/);
   await tap('Log out of Albert');
   await page.locator('.phone-btn').tap();
   await page.locator('.app-calendar').tap();
   await page.locator('.cal-week button').nth(1).tap();
   const enrolled = await page.evaluate(() => window.__game.scene.keys.world.saveData.albert.schedule);
-  assert.equal(enrolled.length, 1);
+  assert.deepEqual(enrolled, ['cs101']);
   await page.locator('.cal-event').filter({ hasText: 'Silver' }).tap();
+  assert.match(await page.locator('.cal-detail').innerText(), /Intro to Computer Science/);
   assert.equal(await page.locator('.cal-primary').count(), 0);
   await page.locator('.phone-x').tap();
   await visit('Move into', 'Goddard Hall');
   await next();
   await action();
+  await page.getByRole('button', { name: 'My bed' }).waitFor();
+  assert.equal(await page.locator('.study-spot').count(), 0);
   await page.getByRole('button', { name: 'My bed' }).tap();
   await tap('Sleep until morning');
   await tap('Sleep until 8 AM · Day 2');
@@ -1051,9 +1162,10 @@ test('the planner leads from the ID desk through enrollment and sunrise to the B
   await visit('first class', 'Silver');
   await page.getByText(/Attend first class/).tap();
   await page.locator('.room-seat').first().tap();
+  assert.match(await page.locator('.room-heading').innerText(), /Silver 405/);
   await page.locator('.room-action').tap();
   await page.locator('.room-lesson').filter({hasText:'DUMBO'}).waitFor();
-  await playLecture(page);
+  await playLecture(page, false, 'Loop over the list');
   await tap('Head outside');
   await page.locator('.story-chip').filter({hasText:'Ride to Brooklyn'}).waitFor();
   assert.ok(await page.evaluate(() => window.__game.scene.keys.world.saveData.subway.unlocked));
@@ -1090,16 +1202,20 @@ test('reduced motion and a missing waterfront renderer still allow the assignmen
 
 test('W 4 St turnstiles, benches and columns are solid, and taps route through an aisle', async t => {
   const page = await newPage(t);
+  await page.clock.install();
   await page.goto(url + '?free');
   await ready(page, 'classic');
   await enter(page);
   await page.evaluate(() => window.__game.scene.keys.world.hooks.openSubway());
   await page.locator('.sub-hud').waitFor();
+  // SubwayScene caps each movement step at 50 ms. Advance every animation
+  // frame so a slow renderer gives each key hold the same walking time.
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
   await page.evaluate(() => { const s = window.__game.scene.keys.subway; s.unlockTurnstiles('turnstile', 'Paid'); s.walkTarget = null; });
   const walk = async (x, y, key, ms = 1400) => {
     await page.evaluate(([x, y]) => { const p = window.__game.scene.keys.subway.player; p.x = x; p.y = y; }, [x, y]);
     await page.keyboard.down(key);
-    await page.waitForTimeout(ms);
+    await page.clock.runFor(ms);
     await page.keyboard.up(key);
     return page.evaluate(() => { const p = window.__game.scene.keys.subway.player; return { x: p.x, y: p.y }; });
   };
@@ -1108,7 +1224,8 @@ test('W 4 St turnstiles, benches and columns are solid, and taps route through a
   assert.ok((await walk(25.8, 15.5, 'w')).y > 13.6, 'a platform bench stops them');
   assert.ok((await walk(17, 13.1, 'd')).x < 19.4, 'a column stops them');
   await page.evaluate(() => { const s = window.__game.scene.keys.subway; s.player.x = 17; s.player.y = 11.6; s.walkTarget = { x: 9, y: 11.6 }; });
-  await page.waitForFunction(() => window.__game.scene.keys.subway.player.x < 10, null, { timeout: 8000 });
+  await page.clock.runFor(2500);
+  assert.ok(await page.evaluate(() => window.__game.scene.keys.subway.player.x < 10), 'the tap routes back through an open aisle');
 });
 
 test('the player walks through eight frames per direction and rests on the same row', async t => {
@@ -1192,6 +1309,9 @@ test('speaker cards stay consistent across conversations and mini-games on touch
 test('opening flight plays independently in portrait and landscape without changing progress', async t => {
   const page = await newPage(t, { viewport: {width: 390, height: 844}, hasTouch: true });
   await page.clock.install();
+  // Freeze before navigation so loading, tapping and resizing cannot advance
+  // the film between the explicit frame and caption checks below.
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
   await page.goto(url + 'flight.html');
   const movie = page.locator('canvas');
   await page.getByRole('button', { name: 'Flight sound' }).tap();
@@ -1289,15 +1409,12 @@ async function findCase(page,name) {
 async function collectCase(page,name,code) {
   await findCase(page,name);
   await page.locator('.claim-tickets button').filter({hasText:code}).click();
-  if(await page.locator('.claim-lift').count()){
-    // The pointer may already be leaving the green zone on a busy frame.
-    // Lift on the inward crossing, with time left for a real button click.
-    await page.waitForFunction(()=>{
-      const grip=document.querySelector('.claim-lift .ready i');
-      return grip && Math.abs(parseFloat(grip.style.left)-50)<7;
-    });
-    await page.getByRole('button',{name:'Lift bag'}).click();
-  }
+  // The example and reduced-motion lifts wait at the center.
+  await page.waitForFunction(()=>{
+    const grip=document.querySelector('.claim-lift .ready i');
+    return grip && Math.abs(parseFloat(grip.style.left)-50)<7;
+  });
+  await page.getByRole('button',{name:'Lift bag'}).click();
   await page.locator('.claim-check').waitFor({state:'detached'});
 }
 
@@ -1375,9 +1492,9 @@ test('homepage plays the flight on each visit and resumes the airport checkpoint
   await tap('Carousel '+(number==='03'?'05':'03'));
   await page.getByText(/different flight/).waitFor();
   await tap('Carousel '+number);
+  await collectCase(page,/Silver suitcase/,'481');
   await findCase(page,'Green suitcase');
   await page.getByText(/Definitely not mine/).waitFor();
-  await collectCase(page,/Silver suitcase/,'481');
   assert.equal(await page.locator('#game canvas').count(), 0);
   await page.reload();
   await page.locator('.trolley canvas').waitFor();
@@ -1470,8 +1587,8 @@ test('JFK preview supports touch and preserves an existing day', async t => {
   await tap(/Baggage claim/);
   const number=await readBoardingPass(page);
   await tap('Carousel '+number);
-  await collectCase(page,/Cream trunk/,'726');
   await collectCase(page,/Silver suitcase/,'481');
+  await collectCase(page,/Cream trunk/,'726');
   await findCase(page,'Blue suitcase');
   await page.getByText(/Definitely not mine/).waitFor();
   await collectCase(page,/Pink suitcase/,'835');
@@ -1618,13 +1735,147 @@ test('JFK board keeps its assignment when checking the phone again and reloading
   await page.locator('.belt').waitFor();
 });
 
+test('JFK hall supports held keys, stops at the belt and releases input on the phone and claim screen', async t => {
+  const page = await newPage(t, { viewport: { width: 1280, height: 720 } });
+  await page.clock.install();
+  await page.goto(url + '?jfk=claim');
+  const number = await readBoardingPass(page);
+  const player = page.locator('.traveler');
+  const position = () => player.evaluate(hero => {
+    const rect = hero.getBoundingClientRect();
+    return [rect.x + rect.width / 2, rect.bottom];
+  });
+  const [start] = await position();
+  await page.keyboard.down('ArrowRight');
+  await page.clock.runFor(350);
+  const [x] = await position();
+  assert.ok(x > start + 70, 'one keydown keeps moving without OS key repeat');
+  await page.keyboard.up('ArrowRight');
+  await page.keyboard.down('w');
+  await page.clock.runFor(800);
+  const belt = await page.locator('.carousels button').nth(1).boundingBox();
+  const [, y] = await position();
+  assert.ok(y >= belt.y + belt.height && y < belt.y + belt.height + 15);
+  await page.keyboard.up('w');
+  await page.keyboard.down('a');
+  await page.clock.runFor(260);
+  assert.ok((await position())[0] < x - 45);
+  await page.keyboard.press('p');
+  const paused = await position();
+  assert.equal(await readBoardingPass(page), number);
+  await page.clock.runFor(350);
+  assert.deepEqual(await position(), paused);
+  await page.keyboard.up('a');
+  await page.keyboard.down('s');
+  await page.getByRole('button', { name: 'Carousel ' + number }).click();
+  await page.getByRole('button', { name: '‹ Hall' }).click();
+  const returned = await position();
+  await page.clock.runFor(350);
+  assert.deepEqual(await position(), returned);
+  assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'Carousel ' + number);
+  await page.keyboard.up('s');
+  await page.keyboard.down('ArrowDown');
+  await page.clock.runFor(300);
+  await page.keyboard.up('ArrowDown');
+  assert.ok((await position())[1] > returned[1] + 50);
+});
+
+test('JFK keeps the traveler visible next to June in portrait', async t => {
+  const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true });
+  await page.clock.install();
+  await page.goto(url + '?jfk=claim');
+  await readBoardingPass(page);
+  await page.keyboard.down('ArrowRight');
+  await page.clock.runFor(550);
+  await page.keyboard.up('ArrowRight');
+  const traveler = await page.locator('.traveler').boundingBox();
+  const june = await page.locator('.student').boundingBox();
+  const gap = june.x + june.width / 2 - (traveler.x + traveler.width / 2);
+  assert.ok(gap > 50 && gap < 70, 'stop beside the coffees');
+  await page.locator('.student').tap();
+  await page.getByRole('button', { name: 'Keep walking' }).tap();
+  await page.clock.runFor(800);
+  assert.ok((await page.locator('.traveler').boundingBox()).x < traveler.x - 60);
+});
+
+test('JFK touch walks around the carousel decks and can return to claim', async t => {
+  const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true });
+  await page.goto(url + '?jfk=claim');
+  const number = await readBoardingPass(page);
+  await page.evaluate(() => {
+    const hero = document.querySelector('.traveler');
+    window.usedSideAisle = false;
+    function observe() {
+      const x = parseFloat(hero.style.left);
+      const y = parseFloat(hero.style.top);
+      if (y < 51) return;
+      if (y < 60 && (x < 10 || x > 90)) window.usedSideAisle = true;
+      requestAnimationFrame(observe);
+    }
+    observe();
+  });
+  await page.locator('.shop').tap();
+  await page.waitForFunction(() => parseFloat(document.querySelector('.traveler').style.top) < 51);
+  assert.ok(await page.evaluate(() => window.usedSideAisle));
+  await page.touchscreen.tap(164, 750);
+  await page.waitForFunction(() => {
+    const hero = document.querySelector('.traveler').getBoundingClientRect();
+    return Math.abs(hero.x + hero.width / 2 - 164) < 2 && Math.abs(hero.bottom - 750) < 2;
+  });
+  await page.getByRole('button', { name: 'Carousel ' + number }).tap();
+  await page.getByRole('button', { name: '‹ Hall' }).tap();
+  await page.keyboard.press('e');
+  await page.locator('.belt').waitFor();
+});
+
+test('JFK teaches the first match at rest and lets a missed lift retry on the same case', async t => {
+  const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true });
+  await page.clock.install();
+  await page.goto(url + '?jfk=claim');
+  const number = await readBoardingPass(page);
+  await page.getByRole('button', { name: 'Carousel ' + number }).tap();
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 500)));
+  const cases = page.locator('.pickup button:visible');
+  assert.equal(await cases.count(), 1);
+  assert.equal(await cases.getAttribute('data-tag'), '481');
+  assert.equal(await cases.getAttribute('aria-description'), '4 8 1');
+  const box = await cases.boundingBox();
+  assert.ok(box.width >= 44 && box.height >= 44);
+  await page.clock.runFor(4000);
+  assert.deepEqual(await cases.boundingBox(), box);
+  await cases.tap();
+  const ticket = code => page.locator('.claim-tickets button').filter({ hasText: code });
+  await ticket('726').tap();
+  await page.locator('.claim-tickets button.mismatch').waitFor();
+  assert.equal(await page.locator('.trolley canvas').count(), 0);
+  await ticket('481').tap();
+  await page.clock.runFor(3000);
+  assert.ok(await page.locator('.claim-lift .ready').isVisible());
+  await page.keyboard.press('Space');
+  assert.equal(await page.locator('.trolley canvas').count(), 1);
+  const cream = page.getByRole('button', { name: /Cream trunk/ });
+  for (let lap = 0; lap < 10 && !await cream.isVisible(); lap++) {
+    await page.getByRole('button', { name: /Next bags/ }).tap();
+    await page.clock.runFor(420);
+  }
+  await cream.tap();
+  await ticket('726').tap();
+  await page.keyboard.press('Space');
+  await page.getByText('Try again when the handle hits green.').waitFor();
+  assert.equal(await page.locator('.trolley canvas').count(), 1);
+  await page.clock.runFor(820);
+  await page.getByRole('button', { name: 'Lift bag' }).tap();
+  assert.equal(await page.locator('.trolley canvas').count(), 2);
+});
+
 test('JFK cases travel together, pause for inspection and resume after release',async t=>{
   const page=await newPage(t,{viewport:{width:1000,height:600},hasTouch:true});
   await page.clock.install();
   await page.goto(url+'?jfk=claim');
   const number=await readBoardingPass(page);
   await page.getByRole('button',{name:'Carousel '+number}).tap();
-  await page.clock.pauseAt(new Date(Date.now()+1000));
+  await collectCase(page,/Silver suitcase/,'481');
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 500)));
   const positions=()=>page.locator('.pickup button:visible').evaluateAll(nodes=>
     nodes.map(node=>({name:node.ariaLabel,x:node.getBoundingClientRect().left})));
   const before=await positions();
@@ -1654,12 +1905,12 @@ test('baggage hall lets you leave, meet June and get help without changing your 
   const tap=name=>page.getByRole('button',{name}).tap();
   const number=await readBoardingPass(page);
   await tap('Carousel '+number);
-  await findCase(page,/Silver roller/);
-  assert.ok((await page.locator('.claim-closeup strong').innerText()).includes('JFK · '+number));
-  await page.locator('.claim-tickets button').filter({hasText:'481'}).tap();
-  await page.getByText('Same ribbon, different owner!').waitFor();
-  assert.equal(await page.locator('.trolley canvas').count(),0);
   await collectCase(page,/Silver suitcase/,'481');
+  await findCase(page,/Ivory trunk/);
+  assert.ok((await page.locator('.claim-closeup strong').innerText()).includes('JFK · '+number));
+  await page.locator('.claim-tickets button').filter({hasText:'726'}).tap();
+  await page.getByText('Same ribbon, different owner!').waitFor();
+  assert.equal(await page.locator('.trolley canvas').count(),1);
   await tap(/‹ Hall/);
   await tap(/NYU student/);
   await tap('Keep walking');
@@ -1680,6 +1931,24 @@ test('baggage hall lets you leave, meet June and get help without changing your 
   await tap('Push trolley');
   await page.getByRole('button',{name:/Push trolley through/}).waitFor();
   assert.equal(await page.evaluate(()=>localStorage.getItem('nyusim.save.v1')),null);
+});
+
+test('the trolley hook previews its handbag, accepts a tap or drag and lets the player take it back', async t => {
+  const page = await newPage(t, { viewport: { width: 320, height: 568 }, hasTouch: true });
+  await page.goto(url + '?jfk=trolley');
+  const hook = page.locator('.pack .hook');
+  const bag = page.getByRole('button', { name: 'Handbag', exact: true });
+  await hook.tap();
+  assert.equal(await bag.getAttribute('aria-pressed'), 'true');
+  assert.ok(await hook.locator('canvas').isVisible());
+  assert.equal(await page.locator('.floor .piece').count(), 7);
+  await hook.tap();
+  await page.getByRole('button', { name: 'Handbag on hook' }).tap();
+  assert.equal(await page.locator('.floor .piece').count(), 6);
+  await page.getByRole('button', { name: 'Take off' }).tap();
+  await bag.dragTo(hook);
+  assert.equal(await hook.getAttribute('aria-label'), 'Handbag on hook');
+  assert.equal(await page.locator('.floor .piece').count(), 6);
 });
 
 test('trolley drops only the loose case and allows a second push', async t => {
@@ -2087,6 +2356,63 @@ test('Advising can move to another day or cancel without changing the park save'
   assert.equal(await page.evaluate(() => localStorage.getItem('nyusim.save.v1')), null);
 });
 
+test('Goddard and Bobst unlock study only for courses with a completed lecture', async t => {
+  const page = await newPage(t, { viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' });
+  const tap = name => page.getByRole('button', { name, exact: true }).tap();
+  async function visit(place) {
+    await page.locator('.map-btn').tap();
+    await page.locator(`.wm-pin[aria-label="${place}"]`).tap();
+    await page.getByText('Citi Bike', { exact: true }).tap();
+    await page.locator('.world-map').waitFor({ state: 'detached' });
+    await page.locator('.action-btn').tap();
+  }
+  async function reenterAfterReload() {
+    await page.reload();
+    await ready(page, 'classic');
+    await page.locator('.hud-prompt').filter({ hasText: 'Enter Goddard Hall' }).tap();
+  }
+  async function checkNotebook() {
+    await tap('My desk');
+    await tap('Study alone');
+    assert.deepEqual(await page.locator('.desk-book b').allTextContents(), ['Intro to Computer Science']);
+  }
+  await page.goto(url + '?free');
+  await ready(page, 'classic');
+  await enter(page, true);
+  await page.evaluate(() => {
+    const save = window.__game.scene.keys.world.saveData;
+    save.albert.schedule = ['cs101', 'core'];
+    save.settings.textSpeed = 'instant';
+  });
+  await visit('Bobst');
+  await page.getByText('Log into Albert').waitFor();
+  assert.equal(await page.getByText('Study at Bobst').count(), 0);
+  await page.getByText('I’ll come back later.').tap();
+  await visit('Goddard Hall');
+  await page.getByRole('button', { name: 'My bed' }).waitFor();
+  assert.equal(await page.locator('.study-spot').count(), 0);
+  await reenterAfterReload();
+  await page.getByRole('button', { name: 'My bed' }).waitFor();
+  assert.equal(await page.locator('.study-spot').count(), 0);
+  await tap('Calendar');
+  await page.locator('.cal-event').filter({ hasText: 'Computer Science' }).tap();
+  assert.equal(await page.locator('.work-link').count(), 0);
+  await tap('Attend until 10:45 AM');
+  await page.locator('.room-seat').first().tap();
+  await tap('Wait for class');
+  await playLecture(page);
+  await tap('Head outside');
+  await visit('Goddard Hall');
+  await checkNotebook();
+  await reenterAfterReload();
+  await checkNotebook();
+  await tap('Leave');
+  await page.locator('.phone-btn').tap();
+  await tap('Calendar');
+  await page.locator('.work-link').tap();
+  assert.deepEqual(await page.locator('.work-entry.homework b').allTextContents(), ['Homework 1 · Intro to Computer Science']);
+});
+
 test('Coursework restores a homework draft and a studied exam retry across reloads', async t => {
   const page = await newPage(t, { viewport: { width: 320, height: 568 }, hasTouch: true });
   await page.addInitScript(() => {
@@ -2189,7 +2515,7 @@ test('Coursework restores a homework draft and a studied exam retry across reloa
   assert.equal(data.friendship['class-noor'], 1);
 });
 
-async function playLecture(page, distracted = false) {
+async function playLecture(page, distracted = false, answer) {
   const press = name => page.getByRole('button', { name, exact: true }).click();
   await press('Start lecture');
   await press('Take notes');
@@ -2201,7 +2527,8 @@ async function playLecture(page, distracted = false) {
     await page.getByText(/meet you by the fountain/).waitFor();
   } else {
     await press('Answer question');
-    await page.locator('.lecture-options button').last().click();
+    if (answer) await press(answer);
+    else await page.locator('.lecture-options button').last().click();
   }
   await press('Continue');
   await press('Fall asleep');
@@ -2216,8 +2543,7 @@ test('skipping the first flight still starts the JFK arrival', async t => {
   assert.equal(await page.locator('#opening iframe, #skip-flight, #game canvas').count(), 0);
 });
 
-test('a hard trolley impact unloads the exposed bag, then a strap follows it into arrivals',async t=>{
-  const page=await newPage(t,{viewport:{width:390,height:844},hasTouch:true,reducedMotion:'reduce'});
+async function packedTrolley(page) {
   await page.clock.install();
   await page.goto(url+'?jfk=trolley');
   const tap=name=>page.getByRole('button',{name}).tap();
@@ -2226,6 +2552,71 @@ test('a hard trolley impact unloads the exposed bag, then a strap follows it int
   await tap('Hang handbag');
   await place(5);await place(1);
   await tap('Push trolley');await page.clock.runFor(500);
+  await page.locator('.push-floor').waitFor();
+}
+
+test('trolley steering follows held arrows, reversals and release, then clears on blur and repack', async t => {
+  const page = await newPage(t, { viewport: { width: 844, height: 390 }, hasTouch: true, reducedMotion: 'reduce' });
+  await packedTrolley(page);
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 500)));
+  const x = () => page.locator('.loaded-cart').evaluate(cart => parseFloat(cart.style.left));
+  const progress = () => page.locator('.push-sign progress').evaluate(el => el.value);
+  const brake = page.getByRole('button', { name: 'Brake' });
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'loaded-cart');
+  await page.keyboard.down('ArrowRight');
+  await page.clock.runFor(480);
+  const right = await x();
+  assert.ok(right > 68);
+  await page.keyboard.down('ArrowLeft');
+  await page.clock.runFor(160);
+  const reversed = await x();
+  assert.ok(reversed < right - 2, `reversing from ${right} reached ${reversed}`);
+  await page.keyboard.up('ArrowRight');
+  await page.clock.runFor(390);
+  await page.keyboard.up('ArrowLeft');
+  assert.ok(await x() < right - 18);
+  await page.clock.runFor(300);
+  const settled = await x();
+  await page.clock.runFor(250);
+  assert.ok(Math.abs(await x() - settled) < 1);
+  await page.keyboard.down('ArrowDown');
+  assert.equal(await brake.getAttribute('aria-pressed'), 'true');
+  await page.keyboard.down('ArrowLeft');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  const paused = await progress();
+  await page.clock.runFor(600);
+  assert.equal(await progress(), paused);
+  assert.equal(await brake.getAttribute('aria-pressed'), 'false');
+  await page.keyboard.up('ArrowLeft');
+  await page.keyboard.up('ArrowDown');
+  await page.keyboard.press('ArrowUp');
+  await page.clock.runFor(100);
+  assert.ok(await progress() > paused);
+  await page.getByRole('button', { name: 'Repack' }).tap();
+  await page.getByRole('button', { name: /Push trolley/ }).tap();
+  await page.clock.runFor(500);
+  assert.equal(await x(), 50);
+  assert.equal(await progress(), 0);
+  await page.getByRole('button', { name: 'Steer left' }).tap();
+  await page.clock.runFor(400);
+  assert.ok(await x() < 47 && await x() > 39);
+  const button = await page.getByRole('button', { name: 'Steer right' }).boundingBox();
+  await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2);
+  await page.mouse.down();
+  await page.clock.runFor(500);
+  await page.mouse.move(1, 1);
+  await page.mouse.up();
+  const released = await x();
+  assert.ok(released > 61);
+  await page.clock.runFor(400);
+  assert.ok(Math.abs(await x() - released) < 3);
+});
+
+test('a hard trolley impact unloads the exposed bag, then a strap follows it into arrivals',async t=>{
+  const page=await newPage(t,{viewport:{width:390,height:844},hasTouch:true,reducedMotion:'reduce'});
+  await packedTrolley(page);
+  const tap=name=>page.getByRole('button',{name}).tap();
+  const place=col=>page.getByRole('button',{name:'Column '+col}).press('Enter');
   await tap('Steer right');await page.clock.runFor(4100);
   assert.equal(await page.locator('.floor .piece').count(),1);
   await page.locator('.floor [aria-label="Fragile gift"]').waitFor();

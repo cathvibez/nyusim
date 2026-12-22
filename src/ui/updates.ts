@@ -3,13 +3,24 @@
 import { el, uiRoot } from './dom';
 import { persist } from '../game/state';
 
-declare const __BUILD__: { sha: string; built: string };
+declare const __BUILD__: { sha: string; commit: string; built: string; environment: string };
 export const BUILD = __BUILD__;
 
-/** "Build 1a2b3c4 · Dec 17" for the Pause menu and bug reports. */
+/** Show the loaded artifact even if the host has since published a new one. */
 export function buildLabel() {
-  const day = new Date(BUILD.built).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  return `Build ${BUILD.sha} · ${day}`;
+  const utc = BUILD.built.slice(0, 19).replace('T', ' ');
+  const details = el('details', { className: 'build-label' }, [
+    el('summary', {}, [
+      `Build ${BUILD.sha} · ${BUILD.environment} · `,
+      el('time', { text: `${utc} UTC`, attrs: { datetime: BUILD.built } }),
+    ]),
+    el('div', { text: location.host }),
+    el('code', { text: BUILD.commit }),
+  ]);
+  details.ontoggle = () => {
+    if (details.open) details.scrollIntoView({ block: 'nearest' });
+  };
+  return details;
 }
 
 const RELOAD_PARAM = 'build';
@@ -32,10 +43,11 @@ export function watchForUpdates() {
     try {
       const res = await fetch('./version.json', { cache: 'no-store' });
       if (!res.ok) return;
-      const latest = await res.json() as { sha?: string };
-      if (latest.sha && latest.sha !== BUILD.sha) {
+      const latest = await res.json() as Partial<typeof BUILD>;
+      const differentCommit = latest.commit ? latest.commit !== BUILD.commit : latest.sha !== BUILD.sha;
+      if (!found && latest.sha && (differentCommit || (latest.built && latest.built > BUILD.built))) {
         found = true;
-        offerReload(latest.sha);
+        offerReload(latest.built || latest.sha);
       }
     } catch {
       /* offline: try again later */
@@ -46,7 +58,7 @@ export function watchForUpdates() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void check(); });
 }
 
-function offerReload(sha: string) {
+function offerReload(version: string) {
   uiRoot.append(el('button', {
     className: 'update-chip',
     html: '<span aria-hidden="true">✨</span> New version · tap to reload',
@@ -54,7 +66,7 @@ function offerReload(sha: string) {
       persist();
       // A new query string skips a cached copy of the page (GitHub Pages keeps it ~10 minutes).
       const next = new URL(location.href);
-      next.searchParams.set(RELOAD_PARAM, sha);
+      next.searchParams.set(RELOAD_PARAM, version);
       location.replace(next);
     },
   }));

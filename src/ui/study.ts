@@ -8,9 +8,9 @@ import { promptsFor } from '../content/lectures';
 import { classmates } from '../content/classroom';
 import type { Course } from '../content/courses';
 import { studyHints, studyLines } from '../content/study';
-import { available, due, minutes, notesFor, review, score, units, type StudyPlace } from '../game/coursework';
+import { available, due, minutes, notesFor, review, score, studyCourses, units, type StudyPlace } from '../game/coursework';
 import { average } from '../game/lecture';
-import { enrolledCourses, meetingsOn, weekdays } from '../game/schedule';
+import { meetingsOn, weekdays } from '../game/schedule';
 import { MIDNIGHT } from '../config';
 import { currentDay, fmtClock, fmtDayClock, persist, save, session } from '../game/state';
 import { paper, studyDeck } from './coursework';
@@ -212,12 +212,11 @@ export function openStudy(place: StudyPlace, done: () => void, sleep = goToSleep
     if(!desk.friends.length) room.alone();
     message.textContent = desk.friends.length ? name(desk.friends[0]) + ' · ' + studyLines.join : 'My notebooks';
     content.append(heading('Choose a notebook'));
-    for (const course of enrolledCourses()) {
-      const unit = units(course).at(-1);
+    for (const course of studyCourses()) {
+      const unit = units(course).at(-1)!;
       const item = button('', () => notebook(course), 'desk-book');
-      item.append(el('b', { text: course.title }), el('small', { text: !unit ? 'Attend a lecture first' :
+      item.append(el('b', { text: course.title }), el('small', { text:
         score(unit, 'homework') === undefined ? 'Homework due Day ' + due(unit, 'homework') : 'Exam · Day ' + due(unit, 'exam') }));
-      item.disabled = !unit;
       content.append(item);
     }
   }

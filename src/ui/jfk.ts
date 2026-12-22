@@ -1,5 +1,6 @@
 import { baggageBoard } from '../game/arrivals';
 import { mountFlightBoard } from './boardingPass';
+import { baggageHall } from './baggageHall';
 import { languageButton } from './language';
 import { journey, livingExpenses, type Journey } from './journey';
 import { claimBelt } from '../flight/claimBelt';
@@ -20,6 +21,10 @@ export async function arrive(root: HTMLElement, leave: () => void) {
   const events = new AbortController();
   const options = { signal: events.signal };
   const keys = new Set<string>();
+  const walkKeys = ['arrowleft', 'arrowright', 'arrowdown', 'arrowup', 'w', 'a', 's', 'd'];
+  const held = (a: string, b: string) => Number(keys.has(a) || keys.has(b));
+  const direction = () => [held('d', 'arrowright') - held('a', 'arrowleft'), held('s', 'arrowdown') - held('w', 'arrowup')] as const;
+  let hallMotion: ReturnType<typeof baggageHall> | undefined;
   const preview = new URLSearchParams(location.search).has('jfk');
   const scene = new URLSearchParams(location.search).get('jfk');
   const wallet=preview?40:(await import('../game/state')).save.money;
@@ -114,6 +119,7 @@ export async function arrive(root: HTMLElement, leave: () => void) {
   function resize() {
     if (phase==='claim' || phase==='car' || phase==='belts' || phase==='packing') {
       terminal(canvas,false,Math.max(180,Math.round(360*root.clientWidth/root.clientHeight)));
+      hallMotion?.resize();
       return;
     }
     const scale=phase==='landing'?2:1;
@@ -196,16 +202,20 @@ export async function arrive(root: HTMLElement, leave: () => void) {
       actions.querySelector<HTMLButtonElement>('.pass-shortcut')?.click();return;
     }
     if(phase==='belts' && !e.repeat && k==='e') {
-      actions.querySelector<HTMLButtonElement>('.student')?.click(); return;
+      (hallMotion?.nearby() ?? actions.querySelector<HTMLButtonElement>('.student'))?.click();
+      return;
     }
-    if(phase==='belts' && ['arrowleft','arrowright','arrowdown','arrowup','w','a','s','d'].includes(k)) {
+    if(phase==='belts' && walkKeys.includes(k)) {
       e.preventDefault();
-      walkHall(hallX+(['a','arrowleft'].includes(k)?-4:['d','arrowright'].includes(k)?4:0),
-        hallY+(['w','arrowup'].includes(k)?-4:['s','arrowdown'].includes(k)?4:0));
+      if (e.repeat || keys.has(k)) return;
+      keys.add(k);
+      actions.querySelector('.responses')?.replaceChildren();
+      message();
+      hallMotion?.steer();
       return;
     }
     if(phase!=='walk') return;
-    if(['arrowleft','arrowright','arrowdown','arrowup','w','a','s','d'].includes(k)) {
+    if(walkKeys.includes(k)) {
       e.preventDefault(); keys.add(k); target=undefined; interact=''; message();
     } else if (k==='e' && !e.repeat) {
       if(Math.abs(x-335)<48) talk('traveler');
@@ -214,7 +224,12 @@ export async function arrive(root: HTMLElement, leave: () => void) {
     }
   },options);
   window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()),options);
-  window.addEventListener('blur',()=>keys.clear(),options);
+  function stopHall() {
+    keys.clear();
+    hallMotion?.stop();
+  }
+  window.addEventListener('blur',stopHall,options);
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden) stopHall(); },options);
   function tick(now:number) {
     const dt=last ? Math.min(.1,(now-last)/1000) : 0;
     last=now;
@@ -230,9 +245,7 @@ export async function arrive(root: HTMLElement, leave: () => void) {
       }
       if(t>=11) hall();
     } else if(phase==='walk' || phase==='stairs' || phase==='chat') {
-      const down=(a:string,b:string)=>Number(keys.has(a)||keys.has(b));
-      let dx=down('d','arrowright')-down('a','arrowleft');
-      let dy=down('s','arrowdown')-down('w','arrowup');
+      let [dx,dy]=direction();
       if(target) { dx=target[0]-x; dy=target[1]-y; }
       const dist=Math.hypot(dx,dy);
       if(phase==='stairs') {
@@ -257,16 +270,12 @@ export async function arrive(root: HTMLElement, leave: () => void) {
     frame=requestAnimationFrame(tick);
   }
 
-  let hallX=43, hallY=86;
-  function walkHall(px:number,py:number) {
-    const hero=actions.querySelector<HTMLElement>('.traveler')!;
-    hallX=clamp(px,6,94); hallY=clamp(py,48,97);
-    hero.style.left=hallX+'%';hero.style.top=hallY+'%';
-  }
   function chooseBelt() {
     clearInterval(interval);
     cancelAnimationFrame(frame);
-    keys.clear();
+    stopHall();
+    hallMotion = undefined;
+    const returning = phase === 'claim';
     canvas.style.imageRendering='pixelated';
     phase='belts';
     resize();
@@ -291,14 +300,19 @@ export async function arrive(root: HTMLElement, leave: () => void) {
     const room=actions.querySelector<HTMLElement>('.concourse')!;
     const showPass=mountFlightBoard(room,board,()=>{
       passRead=true;checkpoint();
-    });
+    },stopHall);
     const responses=room.querySelector<HTMLElement>('.responses')!;
     const student=room.querySelector<HTMLButtonElement>('.student')!;
-    walkHall(hallX,hallY);
+    function walkHall(x: number, y: number) {
+      keys.clear();
+      motion.walkTo(x, y);
+    }
     function dismiss() { responses.replaceChildren();message(); }
     room.onclick=e=>{
-      if(e.target!==room) return;
-      dismiss();walkHall(e.offsetX/room.clientWidth*100,e.offsetY/room.clientHeight*100);
+      if(e.target!==room || student.inert) return;
+      const floor=room.getBoundingClientRect();
+      dismiss();
+      walkHall((e.clientX - floor.left) / floor.width, (e.clientY - floor.top) / floor.height);
     };
     function found() {
       room.classList.add('found');
@@ -307,13 +321,13 @@ export async function arrive(root: HTMLElement, leave: () => void) {
     }
     if(state.met) found();
     student.onclick=()=>{
-      dismiss();walkHall(67,89);
+      dismiss();walkHall(.65, .89);
       if(state.met) { message('June','I’ll wait here while you find your bags.');return; }
       message('NYU student','Could you hold one of these? They’re asking for the number on the back.');
       button(responses,'Take a coffee',()=>{
         dismiss();room.classList.add('holding');
-        room.querySelectorAll<HTMLElement>('.kiosks,.carousels,.student').forEach(b=>b.inert=true);
-        room.onclick=null;
+        const locked = room.querySelectorAll<HTMLElement>('.kiosks,.carousels,.student');
+        locked.forEach(b=>b.inert=true);
         message('Student','“Seven, four, one…” The clerk points behind the counter. A cello case, lying flat.');
         button(responses,'There it is!',()=>{
           dismiss();found();
@@ -321,30 +335,47 @@ export async function arrive(root: HTMLElement, leave: () => void) {
           button(responses,'You go to NYU?',()=>{
             dismiss();message('June','Starting today. You too?');
             button(responses,'Exchange numbers',()=>{
-              state.met=true;chooseBelt();
+              state.met=true;
+              checkpoint();
+              locked.forEach(b=>b.inert=false);
+              room.classList.remove('holding');
+              responses.replaceChildren();
+              student.focus({ preventScroll: true });
               message('You','June · NYU saved. I hand her coffee back.');
             });
           });
         });
       });
-      button(responses,'Keep walking',()=>{dismiss();walkHall(45,83);});
+      button(responses,'Keep walking',()=>{dismiss();walkHall(.45, .83);});
     };
     const hints=['The barista slides two iced coffees across the counter.','Mom would have bought another suitcase here.','Oversized luggage? Check behind the counter.'];
     room.querySelectorAll<HTMLButtonElement>('.kiosks button').forEach((b,i)=>{
-      b.onclick=()=>{ dismiss();walkHall(18+i*32,51);message(b.textContent!,hints[i]); };
+      b.onclick=()=>{ dismiss();walkHall(.18+i*.32, .5);message(b.textContent!,hints[i]); };
     });
     const tracks:ReturnType<typeof carousel>[]=[];
     const belts=actions.querySelector<HTMLElement>('.carousels')!;
-    for(const number of carousels) {
+    const choices = carousels.map(number => {
       const choice=button(belts,'',()=>{
-        dismiss(); walkHall(50+(Number(number)-4)*29,76);
+        dismiss();
+        keys.clear();
         if(number===assigned) claim();
-        else message('You','That’s a different flight. Let me check the number again.');
+        else {
+          motion.approach(choice);
+          message('You','That’s a different flight. Let me check the number again.');
+        }
       });
       choice.setAttribute('aria-label','Carousel '+number);
       const track=carousel(number);
       tracks.push(track);
       choice.append(track.canvas);
+      return choice;
+    });
+    const motion = baggageHall(room, direction, reduced);
+    hallMotion = motion;
+    if (returning) {
+      const previous = choices[carousels.indexOf(assigned)];
+      motion.approach(previous, true);
+      previous.focus({ preventScroll: true });
     }
     const start=performance.now();
     if(!reduced) interval=window.setInterval(()=>{
@@ -357,7 +388,8 @@ export async function arrive(root: HTMLElement, leave: () => void) {
   function claim() {
     clearInterval(interval);
     phase='claim'; checkpoint();
-    keys.clear();
+    stopHall();
+    hallMotion = undefined;
     resize();
     canvas.setAttribute('aria-label','Baggage hall');
     sign.hidden=false;
@@ -368,26 +400,37 @@ export async function arrive(root: HTMLElement, leave: () => void) {
     button(actions,'‹ Hall',()=>{beltSize.disconnect();chooseBelt();},'to-hall');
     const pickup=actions.querySelector<HTMLElement>('.pickup')!;
     const cart=actions.querySelector<HTMLElement>('.trolley')!;
-    let travel=0, boost=0, misses=0;
+    let travel=0, boost=0;
     const offset=Math.floor(Math.random()*claimOrder.length);
     const stubs=button(actions,'',()=>inspect(), 'claim-stubs');
     stubs.setAttribute('aria-label','Mom’s luggage photo');
     const checked=[0,2,4];
+    const more=button(actions,'Next bags →',()=>advance(),'more');
     function refreshStubs() {
+      more.hidden=!collected.size;
       stubs.innerHTML='<strong>Mom’s photo</strong>';
       for(const i of checked) {
         const stub=document.createElement('span');
         stub.classList.toggle('found',collected.has(i));
+        stub.classList.toggle('guide',!collected.size && i===checked[0]);
         stub.append(luggageArt(i/2),collected.has(i)?'✓':claimTags[i]);
         stubs.append(stub);
       }
     }
     refreshStubs();
+    function collect(i:number) {
+      collected.add(i);checkpoint();pack(i);refreshStubs();
+      chime(480+collected.size*110);
+      message('You',thoughts[collected.size-1]);
+      if(collected.size===checked.length)finish();
+      else display();
+    }
     function inspect(i?:number) {
       if(actions.querySelector('dialog'))return;
       const sheet=document.createElement('dialog');
       sheet.className='claim-check';
       const title=document.createElement('b');
+      title.setAttribute('role','status');
       title.textContent=i===undefined?'Mom’s luggage photo':'Match the last three digits';
       sheet.append(title);
       let liftFrame=0;
@@ -397,53 +440,57 @@ export async function arrive(root: HTMLElement, leave: () => void) {
         const bag=bags[i],view=document.createElement('div');
         view.className='claim-closeup';
         const tag=document.createElement('strong');
-        tag.textContent='JFK · '+assigned+'   '+claimTags[i];
+        const digits=document.createElement('span');
+        digits.textContent=claimTags[i];
+        tag.append('JFK · '+assigned+' ',digits);
         view.append(checkedBag(bag.color,bag.trim,true,i===2||i===7),tag);
         sheet.append(view);
       }
       const slips=document.createElement('div');
       sheet.append(slips);slips.className='claim-tickets';
+      function liftBag(index:number) {
+        const steady=reduced || !collected.size;
+        title.textContent=steady?'Match! Lift the bag.':'Lift when the handle hits green.';
+        sheet.classList.add('matched');
+        slips.replaceChildren();slips.className='claim-lift';
+        const gauge=document.createElement('div'), handle=document.createElement('i');
+        gauge.append(handle);slips.append(gauge);
+        let margin=.27, pos=steady ? .5 : 0;
+        const start=performance.now();
+        function move(now:number) {
+          if(!steady)pos=1-Math.abs(1-((now-start)/1650)%2);
+          handle.style.left=pos*100+'%';
+          gauge.classList.toggle('ready',Math.abs(pos-.5)<=margin);
+          if(!steady)liftFrame=requestAnimationFrame(move);
+        }
+        gauge.style.setProperty('--span',margin*100+'%');
+        move(start);
+        const lift=button(slips,'Lift bag',()=>{
+          if(Math.abs(pos-.5)<=margin){close();collect(index);return;}
+          // Retry in place. Leave the handle on screen and widen the zone.
+          margin=Math.min(.42,margin+.08);
+          gauge.style.setProperty('--span',margin*100+'%');
+          title.textContent='Try again when the handle hits green.';
+          chime(155);
+        });
+        // Keep native Space/Enter activation on the action as the sheet changes.
+        lift.focus({preventScroll:true});
+      }
       for(const k of checked) {
         const ticket=button(slips,'',()=>{
           if(i===undefined)return;
-          if(k!==i) {
-            close();
-            message('You',bags[i].ours?'Wrong stub. Catch it on the next lap.':'Same ribbon, different owner!');
-            chime(180); advance(3);return;
-          }
-          const collect=()=>{
-            close();collected.add(i);checkpoint();pack(i);refreshStubs();misses=0;
-            chime(480+collected.size*110);
-            message('You',thoughts[collected.size-1]);
-            if(collected.size===3)finish();
-            else {display();advance(1);}
-          };
-          if(reduced || !collected.size){collect();return;}
-          title.textContent='Lift when the handle hits green.';
-          slips.replaceChildren();slips.className='claim-lift';
-          const gauge=document.createElement('div'),handle=document.createElement('i');
-          const margin=Math.min(.41,.26-collected.size*.045+misses*.07);
-          gauge.style.setProperty('--span',margin*100+'%');
-          gauge.append(handle);slips.append(gauge);
-          const start=performance.now();
-          let pos=0;
-          function move(now:number) {
-            pos=1-Math.abs(1-((now-start)/(1200-collected.size*140))%2);
-            handle.style.left=pos*100+'%';
-            gauge.classList.toggle('ready',Math.abs(pos-.5)<=margin);
-            liftFrame=requestAnimationFrame(move);
-          }
-          liftFrame=requestAnimationFrame(move);
-          const lift=button(slips,'Lift bag',()=>{
-            if(Math.abs(pos-.5)<=margin){collect();return;}
-            misses++;close();chime(155);advance(3);message('You','Missed the handle. It’ll come back around.');
-          });
-          lift.focus({preventScroll:true});
+          if(k===i){liftBag(i);return;}
+          chime(180);
+          if(!bags[i].ours){close();message('You','Same ribbon, different owner!');advance();return;}
+          ticket.classList.add('mismatch');
+          title.textContent='Try again. Check all three digits.';
         });
         ticket.disabled=i===undefined||collected.has(k);
+        ticket.classList.toggle('guide',!collected.size && k===i);
         ticket.append(luggageArt(k/2),collected.has(k)?'✓':claimTags[k]);
       }
-      button(sheet,i===undefined?'Back to belt':'Let it pass',()=>{close();if(i!==undefined)advance(1);},'release');
+      const pass=i!==undefined && collected.size>0;
+      button(sheet,pass?'Let it pass':'Back to belt',()=>{close();if(pass)advance();},'release');
       actions.append(sheet);sheet.showModal();
     }
     function pack(i:number) {
@@ -458,7 +505,7 @@ export async function arrive(root: HTMLElement, leave: () => void) {
       pickup.replaceChildren();
       track.draw(travel);track.curtain(0);
       stubs.remove();
-      actions.querySelector('.more')?.remove();
+      more.remove();
       const pile=document.createElement('div');
       pile.className='extras';
       for(const id of [3,4,5,6]) pile.append(luggageArt(id));
@@ -478,10 +525,15 @@ export async function arrive(root: HTMLElement, leave: () => void) {
       const i=claimOrder[(offset+j)%claimOrder.length], b=bags[i];
       const image=checkedBag(b.color,b.trim,!!claimTags[i],i===2||i===7);
       const item=button(pickup,'',()=>{
-        if(!claimTags[i]) {message('You','Oops. Definitely not mine.');chime(180);advance(2);return;}
+        if(!claimTags[i]) {message('You','Oops. Definitely not mine.');chime(180);advance();return;}
         inspect(i);
       });
       item.setAttribute('aria-label',b.name+(claimTags[i]?' with red ribbon':''));
+      if(claimTags[i]) {
+        item.dataset.tag=claimTags[i];
+        item.setAttribute('aria-description',claimTags[i].split('').join(' '));
+      }
+      item.classList.toggle('guide',!collected.size && i===checked[0]);
       return {i,item,image,size:b.size,tilt:[-5,4,1,-2,6,-4,3,-6,2][i]};
     });
     function display() {
@@ -489,8 +541,11 @@ export async function arrive(root: HTMLElement, leave: () => void) {
       let lift=0;
       for(const [j,bag] of queue.entries()) {
         const {i,item,image,size,tilt}=bag;
-        const d=(travel+2.71-j+tilt*.012+queue.length)%queue.length;
-        if(collected.has(i)) {if(!item.hidden)item.hidden=true;continue;}
+        if(collected.has(i) || (!collected.size && i!==checked[0])) {
+          if(!item.hidden)item.hidden=true;
+          continue;
+        }
+        const d=collected.size ? (travel+2.71-j+tilt*.012+queue.length)%queue.length : track.centerDistance();
         if(d<.7)lift=Math.sin(d/.7*Math.PI);
         const {x,y,w,h}=track.place(image,d,size,tilt);
         const hidden=d<.54 || x<.04;
@@ -509,24 +564,23 @@ export async function arrive(root: HTMLElement, leave: () => void) {
     layout();
     if(collected.size===3)return finish();
     beltSize.observe(root);
-    function advance(count=1) {
-      if(reduced) {travel=(travel+count)%queue.length;display();}
-      else boost=Math.max(boost,count);
+    function advance() {
+      if(reduced) {travel=(travel+1)%queue.length;display();}
+      else boost=1;
     }
     let previous=performance.now();
     function run(now:number) {
       const dt=clamp((now-previous)/1000,0,.08);
       previous=now;
-      if(!document.hidden && !actions.querySelector('dialog') && !pickup.matches(':has(:focus-visible), :active')) {
+      if(collected.size && !document.hidden && !actions.querySelector('dialog') && !pickup.matches(':has(:focus-visible), :active')) {
         const extra=Math.min(boost,dt*2.5);
         boost-=extra;
-        travel=(travel+dt/2.75+extra)%queue.length;
+        travel=(travel+dt/3.6+extra)%queue.length;
         display();
       }
       frame=requestAnimationFrame(run);
     }
-    message('Mom','Three red bows. Check the tag numbers!');
-    button(actions,'Next bags →',()=>advance(),'more');
+    message('Mom',collected.size?'Three red bows. Check the tag numbers!':'Start with the silver case.');
     if(!reduced)frame=requestAnimationFrame(run);
   }
 

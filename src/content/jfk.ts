@@ -16,7 +16,7 @@ export const bags = [
   { name:'Rose suitcase', color:'#ffafc2', trim:'#b66284', size:.76, ours:false },
 ];
 
-export const thoughts = ['There’s one.', 'Why did I pack this much?', 'Okay. I think that’s everything.'];
+export const thoughts = ['One down! Match the other two tags.', 'Why did I pack this much?', 'Okay. I think that’s everything.'];
 
 // Keep the original checked-bag indexes stable for arrivals saved mid-claim.
 export const claimTags=['481','', '726','', '835','', '418','762','853'];

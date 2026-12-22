@@ -5,10 +5,11 @@ import { templates } from './chineseTemplates';
 const labels: Record<string, string> = {
   ...dialogue,
   'Mom’s photo':'妈妈的照片','Mom’s luggage photo':'妈妈拍的行李照','Match the last three digits':'核对行李牌末三位',
-  'Three red bows. Check the tag numbers!':'三个红蝴蝶结。记得核对行李牌！','Wrong stub. Catch it on the next lap.':'票根不对。等下一圈吧。',
+  'Start with the silver case.':'先找银色行李箱。','Three red bows. Check the tag numbers!':'三个红蝴蝶结。记得核对行李牌！',
+  'Try again. Check all three digits.':'再试一次。三位数字都要核对。','Match! Lift the bag.':'对上了！提起行李吧。',
   'Same ribbon, different owner!':'蝴蝶结一样，主人不一样！','Silver roller':'银色拉杆箱','Ivory trunk':'象牙白大箱子','Rose suitcase':'玫瑰色行李箱',
   'Let it pass':'放回去','Back to belt':'回到转盘','Lift bag':'提起行李','Lift when the handle hits green.':'把手进入绿色区域时提起行李。',
-  'Missed the handle. It’ll come back around.':'没抓住把手。下一圈再试！',
+  'Try again when the handle hits green.':'等把手进入绿色区域再试一次。',
   'Balanced':'平衡','Pulls left':'向左偏','Pulls right':'向右偏','Top-heavy':'重心偏高','Low load':'重心低',
   'Strap':'绑紧','Unstrap':'解开','Move strap':'换绑带位置','Strap off.':'绑带已解开。','Secured for the turns.':'绑好了，拐弯也放心。',
   'Tap the wobbling bag to strap it down.':'点选晃动的行李，再用绑带固定。','Ready to roll.':'可以出发了。','One strap for the whole load.':'整车只有一条绑带。',
@@ -69,6 +70,26 @@ const labels: Record<string, string> = {
   'Unlimited pass swiped ($0.00 deducted). GO!': '无限次卡刷卡成功，扣款 $0.00。请通行！',
   'Student Center › Enrollment › Shopping Cart': '学生中心 › 选课 › 购物车', 'Class Search · Spring 2027': '课程搜索 · 2027 年春季',
   'Class Search': '课程搜索', 'My Schedule': '我的课表', 'Spring 2027': '2027 年春季', '‹ Home': '‹ 主屏幕',
+  'Choose a class to move into Goddard Hall.': '先选一门课，再入住 Goddard 宿舍。',
+  'Your first class at Silver sends you to Brooklyn for a bridge photo.': '在 Silver 上完第一堂课，你就要去布鲁克林拍大桥了。',
+  'Build your week before the 9 AM rush.': '上午九点抢课前，先排好课表。',
+  'Aim for 16–18 credits. Seats start filling at 9 AM.': '建议选 16–18 学分。上午九点开始抢课。',
+  'Find the loop that greets every student.': '找出能向每位同学问好的循环。',
+  'Choose the line that brings a city street to life.': '选出让城市街景跃然纸上的句子。',
+  'Hunt for firsthand clues in a sailor’s story.': '从水手的故事中寻找第一手线索。',
+  'Read the slope at the top of a hill.': '看图判断山顶的斜率。',
+  'Connect changes in position to velocity.': '找出位置变化与速度的关系。',
+  'Follow one voice through a noisy café.': '从嘈杂的咖啡馆中辨认一个人的声音。',
+  'Weigh a paid shift against study time.': '在打工挣钱和学习时间之间做取舍。',
+  'Spot the detail that pulls your eye into a painting.': '找出画中吸引你视线的细节。',
+  'Introduce yourself to a classmate in French.': '用法语向同学介绍自己。',
+  'Learn how to check your partner’s gear.': '学习检查搭档的攀岩装备。',
+  'Seven classes selected. Remove one to make room.': '已选七门课。先移除一门再添加。',
+  'Review classes': '核对课程', 'Review your week': '核对一周课表', 'Edit classes': '修改选课', 'No fee': '免费',
+  'You’re enrolled!': '选课成功！', 'Saved to Calendar': '已保存到日历', 'Weekly schedule': '每周课表',
+  'Next exam': '下次考试', 'Next class': '下一堂课',
+  'One-time welcome class. Meet Reggie at Silver for your Brooklyn photo assignment.': '这是一次性的迎新课。去 Silver 找 Reggie 领取布鲁克林摄影作业。',
+  'Include every class you want to keep. A successful registration replaces your schedule.': '请选上所有想保留的课程。选课成功后，新课表将替换原课表。',
   'Course, code or professor': '课程、代码或教授', 'Search classes': '搜索课程', 'No matching classes.': '未找到匹配的课程。',
   'Close Albert': '关闭 Albert', '8:41 AM · appointment 9:00 AM': '上午8:41 · 选课时间为上午9:00',
   'Add classes to your': '请在上午 9 点选课前把课程加入', 'Shopping Cart': '购物车',
@@ -159,6 +180,7 @@ const labels: Record<string, string> = {
   'The park is the middle of everything.': '校园生活从这座公园开始。',
   'Jess (orientation leader)': 'Jess（迎新组长）',
   'First stop, the NYU ID desk at Kimmel. Tap the gold star to find it.': '第一站，去 Kimmel 办学生证。点金色星星就能找到办证处。',
+  'Your save couldn’t load. The original is protected. Progress in this session is temporary.': '存档加载失败，已保留原存档。本次游戏进度仅临时有效。',
   'Walk into the park →': '走进公园 →',
   'Hey! You must be new. Welcome to NYU! 💜': '嗨！你是新生吧？欢迎来到纽约大学！💜',
   "Here's your Welcome Week checklist. It's on your phone now.": '这是你的迎新周任务清单，已经发到你手机上了。',
@@ -277,7 +299,7 @@ const labels: Record<string, string> = {
   'Starting today. You too?': '今天刚入学。你也是？', 'Exchange numbers': '交换号码', 'June · NYU saved. I hand her coffee back.': '已保存联系人 June · NYU。我把咖啡还给她。',
   'I’ll wait here while you find your bags.': '你去取行李吧，我在这儿等你。', 'That’s a different flight. Let me check the number again.': '这是别的航班。我再核对一下航班号。',
   '‹ Hall': '‹ 大厅', 'Next bags →': '下一批行李 →',
-  'There’s one.': '找到一个。', 'Why did I pack this much?': '我怎么带了这么多东西？', 'Okay. I think that’s everything.': '好了，应该都拿齐了。',
+  'One down! Match the other two tags.': '拿到一个！再核对另外两张行李牌。', 'Why did I pack this much?': '我怎么带了这么多东西？', 'Okay. I think that’s everything.': '好了，应该都拿齐了。',
   'Oops. Definitely not mine.': '哎呀，这肯定不是我的。', 'Wait… are you moving here permanently?': '等等……你要在这儿定居吗？',
   'My mom said I should pack light.': '我妈还让我轻装出行呢。', 'Reply →': '回复 →', 'Pack trolley →': '装上推车 →',
   'One trolley, seven things': '一辆推车，七件行李', 'Hang handbag': '挂上手提包', '↻ Rotate': '↻ 旋转', 'Take off': '取下',
@@ -286,9 +308,10 @@ const labels: Record<string, string> = {
   '“I’m June. NYU too? I can take the bag with the bear.”': '“我叫 June。你也是纽约大学的？我可以帮你拿那个带小熊的袋子。”',
   'Hand her the bag': '把袋子递给她', 'June has the shopping bag.': 'June 帮你拿了购物袋。', 'A second trolley': '再加一辆推车',
   'Silver suitcase': '银色行李箱', 'Cream trunk': '米色大箱子', 'Pink suitcase': '粉色行李箱', 'Carry-on': '登机箱', Handbag: '手提包',
-  'Shopping bag': '购物袋', 'Fragile gift': '易碎礼物', 'Drag it or tap a column.': '拖动行李或点选一列。', 'Hang it on the hook or place it.': '挂在钩子上或放到车上。',
+  'Shopping bag': '购物袋', 'Fragile gift': '易碎礼物', 'Drag it or tap a column.': '拖动行李或点选一列。',
+  'Tap the hook or a column.': '点挂钩或选一列。', 'Handbag on hook':'挂钩上的手提包', 'Take it off or tap a column.':'取下手提包或点选一列。',
   'Keep heavy cases off the gift.': '别让重箱子压到礼物。', 'Ready to cross the seam?': '准备好推过地缝了吗？',
-  'Too tall here. Try turning the bag or shifting it over.': '这里太高了。试试旋转或挪动行李。', 'The leather handbag fits this hook.': '皮手提包可以挂在这里。',
+  'Too tall here. Try turning the bag or shifting it over.': '这里太高了。试试旋转或挪动行李。',
   'No room to turn here. Take it off first.': '这里转不开，先取下来。', 'Not enough cash. June can help for free.': '现金不够。June 可以免费帮忙。',
   'There’s still luggage on the floor.': '地上还有行李。', 'All seven made it across!': '七件行李都顺利过去了！',
   'Passenger pickup　↗': '接机区 ↗', Arrivals: '到达大厅', 'Follow the pickup sign. Dad booked a car for Lin.': '跟着接机指示牌走。爸爸用 Lin 这个名字约了车。',
@@ -353,6 +376,13 @@ function compound(s: string): string | undefined {
   if (/^\d+:\d+ (AM|PM)$/.test(s)) return (s.endsWith('AM') ? '上午' : '下午') + s.slice(0, -3);
   if (/^\d+ (?:classes|class)$/.test(s)) return s.split(' ')[0] + '门课';
   if (/^\d+ credits$/.test(s)) return s.split(' ')[0] + '学分';
+  if (/^\d+ min\/week$/.test(s)) return '每周' + s.split(' ')[0] + '分钟';
+  if (/^\d+ min to register$/.test(s)) return '选课用时' + s.split(' ')[0] + '分钟';
+  if (/^(?:Mon|Tue|Wed|Thu|Fri)(?: \/ (?:Mon|Tue|Wed|Thu|Fri))+$/.test(s)) return s.split(' / ').map(phrase).join('、');
+  if (/^\d+:\d\d[ap]m(?:–\d+:\d\d[ap]m)?$/.test(s)) {
+    return s.replace(/(\d+:\d\d)(am|pm)/g, (_, time, period) => (period === 'am' ? '上午' : '下午') + time);
+  }
+  if (s.includes(' ↔ ')) return s.split(' ↔ ').map(phrase).join(' ↔ ');
   if (/^Play [A-G]$/.test(s)) return '弹奏 ' + s.slice(-1);
   if (/^(?:Checkmate!|Checkmated|You resigned|Your flag|Their flag)/.test(s) && / [−+]\$/.test(s)) {
     return s.replace(/^(.+)( [−+]\$[\d.,]+)$/, (_, result, money) => phrase(result) + money);

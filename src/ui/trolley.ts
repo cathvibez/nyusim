@@ -12,7 +12,7 @@ export function loadTrolley(host:HTMLElement, state:AirportProgress, money:numbe
     <header><small>JFK　/　04</small><b>One trolley, seven things</b><span></span></header>
     <div class="pack-stage">
       <div class="cart">
-        <div class="rack"><button class="hook" aria-label="Hang handbag">↪</button><div class="cargo"></div></div>
+        <div class="rack"><button class="hook" aria-label="Hang handbag"></button><div class="cargo"></div></div>
         <div class="wheels"><i></i><i></i></div>
       </div>
       <div class="floor"></div>
@@ -65,8 +65,7 @@ export function loadTrolley(host:HTMLElement, state:AirportProgress, money:numbe
   }
   function hang() {
     if(busy) return;
-    if(state.hooked) { select(purse);return; }
-    if(selected!==purse) {tip.textContent='The leather handbag fits this hook.'; return;}
+    if(state.hooked || selected!==purse) {select(purse);return;}
     unload(purse); state.hooked=true;chime(580);update('The handbag hangs from the handle.');
   }
   hook.onclick=hang;
@@ -101,7 +100,15 @@ export function loadTrolley(host:HTMLElement, state:AirportProgress, money:numbe
       let dragging=false;
       function move(ev:PointerEvent) {
         if(!dragging && Math.hypot(ev.clientX-startX,ev.clientY-startY)<6) return;
+        if(!dragging && id===purse) hook.classList.add('ready');
         dragging=true; turned=rotated;
+        const overHook=id===purse && document.elementFromPoint(ev.clientX,ev.clientY)?.closest('.hook');
+        hook.classList.toggle('target',!!overHook);
+        if(overHook) {
+          ghost.remove();
+          b.style.opacity='.55';
+          return;
+        }
         const bounds=cargo.getBoundingClientRect();
         const p=drop(without(state.stack,id),id,column(ev,id),turned);
         if(p && ev.clientX>=bounds.left-14 && ev.clientX<=bounds.right+14 && ev.clientY>=bounds.top-20 && ev.clientY<=bounds.bottom+20) {
@@ -115,6 +122,8 @@ export function loadTrolley(host:HTMLElement, state:AirportProgress, money:numbe
         b.style.opacity='.55';
       }
       function clear() {
+        hook.classList.remove('target');
+        hook.classList.toggle('ready',selected===purse);
         ghost.remove();b.style.opacity='';b.onpointermove=b.onpointerup=b.onpointercancel=null;
       }
       b.onpointermove=move;
@@ -201,8 +210,8 @@ export function loadTrolley(host:HTMLElement, state:AirportProgress, money:numbe
   function instruction() {
     if(selected<0) return state.strap===undefined?'Tap the wobbling bag to strap it down.':'Ready to roll.';
     const bag=luggage[selected];
-    const hint=packed(selected)?'One strap for the whole load.':
-      selected===purse?'Hang it on the hook or place it.':
+    const hint=selected===purse?(state.hooked?'Take it off or tap a column.':'Tap the hook or a column.'):
+      packed(selected)?'One strap for the whole load.':
       selected===gift?'Keep heavy cases off the gift.':'Drag it or tap a column.';
     return bag.name+' · '+bag.weight+' kg · '+hint;
   }
@@ -217,7 +226,9 @@ export function loadTrolley(host:HTMLElement, state:AirportProgress, money:numbe
     rack.style.transform='rotate('+Math.max(-3,Math.min(3,lean*1.8))+'deg)';
     get('.wheels').style.setProperty('--dip',Math.min(5,Math.abs(lean)*3)+'px');
     get('.wheels').classList.toggle('left',lean<0);
-    hook.replaceChildren(state.hooked?luggageArt(purse):el('i'));
+    hook.replaceChildren(el('i'),luggageArt(purse));
+    hook.classList.toggle('hung',state.hooked);
+    hook.setAttribute('aria-label',state.hooked?'Handbag on hook':'Hang handbag');
     hook.classList.toggle('ready',selected===purse);
     for(let i=0;i<columns;i++) {
       const slot=el('button',{attrs:{'aria-label':'Column '+(i+1)},className:'slot'});

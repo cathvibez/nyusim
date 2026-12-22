@@ -2,7 +2,7 @@ import { homeSpots, type HomeSpot } from '../game/dorm';
 import { outfits, roommate } from '../content/dorm';
 import { save } from '../game/state';
 import { dressed } from '../world/outfit';
-import { enrolledCourses } from '../game/schedule';
+import { studyCourses } from '../game/coursework';
 import { studentHair, studentLook } from './studentHair';
 import { approach, chair, distance, entrance, studyLayout, type Point, type Spot } from '../game/studyRoom';
 import { el } from './dom';
@@ -152,7 +152,7 @@ export function studyWalk(host:HTMLElement, library:boolean, seated:(spot:Spot)=
   const layout=studyLayout(library);
   const player=student('player_walk_2x');
   const people=[player];
-  const desks = () => library || enrolledCourses().length ? layout.spots : [];
+  const desks = () => studyCourses().length ? layout.spots : [];
   let inBed = false;
   const home = library ? [] : homeSpots;
   const noor = student(roommate.sprite);
@@ -295,7 +295,8 @@ export function studyWalk(host:HTMLElement, library:boolean, seated:(spot:Spot)=
     const key=e.key.toLowerCase();
     if(key==='e'){
       const reach=(s:Spot|HomeSpot)=>distance(player,walkTo(s));
-      choose([...desks(),...home].sort((a,b)=>reach(a)-reach(b))[0]);
+      const nearest=[...desks(),...home].sort((a,b)=>reach(a)-reach(b))[0];
+      if(nearest) choose(nearest);
     }else if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key)){
       player.path=[];keys.add(key);schedule();
     }else return;

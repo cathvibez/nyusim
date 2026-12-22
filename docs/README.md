@@ -22,6 +22,7 @@ These notes mix shipped decisions with proposals. Check the linked source files 
 | [Roadmap](roadmap.md) | Orientation Week, contacts and future milestones | [Days](../src/game/days.ts), [feature switches](../src/game/features.ts) and [contacts](../src/game/contacts.ts) |
 | [How the world opens up](world-progression.md) | Playtest route, story transitions and music shortlist | [Daily goals](../src/game/days.ts) and [waterfront](../src/ui/overlook.ts) |
 | [Playtest plan](playtest-plan.md) | Controls, discovery and follow-up ideas | [HUD](../src/ui/hud.ts) and [phone](../src/ui/phone.ts) |
+| [Save compatibility](saves.md) | Storage scope, checkpoints, migrations and upgrade checks | [Save state](../src/game/state.ts) and [rule tests](../scripts/economy.test.mjs) |
 | [Lost & Found](collectibles-plan.md) | The eight-item set and the original twelve ideas | [Collectibles](../src/content/collectibles.ts) |
 | [Subway and photos](subway-plan.md) | W 4 St, fares, the DUMBO puzzle and future trips. Contains spoilers. | [Station](../src/scenes/SubwayScene.ts) and [photo spots](../src/content/photos.ts) |
 | [Mini-game playtests](mini-games.md) | Isolated practice links, progression, weekly classes and city trips | [Practice page](../src/playtest.ts) |

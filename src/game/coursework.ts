@@ -3,6 +3,7 @@ import { MIDNIGHT } from '../config';
 import type { Course } from '../content/courses';
 import { examFor } from '../content/exams';
 import { promptsFor } from '../content/lectures';
+import { enrolledCourses } from './schedule';
 import { advanceMinutes, currentDay, persist, save, session } from './state';
 
 export type Kind = 'homework' | 'exam';
@@ -21,6 +22,8 @@ export const newUnit = (posted: number, course: Course): Unit => ({ posted, slot
 export const kinds: Kind[] = ['homework', 'exam'];
 export const due = (unit: Unit, kind: Kind) => kind === 'homework' ? unit.posted + 2 : unit.slot.day;
 export const units = (course: Course) => save.coursework?.[course.id] ?? [];
+/** A completed lecture posts a unit. Enrollment alone does not unlock study. */
+export const studyCourses = () => enrolledCourses().filter(course => units(course).length);
 export const minutes = { homework: 5, exam: 10, review: 5 };
 export const notesFor = (course: Course) => promptsFor(course.id).flatMap(([topic, blank, term], index) => {
   const text = blank.replace('___', term);

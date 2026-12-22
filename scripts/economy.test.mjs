@@ -20,6 +20,101 @@ before(async () => {
 });
 after(async () => { await server?.close(); });
 
+// Each query evaluates the real save loader again, as a new bundle would.
+let reloadId = 0;
+function storedGame(t, initial) {
+  let raw = initial;
+  t.mock.method(localStorage, 'getItem', key => {
+    assert.equal(key, 'nyusim.save.v1');
+    return raw;
+  });
+  t.mock.method(localStorage, 'setItem', (key, value) => {
+    assert.equal(key, 'nyusim.save.v1');
+    raw = value;
+  });
+  return {
+    load: () => server.ssrLoadModule('/src/game/state.ts?reload=' + ++reloadId),
+    read: () => raw,
+  };
+}
+
+test('A legacy save migrates once and Redo Day uses the morning pass and lecture history', async t => {
+  const grade = { total: 82, latest: 82, count: 1, notes: [] };
+  const game = storedGame(t, JSON.stringify({
+    money: 17.25, day: 3, seenIntro: true, spot: { x: 219, y: 147, clock: 740 },
+    flags: { story: true, firstClass: true, goddardCheckin: true },
+    settings: { hints: false }, reminders: [{ id: 'a', text: 'Meet Noor', due: 780, done: false }],
+    contacts: { saved: { june: 600 }, texts: [], offered: {}, hinted: {} },
+    subway: { card: { from: 'found', balance: 9, unlimitedUntil: 740 + 2 * 1440 } },
+    albert: { bestScore: 0, runs: 1, bestSchedule: [], schedule: ['expos', 'cs101'] },
+    grades: { expos: grade, cs101: grade, psych: { total: 0, latest: 0, count: 0, notes: [] } },
+    dayStart: {
+      day: 3, clock: 480, spot: { x: 200, y: 140 }, money: 22.25, hadFoundCard: true,
+      card: { from: 'found', balance: 5.8, unlimitedUntil: 480 + 2 * 1440 },
+      grades: { expos: grade },
+    },
+  }));
+  const first = await game.load();
+  first.persist();
+  const migrated = JSON.parse(game.read());
+  assert.deepEqual(migrated.spot, { x: 369, y: 147, clock: 740 });
+  assert.equal(migrated.dayStart.spot.x, 350);
+  assert.equal(migrated.settings.hints, false);
+  assert.equal(migrated.settings.view, 'classic');
+  assert.equal(migrated.reminders[0].due, 2 * 1440 + 780);
+  assert.equal(migrated.contacts.saved.june, 2 * 1440 + 600);
+  assert.deepEqual(migrated.subway.card, { from: 'found', balance: 9, unlimitedStartDay: 3, unlimitedEndDay: 4 });
+  assert.equal(migrated.coursework.cs101[0].slot.day, 10);
+  assert.equal(migrated.coursework.psych, undefined);
+  const next = await game.load();
+  next.persist();
+  assert.deepEqual(JSON.parse(game.read()), migrated);
+  next.redoDay();
+  const replay = JSON.parse(game.read());
+  assert.equal(replay.money, 22.25);
+  assert.equal(replay.spot.clock, 480);
+  assert.deepEqual(replay.subway.card, { from: 'found', balance: 5.8, unlimitedStartDay: 3, unlimitedEndDay: 4 });
+  assert.deepEqual(Object.keys(replay.coursework), ['expos']);
+  assert.deepEqual(replay.grades, { expos: grade });
+});
+
+test('A checkpoint keeps course drafts, story state and pass dates across a bundle reload', async t => {
+  const record = { posted: 3, reviewed: [0], homework: [true, false, true], exam: [], retry: 'A constant' };
+  const game = storedGame(t, JSON.stringify({
+    seenIntro: true, mapV: 2, calendarTimes: true, day: 10, money: 100.75,
+    spot: { x: 369, y: 147, clock: 590 }, flags: { story: true, firstClass: true, jfkTransfer: true },
+    albert: { bestScore: 0, runs: 1, bestSchedule: [], schedule: ['cs101'] },
+    subway: { card: { from: 'machine', balance: 3.45, unlimitedStartDay: 6, unlimitedEndDay: 12 } },
+    coursework: { cs101: [{ ...record, slot: { day: 10, start: 570, end: 645 } }] },
+  }));
+  const first = await game.load();
+  first.writeCheckpoint();
+  const saved = JSON.parse(game.read());
+  const next = await game.load();
+  assert.deepEqual(next.save.flags, { story: true, firstClass: true, jfkTransfer: true });
+  assert.equal(next.save.day, 10);
+  assert.equal(next.save.money, 100.75);
+  assert.deepEqual(next.save.albert.schedule, ['cs101']);
+  assert.deepEqual(next.save.coursework.cs101[0], { ...record, slot: { day: 10, start: 570, end: 645 } });
+  assert.deepEqual(next.save.subway.card, { from: 'machine', balance: 3.45, unlimitedStartDay: 6, unlimitedEndDay: 12 });
+  next.persist();
+  assert.deepEqual(JSON.parse(game.read()), saved);
+});
+
+for (const [reason, raw] of [
+  ['truncated JSON', '{"day":4,"money":2'],
+  ['missing lecture day', JSON.stringify({ day: 4, coursework: { cs101: [{ exam: [] }] } })],
+]) {
+  test('Automatic checkpoints protect a save with ' + reason, async t => {
+    const game = storedGame(t, raw);
+    const fallback = await game.load();
+    assert.equal(fallback.saveLoadFailed, true);
+    fallback.writeCheckpoint();
+    fallback.persist();
+    assert.equal(game.read(), raw);
+  });
+}
+
 test('Unlimited rides cost zero for seven days, then use stored value until depleted', () => {
   const { save, advanceToNextDay } = state;
   save.day = 4;
@@ -401,4 +496,38 @@ test('packing changes wheel drift, high loads sway and a strap protects one bag'
   };
   assert.ok(run(0).x<run(2).x && run(2).x<run(4).x);
   assert.equal(run(2).x,50);
+});
+
+test('trolley steering accelerates evenly, reverses promptly and slows under braking', async () => {
+  const { drop, handling, rollCart } = await server.ssrLoadModule('/src/game/trolley.ts');
+  const load = handling([drop([], 0, 1, false)], true);
+  const wheels = () => ({ x: 50, velocity: 0, tilt: 0 });
+  function hold(cart, direction, duration, brake = false, fps = 60) {
+    for (let i = 0; i < duration * fps; i++) rollCart(cart, load, direction, brake, 1 / fps);
+  }
+  for (const direction of [-1, 1]) {
+    const cart = wheels();
+    hold(cart, direction, .05);
+    const initialSpeed = cart.velocity * direction;
+    assert.ok(initialSpeed > 0);
+    hold(cart, direction, .45);
+    assert.ok(cart.velocity * direction > initialSpeed);
+    assert.ok((cart.x - 50) * direction > 20);
+    const slowFrames = wheels();
+    hold(slowFrames, direction, .5, false, 30);
+    assert.ok(Math.abs(slowFrames.x - cart.x) < 1e-8);
+
+    const braking = { ...cart };
+    hold(braking, direction, .1, true);
+    assert.ok(Math.abs(braking.velocity) < Math.abs(cart.velocity) * .65);
+    const beforeTurn = cart.x;
+    hold(cart, -direction, .1);
+    assert.ok(cart.velocity * direction < 0);
+    assert.ok((cart.x - beforeTurn) * direction < 0);
+    hold(cart, -direction, 2);
+    assert.equal(cart.x, direction === 1 ? 10 : 90);
+    assert.equal(cart.velocity, 0);
+    hold(cart, direction, .1);
+    assert.ok(cart.velocity * direction > 0);
+  }
 });

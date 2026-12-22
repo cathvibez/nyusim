@@ -19,7 +19,15 @@
 .pack .wheels i { width:calc(.5*var(--u)); aspect-ratio:1; border-radius:50%; background:radial-gradient(#dedce4 15%,#787187 17% 39%,#30263e 41%) }
 .pack .left i:first-child,.pack .wheels:not(.left) i:last-child {transform:translateY(var(--dip))}
 .pack .hook { position:absolute; right:102%; top:12%; width:calc(1.3*var(--u)); height:var(--u); font-size:calc(var(--u)*.8); line-height:1; background:#fff2cfbe; border:2px dashed; border-radius:12px }
-.pack .hook canvas {object-fit:contain}
+/* Preview the matching bag on the hook as soon as either one is selected. */
+.pack .hook::before {content:'';position:absolute;right:0;top:50%;transform:translateY(-50%);width:max(100%,44px);height:max(100%,44px)}
+.pack .hook canvas {display:none;object-fit:contain;position:absolute;inset:auto 0 0;width:100%;height:68%}
+.pack .hook:is(.ready,.hung) canvas {display:block}
+.pack .hook.ready:not(.hung) {background:#fff5c9}
+.pack .hook.ready:not(.hung,.target) canvas {opacity:.55}
+.pack .hook.target {background:#a6e2bc;border-style:solid}
+.pack .hook:is(.ready,.hung) i {position:absolute;top:8%;right:38%;width:25%;height:34%}
+.pack .hook.ready:not(.hung,.target)::after {content:'';position:absolute;top:125%;left:24%;width:52%;height:56%;background:#413953;clip-path:polygon(0 60%,50% 0,100% 60%,72% 60%,72% 100%,28% 100%,28% 60%)}
 .pack .piece {touch-action:none; cursor:grab; transition:filter .15s}
 .pack .piece:hover {filter:brightness(1.12)}
 .pack .piece[aria-pressed=true],.pack .hook.ready {outline:3px solid #ffce55; background:#fff0b885; box-shadow:0 0 0 5px #49344d; border-radius:5px}

@@ -30,6 +30,15 @@ export function canAttend(course: Course) {
   return (!welcome || welcome.id === course.id) && status !== 'Attended' && status !== 'Missed';
 }
 
+/** Use the same welcome class, make-up and attendance rules as Calendar. */
+export function nextMeeting() {
+  const today = currentDay();
+  for (let day = today; day <= today + 7; day++) {
+    const course = meetingsOn(day).find(c => day !== today || canAttend(c));
+    if (course) return { course, day };
+  }
+}
+
 export function classTrip(course: Course, walk: number) {
   const arrival = session.clock + walk;
   const makeup = firstSession()?.id === course.id && arrival >= course.end;
