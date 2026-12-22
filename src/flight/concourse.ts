@@ -157,7 +157,7 @@ export async function airportArt() {
       person(c,attendant,m+62,244,94);
     }
     const px=bridge?m-16:m-90+move*96;
-    const size=bridge?100-32*ease((t-8.2)/2.7):100;
+    const size=100;
     person(c,player,px,263,size,2,Math.floor(t*10)%8);
     round(ink,px-20,264-size*.42,23,15,3);
     round('#b06c49',px-18,265-size*.42,19,12,2);
