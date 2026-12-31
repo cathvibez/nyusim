@@ -1,10 +1,17 @@
 import { currentLanguage, localize } from '../ui/language';
-import { cabin } from './shot02';
 import { aircraft } from './aircraft';
 import { atmosphere } from './sky';
 import { arrival } from './arrival';
-import { aisle, loadPlate } from './suite';
-import { score, duration, announcement } from './sound';
+import { loadPlate } from './suite';
+import { score, duration as sourceDuration, announcement } from './sound';
+
+// Keep the original flyby [0, 12) and window through landing [29, 45).
+// Bring the existing PA in over the jet, before cutting to the window.
+const windowCut = 12;
+const removed = 29 - windowCut;
+const duration = sourceDuration - removed;
+const audioCut = 6.4;
+const audioTime = (elapsed: number) => elapsed < audioCut ? elapsed : elapsed + removed;
 
 const inGame = window.parent !== window && new URLSearchParams(location.search).has('opening');
 function notifyGame(event: 'flight-ready' | 'flight-ended' | 'flight-error') {
@@ -24,7 +31,6 @@ caption.textContent = localize(caption.textContent ?? '');
 for (const node of [canvas, sound]) node.setAttribute('aria-label', localize(node.getAttribute('aria-label')!));
 const subtitles = announcement.map(([at, text]) => ({ at, text: localize(text) }));
 const voice=fetch('./audio/captain.wav').then(r=>r.arrayBuffer()).catch(()=>new ArrayBuffer(0));
-let inside:ReturnType<typeof cabin>;
 let descend:ReturnType<typeof arrival>;
 let sky:ReturnType<typeof atmosphere>;
 let time=0, frame=0, last=0;
@@ -34,14 +40,14 @@ let audible=false;
 
 let baseWidth=0, baseHeight=0;
 function draw(t:number) {
-  if(t>=12) {
-    const label=localize(t<23?'Asleep in first class • Suite 1A':t<34?'Waking up on descent':'New York at sunrise');
-    if(t<duration && canvas.getAttribute('aria-label')!==label) canvas.setAttribute('aria-label',label);
-    if(t<28.1) inside(c,t);
-    else descend(c,t);
-    if(t>27.4 && t<29) aisle(c,t);
-    const line=t<32.05 ? subtitles.filter(({at})=>t>=at).at(-1)?.text : undefined;
-    if(t<duration && caption.textContent!==(line??'')) caption.textContent=line??'';
+  const at = audioTime(t);
+  const line = at < 32.05 ? subtitles.filter(cue => at >= cue.at).at(-1)?.text : undefined;
+  if (t < duration && caption.textContent !== (line ?? '')) caption.textContent = line ?? '';
+  if (t >= windowCut) {
+    const source = t + removed;
+    const label = localize(source < 34 ? 'Looking out the window' : 'New York at sunrise');
+    if (t < duration && canvas.getAttribute('aria-label') !== label) canvas.setAttribute('aria-label', label);
+    descend(c, source);
     return;
   }
   const w=baseWidth, h=baseHeight;
@@ -86,13 +92,9 @@ function resize() {
 function tick(now:number) {
   const previous = time;
   if(last) time=Math.min(duration,time+(now-last)/1000);
-  // On the homepage cut from the flyby to the descent announcement.
-  if (inGame && previous < 7 && time >= 7) {
-    time = Math.min(duration, time + 16.4);
-    if (audible && audio && time < duration) {
-      disconnect?.();
-      disconnect = score(audio, time, voice);
-    }
+  if (previous < audioCut && time >= audioCut && audible && audio && time < duration) {
+    disconnect?.();
+    disconnect = score(audio, audioTime(time), voice);
   }
   last=now;
   draw(time);
@@ -116,7 +118,7 @@ async function enable() {
   audible=true;
   sound.setAttribute('aria-pressed','true');
   disconnect?.();
-  disconnect=score(audio,time,voice);
+  disconnect=score(audio,audioTime(time),voice);
 }
 function play() {
   caption.textContent='';
@@ -135,7 +137,7 @@ sound.onclick=()=>{
   } else void enable();
 };
 function activate() {
-  if(!inside) return;
+  if(!descend) return;
   if(time>=duration) play();
   else if(!audible) void enable();
 }
@@ -145,7 +147,7 @@ window.addEventListener('keydown',e=>{
   if(e.target!==sound && !e.repeat && ['Space','Enter'].includes(e.code)) activate();
 });
 document.addEventListener('visibilitychange',()=>{
-  if(time>=duration || !inside) return;
+  if(time>=duration || !descend) return;
   if(document.hidden) {
     cancelAnimationFrame(frame);
     void audio?.suspend();
@@ -155,8 +157,7 @@ document.addEventListener('visibilitychange',()=>{
     frame=requestAnimationFrame(tick);
   }
 });
-Promise.all([loadPlate('suite'),loadPlate('window'),loadPlate('queens',false)]).then(([room,windowView,city])=>{
-  inside=cabin(room);
+Promise.all([loadPlate('window'),loadPlate('queens',false)]).then(([windowView,city])=>{
   descend=arrival(windowView,city,plane);
   window.addEventListener('resize',resize);
   resize();

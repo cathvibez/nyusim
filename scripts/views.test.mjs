@@ -1312,6 +1312,10 @@ test('opening flight plays independently in portrait and landscape without chang
   // Freeze before navigation so loading, tapping and resizing cannot advance
   // the film between the explicit frame and caption checks below.
   await page.clock.pauseAt(new Date(Date.now() + 1000));
+  const suiteRequests = [];
+  page.on('request', request => {
+    if (request.url().includes('flight-suite.png')) suiteRequests.push(request.url());
+  });
   await page.goto(url + 'flight.html');
   const movie = page.locator('canvas');
   await page.getByRole('button', { name: 'Flight sound' }).tap();
@@ -1319,21 +1323,19 @@ test('opening flight plays independently in portrait and landscape without chang
   await page.clock.runFor(4100);
   assert.equal(await movie.evaluate(c => c.width),720);
   await page.setViewportSize({width: 1280, height: 720});
-  await page.clock.runFor(8500);
-  assert.match(await movie.getAttribute('aria-label'), /first class/);
-  await page.clock.runFor(8500);
+  await page.clock.runFor(3300);
   assert.equal(await movie.evaluate(c => c.width),1280);
-  const belt = () => movie.evaluate(c => Array.from(c.getContext('2d').getImageData(606,36,1,1).data));
-  const before = await belt();
-  await page.clock.runFor(1100);
-  assert.notDeepEqual(await belt(),before);
-  await page.clock.runFor(2300);
+  assert.equal(await movie.getAttribute('aria-label'), 'Above the clouds');
   assert.match(await page.locator('figcaption').innerText(), /Good morning/);
-  await page.clock.runFor(5500);
+  await page.clock.runFor(2800);
+  assert.match(await page.locator('figcaption').innerText(), /descent/);
+  await page.clock.runFor(2400);
+  assert.equal(await movie.getAttribute('aria-label'), 'Looking out the window');
   assert.match(await page.locator('figcaption').innerText(), /Kennedy/);
-  await page.clock.runFor(10500);
+  await page.clock.fastForward(14400);
   assert.match(await movie.getAttribute('aria-label'), /New York/);
-  await page.clock.runFor(5200);
+  await page.clock.fastForward(1200);
+  assert.deepEqual(suiteRequests, []);
   await page.locator('canvas[aria-label="Replay flight"]').waitFor();
   assert.equal(await movie.evaluate(c => c.width),1280);
   await movie.tap();
@@ -1468,7 +1470,7 @@ test('homepage plays the flight on each visit and resumes the airport checkpoint
   assert.equal(await page.locator('#loading').isVisible(), false);
   await page.clock.runFor(100);
   await page.clock.fastForward(14500);
-  assert.equal(await flight.locator('canvas').getAttribute('aria-label'), 'Waking up on descent');
+  assert.equal(await flight.locator('canvas').getAttribute('aria-label'), 'Looking out the window');
   assert.equal(await page.evaluate(() => localStorage.getItem('nyusim.flightSeen.v1')), null);
   await page.reload();
   await flight.locator('canvas[aria-label="Above the clouds"]').waitFor();
